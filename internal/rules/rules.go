@@ -9,6 +9,8 @@ import (
 	"slices"
 	"sort"
 	"strings"
+
+	"github.com/cescomar/adotaint/internal/model"
 )
 
 // Severity orders findings. The zero value means "not set": a finding without a severity
@@ -57,8 +59,7 @@ func ParseSeverity(s string) (Severity, bool) {
 	return 0, false
 }
 
-// Rule is the metadata of one rule. The detection logic arrives with the pipeline model
-// (SPEC §13, phases 2-3); the catalog already drives config validation and documentation.
+// Rule is one rule: metadata, parameters and the test that runs on the pipeline model.
 type Rule struct {
 	ID          string
 	Title       string
@@ -72,6 +73,8 @@ type Rule struct {
 	Parameters map[string]any
 	// Validate checks the meaning of effective parameters; it returns one message per problem.
 	Validate func(params map[string]any) []string
+	// Test inspects the model; it returns findings and reason codes, never does I/O.
+	Test func(run *model.Run, params map[string]any) Output
 }
 
 var (
@@ -119,6 +122,9 @@ func Check(rs []Rule) error {
 			if strings.TrimSpace(f[1]) == "" {
 				errs = append(errs, fmt.Errorf("%s: %s is empty", where, f[0]))
 			}
+		}
+		if r.Test == nil {
+			errs = append(errs, fmt.Errorf("%s: Test is missing", where))
 		}
 		if _, ok := severityNames[r.Severity]; !ok {
 			errs = append(errs, fmt.Errorf("%s: invalid severity %d", where, int(r.Severity)))

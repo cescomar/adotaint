@@ -1,0 +1,25 @@
+{
+  "description": "Steps passed by the caller through a stepList parameter of an extends template keep the caller's file, line and the physical path of the binding; base.yml is classified as a template by discovery.",
+  "exitCode": 1,
+  "entryPoints": [ { "path": "azure-pipelines.yml", "status": "Evaluated", "reasons": [] } ],
+  "rules": {
+    "YML001": { "status": "Evaluated", "reasons": [] },
+    "YML002": { "status": "Evaluated", "reasons": [] }
+  },
+  "findings": [
+    {
+      "ruleId": "YML002", "severity": "Medium",
+      "file": "azure-pipelines.yml", "line": 9, "column": 7,
+      "structuralPath": "extends.parameters[pre].steps[checkout#0]",
+      "key": "checkout:self",
+      "entryPoints": [ "azure-pipelines.yml" ]
+    },
+    {
+      "ruleId": "YML001", "severity": "High",
+      "file": "azure-pipelines.yml", "line": 10, "column": 18,
+      "structuralPath": "extends.parameters[pre].steps[prep]",
+      "key": "InlineScript:Build.SourceBranchName", "source": "Build.SourceBranchName",
+      "entryPoints": [ "azure-pipelines.yml" ]
+    }
+  ]
+}

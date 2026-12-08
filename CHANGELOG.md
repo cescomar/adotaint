@@ -14,3 +14,11 @@ versions follow [Semantic Versioning](https://semver.org/).
   unknown keys, rules and parameters are errors.
 - Engine contracts: rule status aggregation, finding completion, occurrence and
   fingerprint, exit codes; deterministic JSON report; log-safe text.
+- `adotaint scan`: discovers pipelines (or takes explicit entry points), expands templates
+  from the same repository with every conditional branch, resolves variables per scope and
+  inclusion context, and reports YML001 (untrusted predefined variables expanded into
+  inline scripts or shell-parsed arguments, through task modes and defaults, with one hop of
+  variable propagation) and YML002 (checkout with persistCredentials) as JSON.
+- Confined reading: paths cleaned and checked before any I/O, no links or junctions, exact
+  file-name case, size, node, file, inclusion and nesting limits; anything not analyzed makes
+  the affected rules Partial or NotEvaluated, never clean.

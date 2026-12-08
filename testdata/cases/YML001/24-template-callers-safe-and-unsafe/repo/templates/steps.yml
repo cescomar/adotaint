@@ -1,0 +1,3 @@
+steps:
+- script: ./tag.sh $(branch)
+  name: tag

@@ -1,0 +1,11 @@
+{
+  "description": "The only explicit entry point has two YAML documents, which Azure Pipelines does not accept: nothing is modeled, both rules NotEvaluated, exit 2 (not clean).",
+  "args": { "entryPoints": [ "multi.yml" ] },
+  "exitCode": 2,
+  "entryPoints": [ { "path": "multi.yml", "status": "NotEvaluated", "reasons": [ "UnsupportedYaml" ] } ],
+  "rules": {
+    "YML001": { "status": "NotEvaluated", "reasons": [ "UnsupportedYaml" ] },
+    "YML002": { "status": "NotEvaluated", "reasons": [ "UnsupportedYaml" ] }
+  },
+  "findings": []
+}

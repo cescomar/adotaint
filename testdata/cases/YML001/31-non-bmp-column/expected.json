@@ -1,0 +1,18 @@
+{
+  "description": "A character outside the Basic Multilingual Plane before the macro counts as two UTF-16 code units in the column (SARIF and GitHub code scanning convention).",
+  "exitCode": 1,
+  "entryPoints": [ { "path": "azure-pipelines.yml", "status": "Evaluated", "reasons": [] } ],
+  "rules": {
+    "YML001": { "status": "Evaluated", "reasons": [] },
+    "YML002": { "status": "Evaluated", "reasons": [] }
+  },
+  "findings": [
+    {
+      "ruleId": "YML001", "severity": "High",
+      "file": "azure-pipelines.yml", "line": 5, "column": 20,
+      "structuralPath": "steps[script#0]",
+      "key": "InlineScript:Build.SourceBranchName", "source": "Build.SourceBranchName",
+      "entryPoints": [ "azure-pipelines.yml" ]
+    }
+  ]
+}

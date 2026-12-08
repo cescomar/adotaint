@@ -1,0 +1,15 @@
+trigger:
+- main
+
+variables:
+  mode: inline
+
+steps:
+- task: Bash@3
+  name: dynamic
+  inputs:
+    targetType: $(mode)
+    script: echo $(Build.SourceBranchName)
+    arguments: --msg $(Build.SourceVersionMessage)
+- bash: echo $(Build.SourceBranchName)
+  name: certain

@@ -4,6 +4,8 @@ import (
 	"os"
 	"strings"
 	"testing"
+
+	"github.com/cescomar/adotaint/internal/model"
 )
 
 func TestCatalogIsValidAndSorted(t *testing.T) {
@@ -18,7 +20,11 @@ func TestCatalogIsValidAndSorted(t *testing.T) {
 }
 
 func TestCheckRejectsBrokenRules(t *testing.T) {
-	valid := Rule{ID: "TST001", Title: "t", Category: "c", Severity: Low, Rationale: "r", Remediation: "m"}
+	valid := Rule{ID: "TST001", Title: "t", Category: "c", Severity: Low, Rationale: "r", Remediation: "m",
+		Test: func(*model.Run, map[string]any) Output { return Output{} }}
+	if err := Check([]Rule{valid}); err != nil {
+		t.Fatalf("the base rule must be valid: %v", err)
+	}
 	cases := map[string]struct {
 		mutate func(*Rule)
 		want   string
@@ -29,6 +35,7 @@ func TestCheckRejectsBrokenRules(t *testing.T) {
 		"bad standard":     {func(r *Rule) { r.Standards = []string{"CICD-SEC-11"} }, "invalid standard"},
 		"unsupported type": {func(r *Rule) { r.Parameters = map[string]any{"x": 1.5} }, "unsupported type"},
 		"invalid defaults": {func(r *Rule) { r.Validate = func(map[string]any) []string { return []string{"nope"} } }, "default parameters: nope"},
+		"missing test":     {func(r *Rule) { r.Test = nil }, "Test is missing"},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {

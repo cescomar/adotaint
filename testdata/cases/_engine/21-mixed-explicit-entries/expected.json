@@ -1,0 +1,22 @@
+{
+  "description": "Two explicit entry points, one valid with a finding and one with two YAML documents: the finding is kept, the unsupported file is NotEvaluated, both rules Partial, and the finding wins the exit code (1).",
+  "args": { "entryPoints": [ "ok.yml", "multi.yml" ] },
+  "exitCode": 1,
+  "entryPoints": [
+    { "path": "multi.yml", "status": "NotEvaluated", "reasons": [ "UnsupportedYaml" ] },
+    { "path": "ok.yml", "status": "Evaluated", "reasons": [] }
+  ],
+  "rules": {
+    "YML001": { "status": "Partial", "reasons": [ "UnsupportedYaml" ] },
+    "YML002": { "status": "Partial", "reasons": [ "UnsupportedYaml" ] }
+  },
+  "findings": [
+    {
+      "ruleId": "YML001", "severity": "High",
+      "file": "ok.yml", "line": 2, "column": 16,
+      "structuralPath": "steps[build]",
+      "key": "InlineScript:Build.SourceBranchName", "source": "Build.SourceBranchName",
+      "entryPoints": [ "ok.yml" ]
+    }
+  ]
+}

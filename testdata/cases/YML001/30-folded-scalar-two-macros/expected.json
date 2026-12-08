@@ -1,0 +1,28 @@
+{
+  "description": "The same macro twice in one folded scalar, reached from two entry points: two findings (occurrences 0 and 1), each with both entry points. The literal macro text is found in the source, so each points at its own line.",
+  "exitCode": 1,
+  "entryPoints": [
+    { "path": "ci.yml", "status": "Evaluated", "reasons": [] },
+    { "path": "pr.yml", "status": "Evaluated", "reasons": [] }
+  ],
+  "rules": {
+    "YML001": { "status": "Evaluated", "reasons": [] },
+    "YML002": { "status": "Evaluated", "reasons": [] }
+  },
+  "findings": [
+    {
+      "ruleId": "YML001", "severity": "High",
+      "file": "templates/t.yml", "line": 3, "column": 10,
+      "structuralPath": "steps[twice]",
+      "key": "InlineScript:Build.SourceBranchName", "source": "Build.SourceBranchName", "occurrence": 0,
+      "entryPoints": [ "ci.yml", "pr.yml" ]
+    },
+    {
+      "ruleId": "YML001", "severity": "High",
+      "file": "templates/t.yml", "line": 4, "column": 15,
+      "structuralPath": "steps[twice]",
+      "key": "InlineScript:Build.SourceBranchName", "source": "Build.SourceBranchName", "occurrence": 1,
+      "entryPoints": [ "ci.yml", "pr.yml" ]
+    }
+  ]
+}

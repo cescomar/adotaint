@@ -44,7 +44,12 @@ jobs:
       - name: Race detector (all packages) and coverage gate (85% of internal/ statements)
         run: |
           go test -race ./...
-          go test -coverprofile=cover.out ./internal/...
-          # Exact statement counts: the rounded percentage of `go tool cover -func` would let 84.96% pass.
-          awk 'NR > 1 { total += $2; if ($3 > 0) covered += $2 }
-               END { printf "coverage: %d of %d statements\n", covered, total; exit !(total > 0 && 100 * covered >= 85 * total) }' cover.out
+          # -coverpkg: the end-to-end golden tests in cmd/ cover internal/ too.
+          go test -coverpkg=./internal/... -coverprofile=cover.out ./...
+          # Exact statement counts, each block once (every test binary reports every block);
+          # the rounded percentage of `go tool cover -func` would let 84.96% pass.
+          awk 'NR > 1 { n[$1] = $2; if ($3 > 0) c[$1] = 1 }
+               END { for (b in n) { total += n[b]; if (b in c) covered += n[b] }
+                     printf "coverage: %d of %d statements\n", covered, total; exit !(total > 0 && 100 * covered >= 85 * total) }' cover.out
+      - name: Fuzz the parser and positions (short)
+        run: go test -run '^$' -fuzz FuzzParse -fuzztime 60s ./internal/yamlx

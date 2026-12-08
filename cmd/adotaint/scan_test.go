@@ -1,0 +1,113 @@
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"testing"
+)
+
+// TestCanariesNeverReachOutput scans files whose script text, parameter defaults, variable
+// values, conditions, expressions, display names, template paths and syntax errors carry
+// markers: no marker may appear in the JSON report or in stderr (SPEC §2.3), and no CI
+// logging command either (SPEC §2.4).
+func TestCanariesNeverReachOutput(t *testing.T) {
+	root := filepath.Join("..", "..", "testdata", "canary", "repo")
+	for _, args := range [][]string{
+		{"scan", "--root", root, "azure-pipelines.yml", "broken.yml"}, // findings and diagnostics
+		{"scan", "--root", root}, // discovery
+	} {
+		var stdout, stderr bytes.Buffer
+		code := run(args, &stdout, &stderr)
+		if code == 3 {
+			t.Fatalf("%v: %s", args, stderr.String())
+		}
+		var report struct {
+			Findings []json.RawMessage `json:"findings"`
+		}
+		if err := json.Unmarshal(stdout.Bytes(), &report); err != nil || len(report.Findings) == 0 {
+			t.Fatalf("%v: want findings in a valid report: %v", args, err)
+		}
+		for _, out := range []string{stdout.String(), stderr.String()} {
+			if strings.Contains(out, "CANARY") || strings.Contains(out, "##vso[") {
+				t.Fatalf("%v: output leaks file content:\n%s", args, out)
+			}
+		}
+	}
+}
+
+func TestScanErrors(t *testing.T) {
+	root := filepath.Join("..", "..", "testdata", "cases", "YML001", "01-bash-source-branch-name", "repo")
+	for name, args := range map[string][]string{
+		"missing entry":     {"scan", "--root", root, "missing.yml"},
+		"entry outside":     {"scan", "--root", root, "../expected.json"},
+		"bad fail-on":       {"scan", "--root", root, "--fail-on", "severe"},
+		"missing root":      {"scan", "--root", filepath.Join(root, "nope")},
+		"empty config flag": {"scan", "--root", root, "--config="},
+		"unknown flag":      {"scan", "--##vso[task.complete]"},
+	} {
+		var stdout, stderr bytes.Buffer
+		if code := run(args, &stdout, &stderr); code != 3 || strings.Contains(stderr.String(), "##vso[") {
+			t.Errorf("%s: exit %d, stderr %q", name, code, stderr.String())
+		}
+	}
+}
+
+func TestScanFlagsAfterEntriesAndJSONFile(t *testing.T) {
+	root := filepath.Join("..", "..", "testdata", "cases", "YML001", "01-bash-source-branch-name", "repo")
+	out := filepath.Join(t.TempDir(), "report.json")
+	var stdout, stderr bytes.Buffer
+	code := run([]string{"scan", "--root", root, "azure-pipelines.yml", "--json", out, "--fail-on", "Critical"}, &stdout, &stderr)
+	if code != 0 || stdout.Len() != 0 {
+		t.Fatalf("exit %d, stdout %q, stderr %q", code, stdout.String(), stderr.String())
+	}
+	data, err := os.ReadFile(out)
+	if err != nil || !bytes.Contains(data, []byte(`"YML001"`)) {
+		t.Fatalf("report file: %v %s", err, data)
+	}
+}
+
+// TestExitCodesOnBinary builds the command and checks every exit code end to end (SPEC §11).
+func TestExitCodesOnBinary(t *testing.T) {
+	if testing.Short() {
+		t.Skip("builds the binary")
+	}
+	bin := filepath.Join(t.TempDir(), "adotaint")
+	if runtime.GOOS == "windows" {
+		bin += ".exe"
+	}
+	if out, err := exec.Command("go", "build", "-o", bin, ".").CombinedOutput(); err != nil {
+		t.Fatalf("build: %v\n%s", err, out)
+	}
+	cases := filepath.Join("..", "..", "testdata", "cases")
+	for name, tc := range map[string]struct {
+		args []string
+		want int
+	}{
+		"clean":                 {[]string{"scan", "--root", filepath.Join(cases, "_engine", "23-discovery-ignores-multi-document", "repo")}, 0},
+		"finding":               {[]string{"scan", "--root", filepath.Join(cases, "YML001", "01-bash-source-branch-name", "repo")}, 1},
+		"finding below fail-on": {[]string{"scan", "--root", filepath.Join(cases, "YML002", "16-persist-credentials-true", "repo")}, 0},
+		"incomplete":            {[]string{"scan", "--root", filepath.Join(cases, "_engine", "22-explicit-multi-document", "repo"), "multi.yml"}, 2},
+		"incomplete allowed":    {[]string{"scan", "--allow-incomplete-coverage", "--root", filepath.Join(cases, "_engine", "22-explicit-multi-document", "repo"), "multi.yml"}, 0},
+		"error":                 {[]string{"scan", "--root", filepath.Join(cases, "nope")}, 3},
+	} {
+		cmd := exec.Command(bin, tc.args...)
+		cmd.Stdout, cmd.Stderr = nil, nil
+		err := cmd.Run()
+		code := 0
+		var exit *exec.ExitError
+		if errors.As(err, &exit) {
+			code = exit.ExitCode()
+		} else if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if code != tc.want {
+			t.Errorf("%s: exit %d, want %d", name, code, tc.want)
+		}
+	}
+}

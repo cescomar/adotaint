@@ -1,10 +1,12 @@
 package engine
 
 import (
-	"github.com/cescomar/adotaint/internal/rules"
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/cescomar/adotaint/internal/model"
+	"github.com/cescomar/adotaint/internal/rules"
 )
 
 func ep(path string, status Coverage, reasons ...string) EntryPoint {
@@ -221,5 +223,26 @@ func TestParseFailOn(t *testing.T) {
 	}
 	if _, err := ParseFailOn("severe"); err == nil {
 		t.Error("invalid value accepted")
+	}
+}
+
+func TestEvaluateIsolatesAPanickingRule(t *testing.T) {
+	base := rules.Rule{Title: "t", Category: "c", Severity: rules.High, Rationale: "r", Remediation: "m"}
+	boom, fine := base, base
+	boom.ID, boom.Test = "TST001", func(*model.Run, map[string]any) rules.Output { panic("CANARY secret text") }
+	fine.ID, fine.Test = "TST002", func(*model.Run, map[string]any) rules.Output {
+		return rules.Output{Findings: []rules.Finding{finding("", "a.yml", 1, 1, "k", "a.yml")}}
+	}
+	run := &model.Run{Entries: []model.EntryCoverage{{Path: "a.yml", Status: model.Evaluated}}}
+	res := Evaluate(run, []rules.Rule{boom, fine}, func(r rules.Rule) RuleSettings { return RuleSettings{Severity: r.Severity} })
+	if res.Rules[0].Status != StatusError || strings.Contains(res.Rules[0].Message, "CANARY") {
+		t.Fatalf("panicking rule: %+v", res.Rules[0])
+	}
+	if res.Rules[1].Status != StatusEvaluated || len(res.Findings) != 1 || res.Findings[0].RuleID != "TST002" {
+		t.Fatalf("other rules must continue: %+v %+v", res.Rules[1], res.Findings)
+	}
+	disabled := Evaluate(run, []rules.Rule{fine}, func(rules.Rule) RuleSettings { return RuleSettings{Disabled: true} })
+	if disabled.Rules[0].Status != StatusDisabled || len(disabled.Findings) != 0 {
+		t.Fatalf("a disabled rule must not run: %+v", disabled)
 	}
 }

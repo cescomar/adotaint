@@ -1,0 +1,9 @@
+parameters:
+- name: pre
+  type: stepList
+  default: []
+
+steps:
+- ${{ parameters.pre }}
+- script: echo build
+  name: build

@@ -1,0 +1,10 @@
+{
+  "description": "Discovery ignores a multi-document Kubernetes manifest (not a pipeline) and finds the real pipeline: a clean scan, exit 0.",
+  "exitCode": 0,
+  "entryPoints": [ { "path": "azure-pipelines.yml", "status": "Evaluated", "reasons": [] } ],
+  "rules": {
+    "YML001": { "status": "Evaluated", "reasons": [] },
+    "YML002": { "status": "Evaluated", "reasons": [] }
+  },
+  "findings": []
+}

@@ -24,10 +24,11 @@ var version = "dev"
 const usage = `adotaint: offline static security analyzer for Azure Pipelines YAML
 
 Usage:
+  adotaint scan [--root DIR] [ENTRY ...] [--config FILE] [--json FILE] [--fail-on SEVERITY] [--allow-incomplete-coverage]
   adotaint rules [--format text|json|markdown] [--config FILE]
   adotaint version
 
-The scan command arrives in the next phase (see SPEC.md §13).
+Exit codes: 0 ok, 1 findings at or above --fail-on (default High), 2 incomplete coverage, 3 error.
 `
 
 func main() { os.Exit(run(os.Args[1:], os.Stdout, os.Stderr)) }
@@ -45,6 +46,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		}
 		fmt.Fprintln(stdout, "adotaint", version)
 		return engine.ExitOK
+	case "scan":
+		return runScan(args[1:], stdout, stderr)
 	case "rules":
 		return runRules(args[1:], stdout, stderr)
 	case "help", "-h", "--help":

@@ -1,0 +1,11 @@
+trigger:
+- main
+
+extends:
+  template: base.yml
+  parameters:
+    pre:
+    - checkout: self
+      persistCredentials: true
+    - bash: echo $(Build.SourceBranchName)
+      name: prep

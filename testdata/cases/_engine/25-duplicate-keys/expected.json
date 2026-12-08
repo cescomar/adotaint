@@ -1,0 +1,25 @@
+{
+  "description": "Duplicate keys (Azure Pipelines rejects the file): the entry point is Partial with DuplicateKey and the last value is analyzed; task inputs are compared case-insensitively (Script and script are duplicates).",
+  "exitCode": 1,
+  "entryPoints": [ { "path": "azure-pipelines.yml", "status": "Partial", "reasons": [ "DuplicateKey" ] } ],
+  "rules": {
+    "YML001": { "status": "Partial", "reasons": [ "DuplicateKey" ] },
+    "YML002": { "status": "Partial", "reasons": [ "DuplicateKey" ] }
+  },
+  "findings": [
+    {
+      "ruleId": "YML001", "severity": "High",
+      "file": "azure-pipelines.yml", "line": 9, "column": 16,
+      "structuralPath": "steps[second]",
+      "key": "InlineScript:Build.SourceVersionMessage", "source": "Build.SourceVersionMessage",
+      "entryPoints": [ "azure-pipelines.yml" ]
+    },
+    {
+      "ruleId": "YML001", "severity": "High",
+      "file": "azure-pipelines.yml", "line": 16, "column": 18,
+      "structuralPath": "steps[third]",
+      "key": "InlineScript:Build.RequestedFor", "source": "Build.RequestedFor",
+      "entryPoints": [ "azure-pipelines.yml" ]
+    }
+  ]
+}

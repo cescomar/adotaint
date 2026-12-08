@@ -1,0 +1,22 @@
+{
+  "description": "One step template, three callers: a.yml binds branch to the branch name, b.yml to a constant, c.yml overrides the pipeline variable at job level with a constant. Variables are resolved per inclusion context and scope: only a.yml reaches the sink with an untrusted value.",
+  "exitCode": 1,
+  "entryPoints": [
+    { "path": "a.yml", "status": "Evaluated", "reasons": [] },
+    { "path": "b.yml", "status": "Evaluated", "reasons": [] },
+    { "path": "c.yml", "status": "Evaluated", "reasons": [] }
+  ],
+  "rules": {
+    "YML001": { "status": "Evaluated", "reasons": [] },
+    "YML002": { "status": "Evaluated", "reasons": [] }
+  },
+  "findings": [
+    {
+      "ruleId": "YML001", "severity": "High",
+      "file": "templates/steps.yml", "line": 2, "column": 20,
+      "structuralPath": "steps[tag]",
+      "key": "InlineScript:branch", "source": "Build.SourceBranchName", "via": "branch",
+      "entryPoints": [ "a.yml" ]
+    }
+  ]
+}

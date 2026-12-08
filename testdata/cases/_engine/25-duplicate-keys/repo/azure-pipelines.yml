@@ -1,0 +1,16 @@
+trigger:
+- main
+
+steps:
+- script: echo $(Build.SourceBranchName)
+  script: echo safe
+  name: first
+- script: echo safe
+  script: echo $(Build.SourceVersionMessage)
+  name: second
+- task: Bash@3
+  name: third
+  inputs:
+    targetType: inline
+    Script: echo safe
+    script: echo $(Build.RequestedFor)

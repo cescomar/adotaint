@@ -1,0 +1,12 @@
+trigger:
+- main
+
+steps:
+- task: Bash@99
+  name: future
+  inputs:
+    script: echo $(Build.SourceBranchName)
+- task: Bash@99
+  name: control
+  inputs:
+    filePath: build.sh

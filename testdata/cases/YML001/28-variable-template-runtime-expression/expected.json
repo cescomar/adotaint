@@ -1,0 +1,18 @@
+{
+  "description": "A variable template defines branch as a runtime expression that is the whole value ($[ variables['Build.SourceBranchName'] ]): one hop of propagation, finding at the use. In label the $[ is in the middle of the text, which is not a runtime expression: no finding.",
+  "exitCode": 1,
+  "entryPoints": [ { "path": "azure-pipelines.yml", "status": "Evaluated", "reasons": [] } ],
+  "rules": {
+    "YML001": { "status": "Evaluated", "reasons": [] },
+    "YML002": { "status": "Evaluated", "reasons": [] }
+  },
+  "findings": [
+    {
+      "ruleId": "YML001", "severity": "High",
+      "file": "azure-pipelines.yml", "line": 8, "column": 20,
+      "structuralPath": "steps[tag]",
+      "key": "InlineScript:branch", "source": "Build.SourceBranchName", "via": "branch",
+      "entryPoints": [ "azure-pipelines.yml" ]
+    }
+  ]
+}

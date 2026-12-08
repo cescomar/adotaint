@@ -1,0 +1,8 @@
+trigger:
+- main
+
+variables:
+  branch: main
+
+steps:
+- template: templates/steps.yml

@@ -18,6 +18,7 @@ type goldenCase struct {
 	Args        *struct {
 		EntryPoints []string `json:"entryPoints"`
 	} `json:"args"`
+	ExitCode    *int         `json:"exitCode"`
 	EntryPoints []EntryPoint `json:"entryPoints"`
 	Rules       map[string]struct {
 		Status  Status   `json:"status"`
@@ -34,6 +35,7 @@ type goldenCase struct {
 		Source         string          `json:"source"`
 		Via            string          `json:"via"`
 		Conditional    *rules.Position `json:"conditional"`
+		Occurrence     *int            `json:"occurrence"`
 		EntryPoints    []string        `json:"entryPoints"`
 	} `json:"findings"`
 }
@@ -98,6 +100,21 @@ func TestGoldenCorpusContract(t *testing.T) {
 				got := RuleStatus(r.ID, false, c.EntryPoints, nil, rules.Output{Unknowns: unknowns}, false)
 				if got.Status != want.Status || !slices.Equal(got.Reasons, want.Reasons) {
 					t.Errorf("rule %s: expected %s %v, aggregation gives %s %v", r.ID, want.Status, want.Reasons, got.Status, got.Reasons)
+				}
+			}
+			// A pinned exit code must follow from the expected findings and statuses (SPEC §4).
+			if c.ExitCode != nil {
+				var fs []rules.Finding
+				for _, f := range c.Findings {
+					sev, _ := rules.ParseSeverity(f.Severity)
+					fs = append(fs, rules.Finding{Severity: sev})
+				}
+				var results []RuleResult
+				for id, r := range c.Rules {
+					results = append(results, RuleResult{ID: id, Status: r.Status})
+				}
+				if got := ExitCode(fs, results, rules.High, false); got != *c.ExitCode {
+					t.Errorf("exitCode %d does not follow from the expected findings and statuses (%d)", *c.ExitCode, got)
 				}
 			}
 			for i, f := range c.Findings {

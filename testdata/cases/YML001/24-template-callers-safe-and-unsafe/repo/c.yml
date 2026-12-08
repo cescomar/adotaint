@@ -1,0 +1,12 @@
+trigger:
+- main
+
+variables:
+  branch: $(Build.SourceBranchName)
+
+jobs:
+- job: build
+  variables:
+    branch: main
+  steps:
+  - template: templates/steps.yml

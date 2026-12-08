@@ -133,7 +133,8 @@ adotaint version
 
 - `--root` defaults to the current directory. `ENTRY` paths are relative to the root.
 - Multiple outputs in one run are allowed (`--sarif`, `--json`, `--facts` together with the
-  console).
+  console). Until the console report exists (phase 3), the JSON report goes to stdout when
+  `--json` is not given. Flags may come before or after the entry points.
 - `--repository-id`, `--project-id`, `--revision` identify the repository for the facts file
   and the baseline (§9, §10.3). When absent and adotaint runs in Azure Pipelines on an Azure
   Repos Git repository (`BUILD_REPOSITORY_PROVIDER=TfsGit`), they default to
@@ -311,6 +312,7 @@ each the references of its value), `Parameters` (name, type, whether `values:` i
 | `template: path.yml@alias` (other alias) | **not fetched**: node kept as `ExternalTemplate{alias, path}`, entry point `Partial` with `ExternalTemplate` |
 | path containing `${{`, `$(` or `$[` | `UnresolvedTemplatePath`, entry point `Partial` (runtime paths are never expanded) |
 | local file missing / unreadable | `TemplateNotFound` / `Unreadable`, entry point `Partial` |
+| `- ${{ parameters.x }}` with no list bound, `${{ insert }}` in a list, a template of another kind (a jobs template used as steps), an item that is neither a step, a job nor a stage | `DynamicStructure`, entry point `Partial`: the structure is not guessed |
 | `extends: template: ...` | resolved as above; the extended template becomes the body |
 
 Template kinds: stage, job, step and variable templates; parameters of type `stepList`,
@@ -604,8 +606,10 @@ finding at the template location, listing the entry points that reach it.
 `location` points at the `$` of the macro occurrence for YML001 (inside literal block
 scalars too) and at the key of the offending setting for other rules. Lines and columns are
 1-based; columns count **UTF-16 code units** (the SARIF default `columnKind`, used by GitHub
-code scanning). In a folded (`>`) or escaped double-quoted scalar, where a source column
-does not map to one character, the location is the start of the scalar. `source`, `via`
+code scanning). The literal macro text is searched in the source after the scalar's start,
+so folded (`>`) and quoted scalars point at the macro itself; only a double-quoted scalar
+with escapes, where the value text may differ from the source, falls back to the start of the
+scalar (the internal offset still keeps occurrences distinct). `source`, `via`
 and `conditional` (`{file, line}` of the innermost enclosing `${{ if/elseif/else/each }}` in
 this inclusion context) are rule-specific and `null` when not applicable.
 
@@ -770,10 +774,13 @@ Stop after each phase for review.
    occurrence and fingerprint, exit code), JSON report, log sanitizer, reason-code catalog
    checked against the golden corpus, CI. The `scan` command is wired in phase 2, when there
    is a model to scan: phase 1 ships no command that reports on a repository.
-2. **Source + parsing + model + `scan`:** confined reader, limits, discovery, `yamlx`, model
-   with templates in the same repository, conditionals, parameter binding; golden test
-   harness; end-to-end exit code tests on the binary. Canary, trust-boundary and fuzz tests.
-3. **YML001, YML002 + SARIF + console + baseline + suppressions.** Release v0.1.0.
+2. **Source + parsing + model + `scan` + YML001/YML002 detection** — done 2026-12-08:
+   confined reader, limits, discovery, `yamlx`, model with templates in the same
+   repository, conditionals, parameter binding, variables per scope; the two rules run on the
+   model, so `scan` never reports a rule as evaluated without running it. Golden harness (31
+   cases, end to end), exit codes on the built binary, canaries, trust-boundary, limit and
+   fuzz tests.
+3. **SARIF + console + baseline + suppressions.** Release v0.1.0.
 4. **Facts file**, then the adoscope side (§9) in the adoscope repository. `--repository
    alias=DIR`.
 5. **Backlog rules** (§7.4), one at a time, each with fixtures first.

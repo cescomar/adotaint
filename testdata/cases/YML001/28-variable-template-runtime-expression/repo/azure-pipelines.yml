@@ -1,0 +1,11 @@
+trigger:
+- main
+
+variables:
+- template: vars.yml
+
+steps:
+- script: ./tag.sh $(branch)
+  name: tag
+- script: ./label.sh $(label)
+  name: label

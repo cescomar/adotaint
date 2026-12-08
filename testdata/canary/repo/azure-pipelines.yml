@@ -1,0 +1,23 @@
+trigger:
+- main
+
+parameters:
+- name: target
+  type: string
+  default: CANARY_PARAMETER_DEFAULT
+
+variables:
+  plain: CANARY_VARIABLE_VALUE
+  derived: $(Build.SourceBranchName)
+
+steps:
+- script: echo CANARY_SCRIPT_TEXT $(Build.SourceBranchName) $(derived)
+  displayName: CANARY_DISPLAY_NAME ##vso[task.setvariable variable=x]y
+  condition: eq(variables['CANARY_CONDITION'], 'x')
+  name: build
+- bash: echo ${{ parameters.target }} CANARY_EXPRESSION_${{ variables.plain }} $(Build.SourceVersionMessage)
+- ${{ if eq(parameters.target, 'CANARY_IF_CONDITION') }}:
+  - checkout: self
+    persistCredentials: true
+- template: templates/CANARY_MISSING_TEMPLATE.yml
+- template: CANARY_EXTERNAL.yml@CANARY_ALIAS

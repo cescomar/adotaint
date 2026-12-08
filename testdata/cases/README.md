@@ -15,6 +15,7 @@ are compared; everything else (titles, details, fingerprints, timestamps) is not
 |---|---|
 | `description` | What the case pins, in one or two sentences |
 | `args.entryPoints` | Explicit entry points; absent = discovery (SPEC §5.3) |
+| `exitCode` | Optional: exit code with the defaults (`--fail-on High`); it must follow from the findings and statuses |
 | `entryPoints` | Every entry point with `status` (`Evaluated`, `Partial`, `NotEvaluated`) and `reasons` (SPEC reason codes) |
 | `rules` | Status of YML001 and YML002 with `reasons` (sorted, distinct; empty when `Evaluated`) |
 | `findings` | Exact list; order: file, line, column, ruleId |
@@ -23,13 +24,19 @@ A finding lists `ruleId`, `severity`, `file`, `line`, `column`, `structuralPath`
 `entryPoints` (only those through which the source reaches the sink) and, for YML001,
 `source` (canonical predefined variable), `via` (variable it flowed through, when any) and
 `conditional` (`{file, line}` of the enclosing `${{ if/elseif/else/each }}`, when any).
-Fields not listed for a finding are `null` in the report.
+Fields not listed for a finding are `null` in the report. `occurrence` is compared only when
+the case lists it.
 
 `line`/`column` are 1-based, columns in UTF-16 code units, and point at the `$` of the
 `$(...)` occurrence for YML001 and at the `persistCredentials` key for YML002.
 
-Some inputs are intentionally rejected by Azure Pipelines (`_engine/18` anchors); every
-other input is meant to be a valid pipeline or template.
+Some inputs are intentionally rejected by Azure Pipelines (`_engine/18` anchors, `_engine/21`
+and `22` several documents, `_engine/25` duplicate keys); every other input is meant to be a
+valid pipeline or template.
 
-Not representable as static files (created by the test at run time): symlinks and junctions,
-unreadable files, files over the size limits.
+`cmd/adotaint/golden_test.go` scans every case end to end and compares the report with this
+projection; `internal/engine/corpus_test.go` checks the corpus format and its consistency.
+
+Not representable as static files (created by the tests at run time): symlinks and
+junctions, unreadable files, files over the size limits (`internal/source`,
+`internal/model`). Secrecy canaries live in `testdata/canary`.

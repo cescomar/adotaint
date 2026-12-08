@@ -8,6 +8,7 @@ const (
 	ReasonAmbiguousBoolean       = "AmbiguousBoolean"
 	ReasonDiscoveryIncomplete    = "DiscoveryIncomplete"
 	ReasonDuplicateKey           = "DuplicateKey"
+	ReasonDynamicStructure       = "DynamicStructure"
 	ReasonDynamicValue           = "DynamicValue"
 	ReasonExternalTemplate       = "ExternalTemplate"
 	ReasonLimitDepth             = "LimitDepth"
@@ -32,7 +33,7 @@ var knownReasons = map[string]bool{}
 
 func init() {
 	for _, r := range []string{
-		ReasonAmbiguousBoolean, ReasonDiscoveryIncomplete, ReasonDuplicateKey, ReasonDynamicValue,
+		ReasonAmbiguousBoolean, ReasonDiscoveryIncomplete, ReasonDuplicateKey, ReasonDynamicStructure, ReasonDynamicValue,
 		ReasonExternalTemplate, ReasonLimitDepth, ReasonLimitFileCount, ReasonLimitFileSize,
 		ReasonLimitInclusions, ReasonLimitNodes, ReasonLimitTotalBytes, ReasonLinkNotFollowed,
 		ReasonNoEntryPoints, ReasonPathOutsideRoot, ReasonPropagationDepth, ReasonTemplateCycle,

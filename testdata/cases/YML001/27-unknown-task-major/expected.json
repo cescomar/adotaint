@@ -1,0 +1,10 @@
+{
+  "description": "A major version not in the sink table (Bash@99, synthetic) with an input named like a sink makes YML001 Partial (UnknownTaskVersion), never a guessed finding; the control step without sink inputs adds nothing.",
+  "exitCode": 2,
+  "entryPoints": [ { "path": "azure-pipelines.yml", "status": "Evaluated", "reasons": [] } ],
+  "rules": {
+    "YML001": { "status": "Partial", "reasons": [ "UnknownTaskVersion" ] },
+    "YML002": { "status": "Evaluated", "reasons": [] }
+  },
+  "findings": []
+}
