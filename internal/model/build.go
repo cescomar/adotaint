@@ -39,24 +39,27 @@ func NewBuilder(root *source.Root, repos map[string]*source.Root, limits Limits)
 	return &Builder{root: root, repos: repos, limits: limits, cache: map[string]loaded{}}
 }
 
-// split separates a model path into the repository path and the alias of a mapped checkout
-// ("" for the scanned repository). Files of a mapped checkout are named `path@alias`, as
-// Azure Pipelines references them.
-func (b *Builder) split(p string) (rel, alias string) {
-	if i := strings.LastIndexByte(p, '@'); i >= 0 && b.repos[p[i+1:]] != nil {
-		return p[:i], p[i+1:]
+// display is how a file is named in every output: its path, or `path@alias` for a mapped
+// checkout, as Azure Pipelines references it. Identity inside the model is (alias, path).
+func display(rel, alias string) string {
+	if alias == "" {
+		return rel
 	}
-	return p, ""
+	return rel + "@" + alias
 }
 
-// load reads and parses a model path once; the reason is "" when usable.
-func (b *Builder) load(p string) (*yamlx.File, string) {
-	if l, ok := b.cache[p]; ok {
+// relPath is the repository path of a loaded file.
+func relPath(f *yamlx.File) string { return strings.TrimSuffix(f.Path, "@"+f.Repo) }
+
+// load reads and parses a repository path of the scanned repository (alias "") or of a
+// mapped checkout, once; the reason is "" when usable.
+func (b *Builder) load(rel, alias string) (*yamlx.File, string) {
+	key := alias + "\x00" + rel
+	if l, ok := b.cache[key]; ok {
 		return l.file, l.reason
 	}
 	var l loaded
 	root := b.root
-	rel, alias := b.split(p)
 	if alias != "" {
 		root = b.repos[alias]
 	}
@@ -64,9 +67,12 @@ func (b *Builder) load(p string) (*yamlx.File, string) {
 	if reason != "" {
 		l = loaded{reason: reason}
 	} else {
-		l.file, l.reason = yamlx.Parse(p, data, b.limits.NodesPerFile)
+		l.file, l.reason = yamlx.Parse(display(rel, alias), data, b.limits.NodesPerFile)
+		if l.file != nil {
+			l.file.Repo = alias
+		}
 	}
-	b.cache[p] = l
+	b.cache[key] = l
 	return l.file, l.reason
 }
 
@@ -94,7 +100,7 @@ func (b *Builder) BuildExplicit(entries []string) (*Run, error) {
 			continue
 		}
 		seen[clean] = true
-		if _, reason := b.load(clean); reason != "" && reason != yamlx.ReasonUnsupportedYaml && reason != yamlx.ReasonLimitNodes &&
+		if _, reason := b.load(clean, ""); reason != "" && reason != yamlx.ReasonUnsupportedYaml && reason != yamlx.ReasonLimitNodes &&
 			reason != source.ReasonLimitFileSize && reason != source.ReasonLimitTotalBytes {
 			return nil, &ErrExplicitEntry{Path: clean, Reason: reason}
 		}
@@ -113,7 +119,7 @@ func (b *Builder) BuildDiscovered(exclude []string) *Run {
 	included := map[string]bool{}
 	var candidates []string
 	for _, p := range files {
-		f, reason := b.load(p)
+		f, reason := b.load(p, "")
 		switch {
 		case reason == "":
 		case reason == yamlx.ReasonUnsupportedYaml && f != nil && f.Root != nil && !f.MultiDoc && looksLikePipeline(f.Root):
@@ -130,7 +136,7 @@ func (b *Builder) BuildDiscovered(exclude []string) *Run {
 			continue
 		}
 		for _, ref := range templateRefs(f.Root) {
-			if target, kind := b.resolveTemplate(p, ref); kind == "" {
+			if target, alias, kind := b.resolveTemplate(p, "", ref); kind == "" && alias == "" {
 				included[target] = true
 			}
 		}
@@ -143,7 +149,28 @@ func (b *Builder) BuildDiscovered(exclude []string) *Run {
 			b.model(run, p)
 		}
 	}
+	dropReached(run)
 	return run
+}
+
+// dropReached removes discovered entry points that another entry point reaches as a template
+// (through @self from a mapped checkout, which discovery cannot see beforehand). Two files
+// that reach each other are both kept: neither is only a template of the other.
+func dropReached(run *Run) {
+	files := map[string]map[string]bool{}
+	for _, e := range run.Entries {
+		files[e.Path] = e.Files
+	}
+	drop := map[string]bool{}
+	for _, e := range run.Entries {
+		for _, other := range run.Entries {
+			if other.Path != e.Path && other.Files[e.Path] && !files[e.Path][other.Path] {
+				drop[e.Path] = true
+			}
+		}
+	}
+	run.Entries = slices.DeleteFunc(run.Entries, func(e EntryCoverage) bool { return drop[e.Path] })
+	run.Contexts = slices.DeleteFunc(run.Contexts, func(c *Context) bool { return drop[c.Entry] })
 }
 
 var pipelineKeys = []string{"trigger", "pr", "schedules", "resources", "stages", "jobs", "steps", "extends"}
@@ -190,40 +217,36 @@ func templateRefs(n *yaml.Node) []string {
 // an unqualified path stays in the including file's repository. A path is relative to the
 // including file when it stays in the same repository, else to the target repository's root;
 // a leading '/' is always the root.
-func (b *Builder) resolveTemplate(including, ref string) (target, kind string) {
+func (b *Builder) resolveTemplate(from, fromAlias, ref string) (target, alias, kind string) {
 	ref = strings.TrimSpace(ref)
 	if yamlx.IsExpression(ref) {
-		return "", ReasonUnresolvedTemplatePath
+		return "", "", ReasonUnresolvedTemplatePath
 	}
-	from, fromAlias := b.split(including)
-	to := fromAlias
+	alias = fromAlias
 	if i := strings.LastIndexByte(ref, '@'); i >= 0 {
-		ref, to = ref[:i], ref[i+1:]
-		if to == "self" {
-			to = ""
-		} else if b.repos[to] == nil {
-			return "", ReasonExternalTemplate
+		ref, alias = ref[:i], ref[i+1:]
+		if alias == "self" {
+			alias = ""
+		} else if b.repos[alias] == nil {
+			return "", "", ReasonExternalTemplate
 		}
 	}
 	switch {
 	case strings.HasPrefix(ref, "/"):
 		ref = strings.TrimPrefix(ref, "/")
-	case to == fromAlias:
+	case alias == fromAlias:
 		ref = path.Join(path.Dir(from), ref)
 	}
 	clean, reason := source.Clean(ref)
 	if reason != "" {
-		return "", reason
+		return "", "", reason
 	}
-	if to != "" {
-		clean += "@" + to
-	}
-	return clean, ""
+	return clean, alias, ""
 }
 
 // model expands one entry point and records its coverage.
 func (b *Builder) model(run *Run, entry string) {
-	f, reason := b.load(entry)
+	f, reason := b.load(entry, "")
 	if reason == "" && (f.Root == nil || f.Root.Kind != yaml.MappingNode) {
 		reason = yamlx.ReasonUnsupportedYaml
 	}
@@ -233,7 +256,7 @@ func (b *Builder) model(run *Run, entry string) {
 	}
 	e := &expander{b: b, ctx: &Context{Entry: entry, File: f}, reasons: map[string]bool{}, files: map[string]bool{}}
 	e.useFile(f)
-	e.stack = []string{entry}
+	e.stack = []string{"\x00" + entry}
 	e.pipeline(f)
 	cov := EntryCoverage{Path: entry, Status: Evaluated, Files: e.files}
 	for r := range e.reasons {

@@ -23,7 +23,8 @@ const (
 // File is one parsed file. Root is the top-level node of the first document, nil when the
 // document is empty or could not be decoded.
 type File struct {
-	Path       string // repository-relative, '/' separated
+	Path       string // repository-relative, '/' separated; `path@alias` for a mapped checkout
+	Repo       string // alias of the mapped checkout the file comes from, "" for the scanned one
 	Data       []byte
 	Root       *yaml.Node
 	MultiDoc   bool // more than one document: never a pipeline

@@ -1,0 +1,181 @@
+{
+  "tool": "adotaint",
+  "kind": "PipelineFacts",
+  "schemaVersion": 1,
+  "repository": {
+    "provider": null,
+    "projectId": null,
+    "repositoryId": null,
+    "revision": null
+  },
+  "entryPointSource": "Discovered",
+  "pipelines": [
+    {
+      "entryPoint": "deploy.yml",
+      "coverage": {
+        "status": "Evaluated",
+        "reasons": []
+      },
+      "triggers": {
+        "ci": "Default",
+        "pr": "Default",
+        "schedules": "Absent"
+      },
+      "pools": [
+        {
+          "kind": "Named",
+          "name": "hookpool",
+          "file": "deploy.yml",
+          "line": 7
+        },
+        {
+          "kind": "Unknown",
+          "name": null,
+          "file": "deploy.yml",
+          "line": 16
+        },
+        {
+          "kind": "Named",
+          "name": "poolA",
+          "file": "deploy.yml",
+          "line": 21
+        },
+        {
+          "kind": "Named",
+          "name": "poolB",
+          "file": "deploy.yml",
+          "line": 23
+        },
+        {
+          "kind": "Agentless",
+          "name": null,
+          "file": "deploy.yml",
+          "line": 27
+        },
+        {
+          "kind": "Unknown",
+          "name": null,
+          "file": "deploy.yml",
+          "line": 30
+        }
+      ],
+      "environments": [
+        {
+          "name": "Prod.EU",
+          "file": "deploy.yml",
+          "line": 11
+        },
+        {
+          "name": "staging",
+          "file": "deploy.yml",
+          "line": 3
+        }
+      ],
+      "persistCredentials": false,
+      "variablesInSinks": [],
+      "untrustedSinkFindings": 0,
+      "repositories": []
+    },
+    {
+      "entryPoint": "extends-pool.yml",
+      "coverage": {
+        "status": "Evaluated",
+        "reasons": []
+      },
+      "triggers": {
+        "ci": "Default",
+        "pr": "Default",
+        "schedules": "Absent"
+      },
+      "pools": [
+        {
+          "kind": "Hosted",
+          "name": null,
+          "file": "extends-pool.yml",
+          "line": 1
+        }
+      ],
+      "environments": [],
+      "persistCredentials": false,
+      "variablesInSinks": [],
+      "untrustedSinkFindings": 0,
+      "repositories": []
+    },
+    {
+      "entryPoint": "jobs-conditional.yml",
+      "coverage": {
+        "status": "Evaluated",
+        "reasons": []
+      },
+      "triggers": {
+        "ci": "Default",
+        "pr": "Default",
+        "schedules": "Absent"
+      },
+      "pools": [
+        {
+          "kind": "Named",
+          "name": "linux-selfhosted",
+          "file": "jobs-conditional.yml",
+          "line": 8
+        }
+      ],
+      "environments": [],
+      "persistCredentials": true,
+      "variablesInSinks": [
+        "Build.SourceBranchName"
+      ],
+      "untrustedSinkFindings": 1,
+      "repositories": []
+    },
+    {
+      "entryPoint": "vars.yml",
+      "coverage": {
+        "status": "Partial",
+        "reasons": [
+          "PropagationDepth"
+        ]
+      },
+      "triggers": {
+        "ci": "Default",
+        "pr": "Default",
+        "schedules": "Absent"
+      },
+      "pools": [
+        {
+          "kind": "Hosted",
+          "name": null,
+          "file": "vars.yml",
+          "line": 30
+        }
+      ],
+      "environments": [],
+      "persistCredentials": false,
+      "variablesInSinks": [
+        "Build.SourceBranchName",
+        "Build.SourceVersionMessage",
+        "input",
+        "payload",
+        "v1",
+        "v10",
+        "v11",
+        "v12",
+        "v13",
+        "v14",
+        "v15",
+        "v16",
+        "v17",
+        "v2",
+        "v3",
+        "v4",
+        "v5",
+        "v6",
+        "v7",
+        "v8",
+        "v9"
+      ],
+      "untrustedSinkFindings": 2,
+      "repositories": []
+    }
+  ]
+}

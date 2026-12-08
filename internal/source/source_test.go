@@ -145,3 +145,22 @@ func TestDiscoverReportsRefusedNames(t *testing.T) {
 		}
 	}
 }
+
+// A mapped checkout shares the run's totalBytes budget (SPEC §5.2): reading 30 bytes from
+// each of two roots with a 50-byte budget must stop at the second.
+func TestSiblingSharesTotalBytes(t *testing.T) {
+	a, b := t.TempDir(), t.TempDir()
+	write(t, a, "x.yml", strings.Repeat("a", 30))
+	write(t, b, "y.yml", strings.Repeat("b", 30))
+	ra, _ := Open(a, 100, 50)
+	rb, err := ra.Sibling(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, reason := ra.Read("x.yml"); reason != "" {
+		t.Fatal(reason)
+	}
+	if _, reason := rb.Read("y.yml"); reason != ReasonLimitTotalBytes {
+		t.Errorf("second root read %q, want %s", reason, ReasonLimitTotalBytes)
+	}
+}

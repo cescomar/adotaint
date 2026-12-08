@@ -32,7 +32,7 @@ type Root struct {
 	dir          string
 	bytesPerFile int64
 	totalBytes   int64
-	read         int64
+	read         *int64              // bytes read in this run, shared with Sibling roots (one totalBytes budget)
 	names        map[string][]string // directory -> exact entry names
 }
 
@@ -53,7 +53,18 @@ func Open(dir string, bytesPerFile, totalBytes int64) (*Root, error) {
 	if !info.IsDir() {
 		return nil, errors.New("not a directory")
 	}
-	return &Root{dir: abs, bytesPerFile: bytesPerFile, totalBytes: totalBytes, names: map[string][]string{}}, nil
+	return &Root{dir: abs, bytesPerFile: bytesPerFile, totalBytes: totalBytes, read: new(int64), names: map[string][]string{}}, nil
+}
+
+// Sibling opens another checkout (a mapped repository) with the same limits and the same
+// totalBytes budget: one budget per run, whatever the number of roots (SPEC §5.2).
+func (r *Root) Sibling(dir string) (*Root, error) {
+	s, err := Open(dir, r.bytesPerFile, r.totalBytes)
+	if err != nil {
+		return nil, err
+	}
+	s.read = r.read
+	return s, nil
 }
 
 // Label is the root directory's name, never its absolute path (SPEC §10.3).
@@ -113,7 +124,7 @@ func (r *Root) Read(p string) ([]byte, string) {
 			return nil, ReasonTemplateNotFound
 		case last && info.Size() > r.bytesPerFile:
 			return nil, ReasonLimitFileSize
-		case last && r.read+info.Size() > r.totalBytes:
+		case last && *r.read+info.Size() > r.totalBytes:
 			return nil, ReasonLimitTotalBytes
 		}
 		dir = full
@@ -132,10 +143,10 @@ func (r *Root) Read(p string) ([]byte, string) {
 		return nil, ReasonUnreadable
 	case int64(len(data)) > r.bytesPerFile:
 		return nil, ReasonLimitFileSize
-	case r.read+int64(len(data)) > r.totalBytes:
+	case *r.read+int64(len(data)) > r.totalBytes:
 		return nil, ReasonLimitTotalBytes
 	}
-	r.read += int64(len(data))
+	*r.read += int64(len(data))
 	return data, ""
 }
 

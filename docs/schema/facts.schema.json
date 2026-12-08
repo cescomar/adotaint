@@ -60,7 +60,7 @@
             "required": ["kind", "name", "file", "line"],
             "additionalProperties": false,
             "properties": {
-              "kind": { "enum": ["Hosted", "Named", "Default", "Unknown"] },
+              "kind": { "enum": ["Hosted", "Named", "Default", "Agentless", "Unknown"] },
               "name": { "type": ["string", "null"] },
               "file": { "type": "string" },
               "line": { "type": "integer" }

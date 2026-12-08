@@ -50,46 +50,99 @@ func (e *expander) pipeline(f *yamlx.File) {
 	scope := newScope(nil)
 	fr := frame{file: f, scope: scope}
 	fr.params = e.bind(fr, f, nil, "")
-	if vars, _ := yamlx.Get(f.Root, "variables"); vars != nil {
-		e.variables(fr, vars, scope)
-	}
+	e.each(fr, f.Root, "variables", func(_, vars *yaml.Node, cond bool) { e.variables(fr, vars, scope, cond) })
 	if ext, _ := yamlx.Get(f.Root, "extends"); ext != nil {
+		fr.pooled = e.settings(fr, f.Root, false) // a pool next to extends applies to the template's jobs
 		e.extends(fr, ext)
 		return
 	}
 	e.body(fr, f.Root, "")
 }
 
-// body expands the first of stages, jobs or steps found in a pipeline or extends template.
-// A steps body is one implicit job.
+// body expands the first of stages, jobs or steps found in a pipeline or extends template, in
+// every conditional branch. A steps body is one implicit job.
 func (e *expander) body(fr frame, m *yaml.Node, prefix string) {
 	fr.pooled = e.settings(fr, m, false) || fr.pooled
 	for _, kind := range []string{"stages", "jobs", "steps"} {
-		if list, key := yamlx.Get(m, kind); list != nil {
+		if e.each(fr, m, kind, func(key, list *yaml.Node, _ bool) {
 			if kind == "steps" && !fr.pooled {
-				e.ctx.Pools = append(e.ctx.Pools, Setting{File: fr.file, Key: key})
+				e.implicitPool(fr, key, PoolDefault)
 			}
 			e.list(fr, list, kind, prefix)
+		}) {
 			return
 		}
 	}
 }
 
+// each calls f for every value of key in mapping m, in every conditional branch, with the
+// branch's `${{ if }}` as the innermost conditional; a computed key is DynamicStructure.
+func (e *expander) each(fr frame, m *yaml.Node, key string, f func(k, v *yaml.Node, conditional bool)) (found bool) {
+	entries, dynamic := yamlx.Entries(m)
+	if dynamic {
+		e.gap(ReasonDynamicStructure)
+	}
+	for _, en := range entries {
+		if en.Key.Value != key {
+			continue
+		}
+		found = true
+		if en.Cond != nil {
+			e.conds = append(e.conds, &Conditional{File: fr.file.Path, Line: en.Cond.Line})
+		}
+		f(en.Key, en.Value, en.Cond != nil)
+		if en.Cond != nil {
+			e.conds = e.conds[:len(e.conds)-1]
+		}
+	}
+	return found
+}
+
+// Implicit pools (Setting.Implicit): a job without `pool:` runs on the definition's default
+// pool; a deployment job without pool may run on the VMs of its environment (unknown).
+const (
+	PoolDefault = "Default"
+	PoolUnknown = "Unknown"
+)
+
+func (e *expander) implicitPool(fr frame, key *yaml.Node, kind string) {
+	e.ctx.Pools = append(e.ctx.Pools, Setting{File: fr.file, Key: key, Implicit: kind})
+}
+
 // settings records the `pool:` (and, for a deployment job, `environment:`) of a pipeline,
-// stage or job, in every conditional branch. pooled is true when a pool is set
-// unconditionally (a conditional one may leave the default pool in another branch).
+// stage, job or deployment hook, in every conditional branch. pooled is true when a pool is
+// set unconditionally, or in every branch of the mapping's ${{ if }} chain including an else.
 func (e *expander) settings(fr frame, m *yaml.Node, deployment bool) (pooled bool) {
 	entries, _ := yamlx.Entries(m)
+	branches := map[*yaml.Node]bool{}
 	for _, en := range entries {
 		switch {
 		case en.Key.Value == "pool":
-			e.ctx.Pools = append(e.ctx.Pools, Setting{fr.file, en.Key, en.Value})
-			pooled = pooled || en.Cond == nil
+			e.ctx.Pools = append(e.ctx.Pools, Setting{File: fr.file, Key: en.Key, Value: en.Value})
+			if en.Cond == nil {
+				pooled = true
+			} else {
+				branches[en.Cond] = true
+			}
 		case en.Key.Value == "environment" && deployment:
-			e.ctx.Environments = append(e.ctx.Environments, Setting{fr.file, en.Key, en.Value})
+			e.ctx.Environments = append(e.ctx.Environments, Setting{File: fr.file, Key: en.Key, Value: en.Value})
 		}
 	}
-	return pooled
+	if pooled || len(branches) == 0 {
+		return pooled
+	}
+	hasElse := false
+	for i := 0; i+1 < len(m.Content); i += 2 {
+		c := conditionalKey.FindStringSubmatch(m.Content[i].Value)
+		if c == nil || c[1] == "each" {
+			continue
+		}
+		if !branches[m.Content[i]] {
+			return false // a branch (or a nested condition) without pool
+		}
+		hasElse = hasElse || c[1] == "else"
+	}
+	return hasElse
 }
 
 func (e *expander) extends(fr frame, ext *yaml.Node) {
@@ -101,9 +154,7 @@ func (e *expander) extends(fr frame, ext *yaml.Node) {
 	}
 	args, _ := yamlx.Get(ext, "parameters")
 	e.include(fr, refValue, args, "extends", func(tf frame, root *yaml.Node) {
-		if vars, _ := yamlx.Get(root, "variables"); vars != nil {
-			e.variables(tf, vars, tf.scope)
-		}
+		e.each(tf, root, "variables", func(_, vars *yaml.Node, cond bool) { e.variables(tf, vars, tf.scope, cond) })
 		e.body(tf, root, "")
 	})
 }
@@ -111,13 +162,14 @@ func (e *expander) extends(fr frame, ext *yaml.Node) {
 // include reads a template, binds its parameters and calls expand with the template's frame.
 // argsPath is the structural path, in the caller's file, of the item holding `parameters`.
 func (e *expander) include(fr frame, ref string, args *yaml.Node, argsPath string, expand func(frame, *yaml.Node)) {
-	target, reason := e.b.resolveTemplate(fr.file.Path, ref)
+	target, alias, reason := e.b.resolveTemplate(relPath(fr.file), fr.file.Repo, ref)
 	if reason != "" {
 		e.gap(reason)
 		return
 	}
+	key := alias + "\x00" + target
 	switch {
-	case slices.Contains(e.stack, target):
+	case slices.Contains(e.stack, key):
 		e.gap(ReasonTemplateCycle)
 		return
 	case int64(len(e.stack)) > e.b.limits.NestingDepth:
@@ -129,11 +181,11 @@ func (e *expander) include(fr frame, ref string, args *yaml.Node, argsPath strin
 		e.gap(ReasonLimitInclusions)
 		return
 	}
-	if !e.files[target] && int64(len(e.files)) >= e.b.limits.FilesPerEntryPoint {
+	if !e.files[display(target, alias)] && int64(len(e.files)) >= e.b.limits.FilesPerEntryPoint {
 		e.gap(ReasonLimitFileCount)
 		return
 	}
-	tf, reason := e.b.load(target)
+	tf, reason := e.b.load(target, alias)
 	if reason == "" && (tf.Root == nil || tf.Root.Kind != yaml.MappingNode) {
 		reason = yamlx.ReasonUnsupportedYaml
 	}
@@ -142,7 +194,7 @@ func (e *expander) include(fr frame, ref string, args *yaml.Node, argsPath strin
 		return
 	}
 	e.useFile(tf)
-	e.stack = append(e.stack, target)
+	e.stack = append(e.stack, key)
 	defer func() { e.stack = e.stack[:len(e.stack)-1] }()
 	expand(frame{file: tf, scope: fr.scope, pooled: fr.pooled, params: e.bind(fr, tf, args, argsPath)}, tf.Root)
 }
@@ -295,15 +347,11 @@ func (e *expander) stage(fr frame, item *yaml.Node, prefix string, next func(str
 	path := prefix + "stages[" + idOf(item, "stage", next("stage")) + "]"
 	scope := newScope(fr.scope)
 	pooled := e.settings(fr, item, false)
-	if vars, _ := yamlx.Get(item, "variables"); vars != nil {
-		e.variables(fr, vars, scope)
-	}
-	if jobs, _ := yamlx.Get(item, "jobs"); jobs != nil {
-		inner := fr
-		inner.scope = scope
-		inner.pooled = pooled || fr.pooled
-		e.list(inner, jobs, "jobs", path+".")
-	}
+	e.each(fr, item, "variables", func(_, vars *yaml.Node, cond bool) { e.variables(fr, vars, scope, cond) })
+	inner := fr
+	inner.scope = scope
+	inner.pooled = pooled || fr.pooled
+	e.each(fr, item, "jobs", func(_, jobs *yaml.Node, _ bool) { e.list(inner, jobs, "jobs", path+".") })
 }
 
 var hooks = []string{"preDeploy", "deploy", "routeTraffic", "postRouteTraffic"}
@@ -313,43 +361,74 @@ func (e *expander) job(fr frame, item *yaml.Node, prefix string, next func(strin
 	if v, _ := yamlx.Get(item, "deployment"); v != nil {
 		key = "deployment"
 	}
+	deployment := key == "deployment"
 	path := prefix + "jobs[" + idOf(item, key, next("job")) + "]"
 	scope := newScope(fr.scope)
-	if pooled := e.settings(fr, item, key == "deployment"); !pooled && !fr.pooled {
-		_, k := yamlx.Get(item, key)
-		e.ctx.Pools = append(e.ctx.Pools, Setting{File: fr.file, Key: k}) // the definition's default pool
-	}
-	if vars, _ := yamlx.Get(item, "variables"); vars != nil {
-		e.variables(fr, vars, scope)
-	}
+	pooled := e.settings(fr, item, deployment) || fr.pooled
+	e.each(fr, item, "variables", func(_, vars *yaml.Node, cond bool) { e.variables(fr, vars, scope, cond) })
 	jf := fr
 	jf.scope = scope
-	if steps, _ := yamlx.Get(item, "steps"); steps != nil {
+	jf.pooled = pooled
+	_, jobKey := yamlx.Get(item, key)
+	e.each(fr, item, "steps", func(_, steps *yaml.Node, _ bool) {
+		if !pooled {
+			e.implicitPool(fr, jobKey, PoolDefault)
+		}
 		e.list(jf, steps, "steps", path+".")
-	}
+	})
 	strategy, _ := yamlx.Get(item, "strategy")
-	if key != "deployment" || strategy == nil || strategy.Kind != yaml.MappingNode {
+	if !deployment || strategy == nil || strategy.Kind != yaml.MappingNode {
 		return
+	}
+	// A deployment hook may set its own pool; without one it runs on the job's, or, when the
+	// environment may hold VM resources, on those machines (unknown here).
+	implicit := PoolDefault
+	if mayTargetVMs(item) {
+		implicit = PoolUnknown
+	}
+	hook := func(h, hookKey *yaml.Node, hookPath string) {
+		steps, _ := yamlx.Get(h, "steps")
+		if steps == nil {
+			return
+		}
+		if !e.settings(fr, h, false) && !pooled {
+			e.implicitPool(fr, hookKey, implicit)
+		}
+		e.list(jf, steps, "steps", hookPath)
 	}
 	for i := 0; i+1 < len(strategy.Content); i += 2 {
 		name, s := strategy.Content[i].Value, strategy.Content[i+1]
-		for _, hook := range hooks {
-			if h, _ := yamlx.Get(s, hook); h != nil {
-				if steps, _ := yamlx.Get(h, "steps"); steps != nil {
-					e.list(jf, steps, "steps", path+"."+name+"."+hook+".")
-				}
+		for _, h := range hooks {
+			if v, k := yamlx.Get(s, h); v != nil {
+				hook(v, k, path+"."+name+"."+h+".")
 			}
 		}
 		if on, _ := yamlx.Get(s, "on"); on != nil {
 			for _, outcome := range []string{"failure", "success"} {
-				if h, _ := yamlx.Get(on, outcome); h != nil {
-					if steps, _ := yamlx.Get(h, "steps"); steps != nil {
-						e.list(jf, steps, "steps", path+"."+name+".on."+outcome+".")
-					}
+				if v, k := yamlx.Get(on, outcome); v != nil {
+					hook(v, k, path+"."+name+".on."+outcome+".")
 				}
 			}
 		}
 	}
+}
+
+// mayTargetVMs: `environment: env.resource` (resource type unknown here), an expression, or a
+// mapping naming a resource that is a virtual machine or of unknown type.
+func mayTargetVMs(job *yaml.Node) bool {
+	env, _ := yamlx.Get(job, "environment")
+	if text, ok := yamlx.Scalar(env); ok {
+		return strings.Contains(text, ".") || yamlx.IsExpression(text)
+	}
+	if env == nil || env.Kind != yaml.MappingNode {
+		return env != nil
+	}
+	typ, _ := yamlx.Get(env, "resourceType")
+	if t, ok := yamlx.Scalar(typ); ok {
+		return !strings.EqualFold(t, "kubernetes")
+	}
+	name, _ := yamlx.Get(env, "resourceName")
+	return name != nil
 }
 
 var stepKinds = []string{"script", "bash", "pwsh", "powershell", "checkout", "task", "download", "downloadBuild", "getPackage", "publish", "reviewApp"}
@@ -411,8 +490,9 @@ func (e *expander) step(fr frame, item *yaml.Node, prefix string, next func(stri
 }
 
 // variables adds definitions to scope: a mapping (name: value), or a list of
-// {name, value}, {group} (names unknown), {template} (variable template) and conditionals.
-func (e *expander) variables(fr frame, n *yaml.Node, scope *Scope) {
+// {name, value}, {group} (names unknown), {template} (variable template) and conditionals. A
+// definition inside a conditional branch keeps the earlier value as an alternative.
+func (e *expander) variables(fr frame, n *yaml.Node, scope *Scope, conditional bool) {
 	switch n.Kind {
 	case yaml.MappingNode:
 		pairs, dynamic := yamlx.Entries(n)
@@ -420,24 +500,22 @@ func (e *expander) variables(fr frame, n *yaml.Node, scope *Scope) {
 			e.gap(ReasonDynamicStructure)
 		}
 		for _, p := range pairs {
-			scope.set(&Variable{Name: p.Key.Value, File: fr.file, Value: scalarOrNil(p.Value)})
+			scope.set(&Variable{Name: p.Key.Value, File: fr.file, Value: scalarOrNil(p.Value)}, conditional || p.Cond != nil)
 		}
 	case yaml.SequenceNode:
 		for _, item := range n.Content {
 			if item.Kind == yaml.MappingNode && len(item.Content) == 2 && strings.HasPrefix(item.Content[0].Value, "${{") {
-				e.variables(fr, item.Content[1], scope)
+				e.variables(fr, item.Content[1], scope, true)
 				continue
 			}
 			if name, ok := yamlx.Scalar(firstValue(item, "name")); ok {
-				scope.set(&Variable{Name: name, File: fr.file, Value: scalarOrNil(firstValue(item, "value"))})
+				scope.set(&Variable{Name: name, File: fr.file, Value: scalarOrNil(firstValue(item, "value"))}, conditional)
 				continue
 			}
 			if ref, ok := yamlx.Scalar(firstValue(item, "template")); ok {
 				args, _ := yamlx.Get(item, "parameters")
 				e.include(fr, ref, args, "variables", func(tf frame, root *yaml.Node) {
-					if vars, _ := yamlx.Get(root, "variables"); vars != nil {
-						e.variables(tf, vars, scope)
-					}
+					e.each(tf, root, "variables", func(_, vars *yaml.Node, cond bool) { e.variables(tf, vars, scope, conditional || cond) })
 				})
 			}
 		}

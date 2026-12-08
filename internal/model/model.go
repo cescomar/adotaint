@@ -60,11 +60,13 @@ type Context struct {
 	Environments []Setting
 }
 
-// Setting is a `pool:` or `environment:` value where it physically is.
+// Setting is a `pool:` or `environment:` value where it physically is. Implicit is set
+// (PoolDefault, PoolUnknown) for a job that has no `pool:`; Value is then nil.
 type Setting struct {
-	File  *yamlx.File
-	Key   *yaml.Node
-	Value *yaml.Node
+	File     *yamlx.File
+	Key      *yaml.Node
+	Value    *yaml.Node
+	Implicit string
 }
 
 // Conditional is the innermost ${{ if/elseif/else/each }} around a node, in one context.
@@ -154,12 +156,17 @@ func (s *Step) ConditionalOf(e yamlx.Entry) *Conditional {
 	return s.Conditional
 }
 
-// Variable is a variable definition visible in a scope.
+// Variable is a variable definition visible in a scope. Others are the values it may have
+// instead, when it is (re)defined inside a conditional branch.
 type Variable struct {
-	Name  string
-	File  *yamlx.File
-	Value *yaml.Node // nil when the value is not a scalar
+	Name   string
+	File   *yamlx.File
+	Value  *yaml.Node // nil when the value is not a scalar
+	Others []*Variable
 }
+
+// All returns the definition and its alternatives.
+func (v *Variable) All() []*Variable { return append([]*Variable{v}, v.Others...) }
 
 // Scope is a level of variables (pipeline, stage, job); inner levels shadow outer ones.
 type Scope struct {
@@ -179,4 +186,10 @@ func (s *Scope) Lookup(name string) *Variable {
 	return nil
 }
 
-func (s *Scope) set(v *Variable) { s.vars[strings.ToLower(v.Name)] = v }
+// set defines a variable; a conditional definition keeps what was visible before as possible.
+func (s *Scope) set(v *Variable, conditional bool) {
+	if prev := s.Lookup(v.Name); conditional && prev != nil {
+		v.Others = prev.All()
+	}
+	s.vars[strings.ToLower(v.Name)] = v
+}

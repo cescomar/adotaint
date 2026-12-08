@@ -1,0 +1,34 @@
+jobs:
+- deployment: hooked
+  environment: staging
+  strategy:
+    runOnce:
+      deploy:
+        pool: hookpool
+        steps:
+        - bash: echo deploy
+- deployment: vms
+  environment:
+    name: Prod.EU
+    resourceType: virtualMachine
+  strategy:
+    runOnce:
+      deploy:
+        steps:
+        - bash: echo vm
+- job: chosen
+  ${{ if eq(variables['Build.Reason'], 'Manual') }}:
+    pool: poolA
+  ${{ else }}:
+    pool: poolB
+  steps:
+  - bash: echo chosen
+- job: approval
+  pool: server
+  steps: []
+- job: odd
+  pool: |-
+    NOT A NAME
+    SECOND LINE
+  steps:
+  - bash: echo odd

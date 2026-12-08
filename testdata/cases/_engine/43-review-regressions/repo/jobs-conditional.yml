@@ -1,0 +1,18 @@
+parameters:
+- name: fast
+  type: boolean
+  default: false
+
+jobs:
+- job: build
+  pool: linux-selfhosted
+  ${{ if eq(parameters.fast, true) }}:
+    steps:
+    - checkout: self
+      persistCredentials: true
+    - bash: echo $(Build.SourceBranchName)
+  ${{ else }}:
+    steps:
+    - checkout: none
+      persistCredentials: true
+    - bash: echo slow

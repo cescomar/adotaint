@@ -42,11 +42,21 @@ func PersistValue(n *yaml.Node) (persist bool, unknown string) {
 	return true, ""
 }
 
+// ChecksOut reports whether a step is a checkout that fetches a repository: `checkout: none`
+// fetches nothing, so nothing can be persisted.
+func ChecksOut(s *model.Step) bool {
+	if s.Kind != "checkout" {
+		return false
+	}
+	v, _ := yamlx.Scalar(s.Value)
+	return !strings.EqualFold(strings.TrimSpace(v), "none")
+}
+
 func testYML002(run *model.Run, _ map[string]any) Output {
 	var out Output
 	for _, ctx := range run.Contexts {
 		for _, step := range ctx.Steps {
-			if step.Kind != "checkout" {
+			if !ChecksOut(step) {
 				continue
 			}
 			for _, entry := range step.All("persistCredentials") {

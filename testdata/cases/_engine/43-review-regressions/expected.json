@@ -1,0 +1,46 @@
+{
+  "description": "Phase 4 review regressions: steps under ${{ if }}/${{ else }} keys of a job are modeled (checkout: none never persists); a variable redefined in a conditional branch keeps both values; ${{ variables['X'] }} in a variable value is followed; a chain longer than 16 hops is PropagationDepth, never safe. Facts: a pool next to extends applies to the template, deployment hook pools, VM environments (Unknown pool), exhaustive if/else pools (no Default), pool: server (Agentless), environment mapping names kept whole, a multi-line pool name is not a name.",
+  "exitCode": 1,
+  "entryPoints": [
+    { "path": "deploy.yml", "status": "Evaluated", "reasons": [] },
+    { "path": "extends-pool.yml", "status": "Evaluated", "reasons": [] },
+    { "path": "jobs-conditional.yml", "status": "Evaluated", "reasons": [] },
+    { "path": "vars.yml", "status": "Evaluated", "reasons": [] }
+  ],
+  "rules": {
+    "YML001": { "status": "Partial", "reasons": [ "PropagationDepth" ] },
+    "YML002": { "status": "Evaluated", "reasons": [] }
+  },
+  "findings": [
+    {
+      "ruleId": "YML002", "severity": "Medium",
+      "file": "jobs-conditional.yml", "line": 12, "column": 7,
+      "structuralPath": "jobs[build].steps[checkout#0]",
+      "key": "checkout:self",
+      "conditional": { "file": "jobs-conditional.yml", "line": 9 },
+      "entryPoints": [ "jobs-conditional.yml" ]
+    },
+    {
+      "ruleId": "YML001", "severity": "High",
+      "file": "jobs-conditional.yml", "line": 13, "column": 18,
+      "structuralPath": "jobs[build].steps[bash#0]",
+      "key": "InlineScript:Build.SourceBranchName", "source": "Build.SourceBranchName",
+      "conditional": { "file": "jobs-conditional.yml", "line": 9 },
+      "entryPoints": [ "jobs-conditional.yml" ]
+    },
+    {
+      "ruleId": "YML001", "severity": "High",
+      "file": "vars.yml", "line": 33, "column": 14,
+      "structuralPath": "steps[bash#0]",
+      "key": "InlineScript:input", "source": "Build.SourceVersionMessage", "via": "input",
+      "entryPoints": [ "vars.yml" ]
+    },
+    {
+      "ruleId": "YML001", "severity": "High",
+      "file": "vars.yml", "line": 34, "column": 14,
+      "structuralPath": "steps[bash#1]",
+      "key": "InlineScript:payload", "source": "Build.SourceBranchName", "via": "payload",
+      "entryPoints": [ "vars.yml" ]
+    }
+  ]
+}

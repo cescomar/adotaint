@@ -128,8 +128,11 @@ func testYML001(run *model.Run, params map[string]any) Output {
 					case v != nil:
 						name := v[1] + v[2]
 						if variable := step.Scope.Lookup(name); variable != nil {
-							if variable.Value == nil || yamlx.IsExpression(variable.Value.Value) {
-								out.Unknowns = append(out.Unknowns, "DynamicValue")
+							for _, alt := range variable.All() {
+								if alt.Value == nil || yamlx.IsExpression(alt.Value.Value) {
+									out.Unknowns = append(out.Unknowns, "DynamicValue")
+									break
+								}
 							}
 							continue
 						}
@@ -151,7 +154,8 @@ func testYML001(run *model.Run, params map[string]any) Output {
 // A name in untrustedVariables is a source even if the pipeline defines a variable with the
 // same name: whether such a definition can override the predefined value is unverified, and
 // a false negative is worse than a false positive here. Variables are expanded recursively
-// at job start, with the job's variables.
+// at job start, with the job's variables; every value a conditionally defined variable may
+// have is followed. A chain longer than maxPropagation is reported as too deep, never as safe.
 func trace(name string, scope *model.Scope, untrusted map[string]string) (source, via string, depth int) {
 	if canon, ok := untrusted[strings.ToLower(name)]; ok {
 		return canon, "", 1
@@ -160,35 +164,57 @@ func trace(name string, scope *model.Scope, untrusted map[string]string) (source
 	if v == nil {
 		return "", "", 0
 	}
-	visited := map[string]bool{}
+	visited := map[*model.Variable]bool{}
 	var walk func(v *model.Variable, depth int) (string, int)
 	walk = func(v *model.Variable, depth int) (string, int) {
-		key := strings.ToLower(v.Name)
-		if v.Value == nil || visited[key] || depth > maxPropagation {
+		if depth > maxPropagation {
+			return "", depth
+		}
+		if visited[v] {
 			return "", 0
 		}
-		visited[key] = true
-		var names []string
-		if rv, ok := yamlx.RuntimeVariable(v.Value.Value); ok {
-			names = append(names, rv)
-		}
-		for _, r := range v.File.Macros(v.Value) {
-			names = append(names, r.Name)
-		}
-		for _, n := range names {
+		visited[v] = true
+		for _, n := range VariableReferences(v) {
 			if canon, ok := untrusted[strings.ToLower(n)]; ok {
 				return canon, depth + 1
 			}
 			if inner := scope.Lookup(n); inner != nil {
-				if s, d := walk(inner, depth+1); d > 0 {
-					return s, d
+				for _, alt := range inner.All() {
+					if s, d := walk(alt, depth+1); d > 0 {
+						return s, d
+					}
 				}
 			}
 		}
 		return "", 0
 	}
-	source, depth = walk(v, 1)
+	for _, alt := range v.All() {
+		if source, depth = walk(alt, 1); depth > 0 {
+			break
+		}
+	}
 	return source, v.Name, depth
+}
+
+// VariableReferences returns the variable names a definition's value reads: a whole-value
+// runtime expression $[ variables.X ], macros $(X), and compile-time ${{ variables.X }}.
+func VariableReferences(v *model.Variable) []string {
+	if v.Value == nil {
+		return nil
+	}
+	var names []string
+	if rv, ok := yamlx.RuntimeVariable(v.Value.Value); ok {
+		names = append(names, rv)
+	}
+	for _, r := range v.File.Macros(v.Value) {
+		names = append(names, r.Name)
+	}
+	for _, e := range v.File.Expressions(v.Value) {
+		if m := varExpr.FindStringSubmatch(e.Name); m != nil {
+			names = append(names, m[1]+m[2])
+		}
+	}
+	return names
 }
 
 func yml001Finding(entry string, step *model.Step, sk sink, at place, ref yamlx.Ref, source, via string) Finding {

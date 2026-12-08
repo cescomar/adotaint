@@ -1,0 +1,5 @@
+pool:
+  vmImage: ubuntu-latest
+
+extends:
+  template: templates/body.yml

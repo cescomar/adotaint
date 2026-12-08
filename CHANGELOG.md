@@ -14,6 +14,15 @@ versions follow [Semantic Versioning](https://semver.org/).
   checkout of that repository (confined like the scanned one) instead of being reported as
   external; their findings are named `path@ALIAS`. Report scopes list the mapped aliases.
 
+### Fixed
+
+- Steps and jobs under `${{ if }}` / `${{ else }}` keys of a job, stage or pipeline were not
+  analyzed; they are now, with their conditional.
+- A variable redefined inside a conditional branch hid its other value; every value is now
+  followed, and `${{ variables.X }}` inside a variable value is followed too.
+- A variable chain longer than 16 hops was treated as safe; it is now `PropagationDepth`.
+- `checkout: none` with `persistCredentials: true` was reported by YML002; it fetches nothing.
+
 ## [0.1.0] - 2026-12-08
 
 First release.

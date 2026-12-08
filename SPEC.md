@@ -298,9 +298,11 @@ each the references of its value), `Parameters` (name, type, whether `values:` i
   parameters.list }}` with `- ${{ s }}` as the body inserts the caller's bound list (its
   steps keep the caller's positions); the `each` key is their conditional.
 - `${{ insert }}`: the inserted mapping is merged at that point.
-- Expression keys **inside a mapping** (a step, `inputs:`, checkout options) are flattened
-  the same way: every branch's entries are kept, each with its condition. Any other key that
-  is an expression (a computed key) is `DynamicStructure`. A repeated key keeps its last
+- Expression keys **inside a mapping** (the pipeline, a stage, a job, a step, `variables:`,
+  `inputs:`, checkout options) are flattened the same way: every branch's entries are kept,
+  each with its condition (steps or jobs under `${{ if }}` keys of a job or stage are modeled
+  with that conditional). Any other key that is an expression (a computed key, an
+  `${{ insert }}` of a parameter) is `DynamicStructure`. A repeated key keeps its last
   unconditional value (`Script` and `script` are the same input), plus every conditional one.
 - Template expressions **inside a sink value** are replaced before the job runs, and what
   they insert is then macro-expanded:
@@ -321,7 +323,8 @@ each the references of its value), `Parameters` (name, type, whether `values:` i
   literal or a reference; otherwise `Unknown`. A structure that cannot be modeled (a binding
   or insert built from an unknown value) is kept as `Unknown` with a reason, never dropped.
 - Variables are resolved per scope (pipeline, stage, job, variable templates in order); a
-  job variable shadows a pipeline variable of the same name.
+  job variable shadows a pipeline variable of the same name. A variable defined inside a
+  conditional branch may also keep the value it had before: every value is followed.
 
 ### 6.4 Template resolution
 
@@ -342,11 +345,13 @@ Template kinds: stage, job, step and variable templates; parameters of type `ste
 caller through such a parameter keeps the caller's file and position (§10.2).
 
 `--repository alias=DIR` maps an alias to another local checkout: still offline, still
-confined (each mapped directory is its own root, with the same limits; `totalBytes` applies
-per root). The scope of every report lists the mapped aliases, never their directories.
+confined (each mapped directory is its own root, with the same limits and one `totalBytes`
+budget for the whole run). The scope of every report lists the mapped aliases, never their
+directories.
 SARIF locates files of a mapped checkout with `uriBaseId: <alias>`; code scanning UIs may show
-them without a link. Discovery runs on the scanned repository only: a file of it that is
-reached only through `@self` from a mapped checkout is also discovered as an entry point.
+them without a link. Discovery runs on the scanned repository only; a discovered file that
+another entry point reaches as a template (through `@self` from a mapped checkout) is then
+dropped as an entry point, unless the two reach each other.
 
 ### 6.5 Sinks (where text becomes code)
 
@@ -594,32 +599,40 @@ incomplete, never as "none".
   `ci` (`trigger:`), `pr` (`pr:`) is `Declared` (branches or paths listed), `None`
   (`trigger: none` / `pr: none`), `Default` (key absent: the default applies, all branches
   for CI; for PR only on GitHub and Bitbucket, Azure Repos use branch policies) or
-  `Unknown` (an expression, or the entry file was not modeled). `schedules` is `Declared`,
-  `Absent` or `Unknown`. Triggers overridden in the pipeline settings are adoscope's side.
-- `pools`: every `pool:` reached from the entry point (pipeline, stage, job, in every
-  conditional branch and template), deduplicated by kind, name, file and line. `kind` is
-  `Hosted` (`vmImage` without `name`, or the name `Azure Pipelines`; `name` is then null),
-  `Named` (a pool name: a self-hosted or scale-set pool, or a hosted one adoscope can tell),
-  or `Unknown` (an expression or another shape; `name` null). `Default` (`name` null, at the
-  job or `steps:` key) is a job with no unconditional `pool:` in the job, its stage or the
-  pipeline: it runs on the definition's default pool, which adoscope reads from the definition.
+  `Unknown` (an expression, or the entry file was not modeled). `schedules` is `Declared` (a
+  non-empty list), `Absent` (no key, or an empty list) or `Unknown`. Triggers overridden in
+  the pipeline settings are adoscope's side.
+- `pools`: every `pool:` reached from the entry point (pipeline, a pool next to `extends`,
+  stage, job, deployment hook; every conditional branch and template), deduplicated by kind,
+  name, file and line. `kind` is `Hosted` (`vmImage` without `name`, or the name `Azure
+  Pipelines`; `name` null), `Named` (a pool name: self-hosted or scale-set, or a hosted one
+  adoscope can tell), `Agentless` (`pool: server`: no agent), or `Unknown` (an expression, a
+  value that is not a name, or a deployment hook without pool whose environment may hold VM
+  resources; `name` null). `Default` (`name` null, at the job, hook or `steps:` key) is a job
+  with no `pool:` in the job, its stage or the pipeline, unconditionally or in every branch of
+  an `${{ if }}` chain with an `else`: it runs on the definition's default pool, which adoscope
+  reads from the definition.
 - `environments`: every `environment:` of a deployment job: `name` is the environment name
-  (`env.resource` → `env`; mapping form `name:`); an expression is skipped and adds
-  `DynamicValue` to `coverage`.
+  (`env.resource` → `env`; the mapping form's `name:` as written); an expression or a value
+  that is not a name is skipped and adds `DynamicValue` to `coverage`.
 - `persistCredentials`: `true` when a checkout reached from the entry point persists
-  credentials (in any conditional branch); `false` only when every checkout is known not to
-  and the entry point is `Evaluated`; otherwise `null` (unknown).
+  credentials (in any conditional branch; `checkout: none` fetches nothing); `false` only when
+  every checkout is known not to and the entry point is `Evaluated`; otherwise `null`.
 - `variablesInSinks`: names of variables referenced by `$(...)` in any sink (§6.5) of the
   pipeline, after template resolution (including values passed as template parameters), plus
-  the variables those variables reference, transitively. Names only, as written.
+  the variables those variables reference (`$(X)`, `$[ variables.X ]`, `${{ variables.X }}`,
+  every value of a variable defined in conditional branches), transitively up to 16 hops; a
+  longer chain adds `PropagationDepth` to `coverage`. Names only, as written.
 - `untrustedSinkFindings`: unsuppressed YML001 findings listing this entry point; `null` when
   YML001 is disabled (unknown, not zero).
-- `repositories`: `resources.repositories` of the entry file: `alias`, `type`, `name` (as
-  written; `null` when an expression) and `refKind`: `Branch` (`refs/heads/...` or a bare
-  name), `Tag` (`refs/tags/...`), `Commit` (40 hex characters), `Omitted` (no `ref`:
+- `repositories`: `resources.repositories` of the entry file: `alias`, `type` (`git`,
+  `github`, `githubenterprise`, `bitbucket`, else null), `name` (null when not a name) and
+  `refKind`: `Branch` (`refs/heads/...`, a bare name or another moving ref), `Tag`
+  (`refs/tags/...`), `Commit` (40 hex characters), `Omitted` (no or empty `ref`:
   `refs/heads/main`, not the repository default branch) or `Expression`.
-- No values, expressions, script text, display names or finding details. Pool, environment
-  and repository names are names.
+- No values, expressions, script text, display names or finding details. A name is one line
+  of at most 256 characters without control characters or expressions; anything else is not
+  written.
 
 **Join in adoscope** (work in the adoscope repository, not here; listed so both sides agree):
 1. `Get-AdoBuildDefinition` keeps `process.yamlFilename`, `repository.id` and the default

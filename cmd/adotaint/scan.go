@@ -106,7 +106,7 @@ func runScan(args []string, stdout, stderr io.Writer) int {
 	}
 	mapped := map[string]*source.Root{}
 	for alias, dir := range repos {
-		if mapped[alias], err = source.Open(dir, cfg.Limits.BytesPerFile, cfg.Limits.TotalBytes); err != nil {
+		if mapped[alias], err = src.Sibling(dir); err != nil {
 			return fail(stderr, "adotaint scan: cannot open the checkout of repository %s %q (missing, not a directory or unreadable)", alias, dir)
 		}
 	}

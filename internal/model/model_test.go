@@ -165,8 +165,35 @@ func TestResolveTemplateAcrossRepositories(t *testing.T) {
 		{"x/y.yml@t", "../z.yml@self", "", source.ReasonPathOutsideRoot},
 		{"a/b.yml", "${{ parameters.p }}.yml", "", ReasonUnresolvedTemplatePath},
 	} {
-		if target, reason := b.resolveTemplate(tc.including, tc.ref); target != tc.target || reason != tc.reason {
+		from, fromAlias, _ := strings.Cut(tc.including, "@")
+		target, alias, reason := b.resolveTemplate(from, fromAlias, tc.ref)
+		if reason == "" {
+			target = display(target, alias)
+		}
+		if target != tc.target || reason != tc.reason {
 			t.Errorf("%s includes %s: got %q %q, want %q %q", tc.including, tc.ref, target, reason, tc.target, tc.reason)
+		}
+	}
+}
+
+// A file of the scanned repository whose name ends with @<mapped alias> is still that file:
+// identity is (repository, path), never the printable name (explicit entry and @self).
+func TestMappedAliasDoesNotCaptureLocalNames(t *testing.T) {
+	main := repo(t, map[string]string{
+		"x.yml@t": "steps:\n- checkout: self\n  persistCredentials: true\n",
+		"p.yml":   "steps:\n- template: x.yml@t@self\n",
+	})
+	mapped := repo(t, map[string]string{"x.yml": "steps:\n- bash: echo mapped\n"})
+	root, _ := source.Open(main, 1<<20, 1<<20)
+	other, _ := root.Sibling(mapped)
+	b := NewBuilder(root, map[string]*source.Root{"t": other}, roomy)
+	run, err := b.BuildExplicit([]string{"x.yml@t", "p.yml"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, ctx := range run.Contexts {
+		if len(ctx.Steps) != 1 || ctx.Steps[0].Kind != "checkout" || ctx.Steps[0].File.Repo != "" {
+			t.Errorf("%s: steps %+v, want the local checkout", ctx.Entry, ctx.Steps)
 		}
 	}
 }

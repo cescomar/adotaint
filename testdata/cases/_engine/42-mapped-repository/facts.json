@@ -8,7 +8,7 @@
     "repositoryId": null,
     "revision": null
   },
-  "entryPointSource": "Explicit",
+  "entryPointSource": "Discovered",
   "pipelines": [
     {
       "entryPoint": "azure-pipelines.yml",
