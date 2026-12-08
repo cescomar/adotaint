@@ -156,16 +156,20 @@ func TestResolveTemplateAcrossRepositories(t *testing.T) {
 		{"a/b.yml", "c.yml", "a/c.yml", ""},
 		{"a/b.yml", "/c.yml", "c.yml", ""},
 		{"a/b.yml", "c.yml@self", "a/c.yml", ""},
-		{"a/b.yml", "s/c.yml@t", "s/c.yml@t", ""},
+		{"a/b.yml", "s/c.yml@t", "t:s/c.yml", ""},
 		{"a/b.yml", "c.yml@u", "", ReasonExternalTemplate},
-		{"x/y.yml@t", "z.yml", "x/z.yml@t", ""},
-		{"x/y.yml@t", "/z.yml", "z.yml@t", ""},
-		{"x/y.yml@t", "z.yml@self", "z.yml", ""},
-		{"x/y.yml@t", "../../z.yml", "", source.ReasonPathOutsideRoot},
-		{"x/y.yml@t", "../z.yml@self", "", source.ReasonPathOutsideRoot},
+		{"t:x/y.yml", "z.yml", "t:x/z.yml", ""},
+		{"t:x/y.yml", "z.yml@t", "t:z.yml", ""}, // a qualified path is relative to the alias's root
+		{"t:x/y.yml", "/z.yml", "t:z.yml", ""},
+		{"t:x/y.yml", "z.yml@self", "z.yml", ""},
+		{"t:x/y.yml", "../../z.yml", "", source.ReasonPathOutsideRoot},
+		{"t:x/y.yml", "../z.yml@self", "", source.ReasonPathOutsideRoot},
 		{"a/b.yml", "${{ parameters.p }}.yml", "", ReasonUnresolvedTemplatePath},
 	} {
-		from, fromAlias, _ := strings.Cut(tc.including, "@")
+		fromAlias, from, ok := strings.Cut(tc.including, ":")
+		if !ok {
+			fromAlias, from = "", tc.including
+		}
 		target, alias, reason := b.resolveTemplate(from, fromAlias, tc.ref)
 		if reason == "" {
 			target = display(target, alias)
@@ -195,5 +199,45 @@ func TestMappedAliasDoesNotCaptureLocalNames(t *testing.T) {
 		if len(ctx.Steps) != 1 || ctx.Steps[0].Kind != "checkout" || ctx.Steps[0].File.Repo != "" {
 			t.Errorf("%s: steps %+v, want the local checkout", ctx.Entry, ctx.Steps)
 		}
+	}
+}
+
+// The local file and the mapped file of the same spelling are two files everywhere: in the
+// files an entry point reached (baseline proof) and in their printed names.
+func TestCollidingNamesStayDistinct(t *testing.T) {
+	main := repo(t, map[string]string{
+		"x.yml@t": "steps:\n- bash: echo local\n",
+		"p.yml":   "steps:\n- template: x.yml@t@self\n- template: x.yml@t\n",
+	})
+	mapped := repo(t, map[string]string{"x.yml": "steps:\n- bash: echo mapped\n"})
+	root, _ := source.Open(main, 1<<20, 1<<20)
+	other, _ := root.Sibling(mapped)
+	run, err := NewBuilder(root, map[string]*source.Root{"t": other}, roomy).BuildExplicit([]string{"p.yml"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	files := run.Entries[0].Files
+	if !files["x.yml@t"] || !files["t:x.yml"] || len(files) != 3 {
+		t.Errorf("files %v, want p.yml, x.yml@t and t:x.yml", files)
+	}
+}
+
+// Discovery keeps files that include each other (an inclusion cycle), whatever its length:
+// neither is only a template of the other.
+func TestDiscoveryKeepsInclusionCycles(t *testing.T) {
+	dir := repo(t, map[string]string{
+		"a.yml": "trigger: none\nsteps:\n- template: b.yml\n",
+		"b.yml": "trigger: none\nsteps:\n- template: c.yml\n",
+		"c.yml": "trigger: none\nsteps:\n- template: a.yml\n- bash: echo $(Build.SourceBranchName)\n",
+		"t.yml": "steps:\n- bash: echo template\n",
+		"d.yml": "trigger: none\nsteps:\n- template: t.yml\n",
+	})
+	run := builder(t, dir, roomy, 1<<20).BuildDiscovered(nil)
+	var got []string
+	for _, e := range run.Entries {
+		got = append(got, e.Path)
+	}
+	if strings.Join(got, ",") != "a.yml,b.yml,c.yml,d.yml" {
+		t.Errorf("entry points %v, want the cycle and d.yml, not the template t.yml", got)
 	}
 }

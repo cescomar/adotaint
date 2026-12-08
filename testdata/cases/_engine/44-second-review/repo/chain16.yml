@@ -1,0 +1,22 @@
+variables:
+  c1: $(c2)
+  c2: $(c3)
+  c3: $(c4)
+  c4: $(c5)
+  c5: $(c6)
+  c6: $(c7)
+  c7: $(c8)
+  c8: $(c9)
+  c9: $(c10)
+  c10: $(c11)
+  c11: $(c12)
+  c12: $(c13)
+  c13: $(c14)
+  c14: $(c15)
+  c15: $(c16)
+  c16: $(undefinedVariable)
+
+pool: linux
+
+steps:
+- bash: echo $(c1)

@@ -1,0 +1,23 @@
+parameters:
+- name: staged
+  type: boolean
+  default: true
+
+trigger: none
+
+${{ if eq(parameters.staged, true) }}:
+  stages:
+  - stage: s
+    jobs:
+    - job: quiet
+      pool: linux
+      steps:
+      - bash: echo staged
+${{ else }}:
+  jobs:
+  - job: loud
+    pool: linux
+    steps:
+    - checkout: self
+      persistCredentials: true
+    - bash: echo $(Build.SourceBranchName)

@@ -15,7 +15,7 @@
     {
       "ruleId": "YML002", "severity": "Medium",
       "file": "jobs-conditional.yml", "line": 12, "column": 7,
-      "structuralPath": "jobs[build].steps[checkout#0]",
+      "structuralPath": "jobs[build].if#0.steps[checkout#0]",
       "key": "checkout:self",
       "conditional": { "file": "jobs-conditional.yml", "line": 9 },
       "entryPoints": [ "jobs-conditional.yml" ]
@@ -23,7 +23,7 @@
     {
       "ruleId": "YML001", "severity": "High",
       "file": "jobs-conditional.yml", "line": 13, "column": 18,
-      "structuralPath": "jobs[build].steps[bash#0]",
+      "structuralPath": "jobs[build].if#0.steps[bash#0]",
       "key": "InlineScript:Build.SourceBranchName", "source": "Build.SourceBranchName",
       "conditional": { "file": "jobs-conditional.yml", "line": 9 },
       "entryPoints": [ "jobs-conditional.yml" ]

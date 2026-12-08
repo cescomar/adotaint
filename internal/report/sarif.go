@@ -191,13 +191,14 @@ func score(s rules.Severity) string {
 	return map[rules.Severity]string{rules.Critical: "9.5", rules.High: "8.0", rules.Medium: "5.5", rules.Low: "3.0", rules.Info: "1.0"}[s]
 }
 
-// artifact locates a file: `path@alias` of a checkout mapped with --repository is relative to
-// a base named after the alias, everything else to %SRCROOT% (the scanned repository).
+// artifact locates a file: `alias:path` of a checkout mapped with --repository is relative to
+// a base named after the alias (a path of the scanned repository never contains ':'),
+// everything else to %SRCROOT%.
 // ponytail: code scanning UIs show only the scanned repository's files; results located in a
 // mapped repository may appear without a link.
 func artifact(file string, aliases []string) sarifArtifact {
-	if i := strings.LastIndexByte(file, '@'); i >= 0 && slices.Contains(aliases, file[i+1:]) {
-		return sarifArtifact{URI: fileURI(file[:i]), URIBaseID: file[i+1:]}
+	if alias, rel, ok := strings.Cut(file, ":"); ok && slices.Contains(aliases, alias) {
+		return sarifArtifact{URI: fileURI(rel), URIBaseID: alias}
 	}
 	return sarifArtifact{URI: fileURI(file), URIBaseID: "%SRCROOT%"}
 }

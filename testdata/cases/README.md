@@ -17,7 +17,7 @@ are compared; everything else (titles, details, fingerprints, timestamps) is not
 |---|---|
 | `description` | What the case pins, in one or two sentences |
 | `args.entryPoints` | Explicit entry points; absent = discovery (SPEC §5.3) |
-| `args.repositories` | Optional: `{alias: dir}` passed as `--repository alias=<case>/dir`; findings in it are named `path@alias` |
+| `args.repositories` | Optional: `{alias: dir}` passed as `--repository alias=<case>/dir`; findings in it are named `alias:path` |
 | `exitCode` | Optional: exit code with the defaults (`--fail-on High`); it must follow from the findings and statuses |
 | `entryPoints` | Every entry point with `status` (`Evaluated`, `Partial`, `NotEvaluated`) and `reasons` (SPEC reason codes) |
 | `rules` | Status of YML001 and YML002 with `reasons` (sorted, distinct; empty when `Evaluated`) |

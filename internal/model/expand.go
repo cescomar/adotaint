@@ -50,7 +50,7 @@ func (e *expander) pipeline(f *yamlx.File) {
 	scope := newScope(nil)
 	fr := frame{file: f, scope: scope}
 	fr.params = e.bind(fr, f, nil, "")
-	e.each(fr, f.Root, "variables", func(_, vars *yaml.Node, cond bool) { e.variables(fr, vars, scope, cond) })
+	e.each(fr, f.Root, "variables", func(_, vars *yaml.Node, seg string) { e.variables(fr, vars, scope, seg != "") })
 	if ext, _ := yamlx.Get(f.Root, "extends"); ext != nil {
 		fr.pooled = e.settings(fr, f.Root, false) // a pool next to extends applies to the template's jobs
 		e.extends(fr, ext)
@@ -59,43 +59,79 @@ func (e *expander) pipeline(f *yamlx.File) {
 	e.body(fr, f.Root, "")
 }
 
-// body expands the first of stages, jobs or steps found in a pipeline or extends template, in
-// every conditional branch. A steps body is one implicit job.
+// body expands stages, jobs or steps of a pipeline or extends template, in every conditional
+// branch (a branch may choose stages and another jobs). A steps body is one implicit job.
 func (e *expander) body(fr frame, m *yaml.Node, prefix string) {
 	fr.pooled = e.settings(fr, m, false) || fr.pooled
 	for _, kind := range []string{"stages", "jobs", "steps"} {
-		if e.each(fr, m, kind, func(key, list *yaml.Node, _ bool) {
+		e.each(fr, m, kind, func(key, list *yaml.Node, seg string) {
 			if kind == "steps" && !fr.pooled {
 				e.implicitPool(fr, key, PoolDefault)
 			}
-			e.list(fr, list, kind, prefix)
-		}) {
-			return
-		}
+			e.list(fr, list, kind, prefix+seg)
+		})
 	}
 }
 
-// each calls f for every value of key in mapping m, in every conditional branch, with the
-// branch's `${{ if }}` as the innermost conditional; a computed key is DynamicStructure.
-func (e *expander) each(fr frame, m *yaml.Node, key string, f func(k, v *yaml.Node, conditional bool)) (found bool) {
+// each calls f for every value of key in mapping m: the last unconditional one (a repeated key
+// keeps its last value, SPEC §6.1) and every conditional branch, with the branch's `${{ if }}`
+// as the innermost conditional and seg its structural path segment ("if#0." ...; "" when
+// unconditional). A computed key is DynamicStructure.
+func (e *expander) each(fr frame, m *yaml.Node, key string, f func(k, v *yaml.Node, seg string)) (found bool) {
 	entries, dynamic := yamlx.Entries(m)
 	if dynamic {
 		e.gap(ReasonDynamicStructure)
 	}
-	for _, en := range entries {
-		if en.Key.Value != key {
+	last := -1
+	for i, en := range entries {
+		if en.Key.Value == key && en.Cond == nil {
+			last = i
+		}
+	}
+	for i, en := range entries {
+		if en.Key.Value != key || (en.Cond == nil && i != last) {
 			continue
 		}
 		found = true
-		if en.Cond != nil {
-			e.conds = append(e.conds, &Conditional{File: fr.file.Path, Line: en.Cond.Line})
+		if en.Cond == nil {
+			f(en.Key, en.Value, "")
+			continue
 		}
-		f(en.Key, en.Value, en.Cond != nil)
-		if en.Cond != nil {
-			e.conds = e.conds[:len(e.conds)-1]
-		}
+		e.conds = append(e.conds, &Conditional{File: fr.file.Path, Line: en.Cond.Line})
+		f(en.Key, en.Value, condSegment(m, en.Cond))
+		e.conds = e.conds[:len(e.conds)-1]
 	}
 	return found
+}
+
+// condSegment names a conditional key of a mapping by kind and ordinal among the conditional
+// keys of that kind in the mapping (depth first), as list items are named (SPEC §10.2):
+// independent of line numbers, distinct for if and else branches.
+func condSegment(m, cond *yaml.Node) string {
+	kind := conditionalKey.FindStringSubmatch(cond.Value)[1]
+	n := 0
+	var walk func(*yaml.Node) bool
+	walk = func(mm *yaml.Node) bool {
+		for i := 0; i+1 < len(mm.Content); i += 2 {
+			k := mm.Content[i]
+			c := conditionalKey.FindStringSubmatch(k.Value)
+			if c == nil {
+				continue
+			}
+			if k == cond {
+				return true
+			}
+			if c[1] == kind {
+				n++
+			}
+			if mm.Content[i+1].Kind == yaml.MappingNode && walk(mm.Content[i+1]) {
+				return true
+			}
+		}
+		return false
+	}
+	walk(m)
+	return kind + "#" + strconv.Itoa(n) + "."
 }
 
 // Implicit pools (Setting.Implicit): a job without `pool:` runs on the definition's default
@@ -111,7 +147,8 @@ func (e *expander) implicitPool(fr frame, key *yaml.Node, kind string) {
 
 // settings records the `pool:` (and, for a deployment job, `environment:`) of a pipeline,
 // stage, job or deployment hook, in every conditional branch. pooled is true when a pool is
-// set unconditionally, or in every branch of the mapping's ${{ if }} chain including an else.
+// set unconditionally, or in every branch of an `${{ if }}` / `${{ elseif }}` / `${{ else }}`
+// chain of the mapping that ends with an else.
 func (e *expander) settings(fr frame, m *yaml.Node, deployment bool) (pooled bool) {
 	entries, _ := yamlx.Entries(m)
 	branches := map[*yaml.Node]bool{}
@@ -131,18 +168,22 @@ func (e *expander) settings(fr frame, m *yaml.Node, deployment bool) (pooled boo
 	if pooled || len(branches) == 0 {
 		return pooled
 	}
-	hasElse := false
+	all := false // every branch of the current chain so far has a pool
 	for i := 0; i+1 < len(m.Content); i += 2 {
 		c := conditionalKey.FindStringSubmatch(m.Content[i].Value)
-		if c == nil || c[1] == "each" {
-			continue
+		switch {
+		case c == nil || c[1] == "each":
+			all = false
+		case c[1] == "if":
+			all = branches[m.Content[i]]
+		default: // elseif, else
+			all = all && branches[m.Content[i]]
+			if c[1] == "else" && all {
+				return true
+			}
 		}
-		if !branches[m.Content[i]] {
-			return false // a branch (or a nested condition) without pool
-		}
-		hasElse = hasElse || c[1] == "else"
 	}
-	return hasElse
+	return false
 }
 
 func (e *expander) extends(fr frame, ext *yaml.Node) {
@@ -154,7 +195,7 @@ func (e *expander) extends(fr frame, ext *yaml.Node) {
 	}
 	args, _ := yamlx.Get(ext, "parameters")
 	e.include(fr, refValue, args, "extends", func(tf frame, root *yaml.Node) {
-		e.each(tf, root, "variables", func(_, vars *yaml.Node, cond bool) { e.variables(tf, vars, tf.scope, cond) })
+		e.each(tf, root, "variables", func(_, vars *yaml.Node, seg string) { e.variables(tf, vars, tf.scope, seg != "") })
 		e.body(tf, root, "")
 	})
 }
@@ -347,11 +388,11 @@ func (e *expander) stage(fr frame, item *yaml.Node, prefix string, next func(str
 	path := prefix + "stages[" + idOf(item, "stage", next("stage")) + "]"
 	scope := newScope(fr.scope)
 	pooled := e.settings(fr, item, false)
-	e.each(fr, item, "variables", func(_, vars *yaml.Node, cond bool) { e.variables(fr, vars, scope, cond) })
+	e.each(fr, item, "variables", func(_, vars *yaml.Node, seg string) { e.variables(fr, vars, scope, seg != "") })
 	inner := fr
 	inner.scope = scope
 	inner.pooled = pooled || fr.pooled
-	e.each(fr, item, "jobs", func(_, jobs *yaml.Node, _ bool) { e.list(inner, jobs, "jobs", path+".") })
+	e.each(fr, item, "jobs", func(_, jobs *yaml.Node, seg string) { e.list(inner, jobs, "jobs", path+"."+seg) })
 }
 
 var hooks = []string{"preDeploy", "deploy", "routeTraffic", "postRouteTraffic"}
@@ -365,70 +406,88 @@ func (e *expander) job(fr frame, item *yaml.Node, prefix string, next func(strin
 	path := prefix + "jobs[" + idOf(item, key, next("job")) + "]"
 	scope := newScope(fr.scope)
 	pooled := e.settings(fr, item, deployment) || fr.pooled
-	e.each(fr, item, "variables", func(_, vars *yaml.Node, cond bool) { e.variables(fr, vars, scope, cond) })
+	e.each(fr, item, "variables", func(_, vars *yaml.Node, seg string) { e.variables(fr, vars, scope, seg != "") })
 	jf := fr
 	jf.scope = scope
 	jf.pooled = pooled
 	_, jobKey := yamlx.Get(item, key)
-	e.each(fr, item, "steps", func(_, steps *yaml.Node, _ bool) {
+	e.each(fr, item, "steps", func(_, steps *yaml.Node, seg string) {
 		if !pooled {
 			e.implicitPool(fr, jobKey, PoolDefault)
 		}
-		e.list(jf, steps, "steps", path+".")
+		e.list(jf, steps, "steps", path+"."+seg)
 	})
-	strategy, _ := yamlx.Get(item, "strategy")
-	if !deployment || strategy == nil || strategy.Kind != yaml.MappingNode {
+	if !deployment {
 		return
 	}
 	// A deployment hook may set its own pool; without one it runs on the job's, or, when the
-	// environment may hold VM resources, on those machines (unknown here).
+	// environment may hold VM resources, on those machines (unknown here). Strategies, hooks
+	// and their steps may each sit under a conditional key.
 	implicit := PoolDefault
 	if mayTargetVMs(item) {
 		implicit = PoolUnknown
 	}
 	hook := func(h, hookKey *yaml.Node, hookPath string) {
-		steps, _ := yamlx.Get(h, "steps")
-		if steps == nil {
-			return
-		}
-		if !e.settings(fr, h, false) && !pooled {
-			e.implicitPool(fr, hookKey, implicit)
-		}
-		e.list(jf, steps, "steps", hookPath)
-	}
-	for i := 0; i+1 < len(strategy.Content); i += 2 {
-		name, s := strategy.Content[i].Value, strategy.Content[i+1]
-		for _, h := range hooks {
-			if v, k := yamlx.Get(s, h); v != nil {
-				hook(v, k, path+"."+name+"."+h+".")
+		hookPooled := e.settings(fr, h, false) || pooled
+		e.each(fr, h, "steps", func(_, steps *yaml.Node, seg string) {
+			if !hookPooled {
+				e.implicitPool(fr, hookKey, implicit)
 			}
+			e.list(jf, steps, "steps", hookPath+seg)
+		})
+	}
+	e.each(fr, item, "strategy", func(_, strategy *yaml.Node, seg string) {
+		strategies, dynamic := yamlx.Entries(strategy)
+		if dynamic {
+			e.gap(ReasonDynamicStructure)
 		}
-		if on, _ := yamlx.Get(s, "on"); on != nil {
-			for _, outcome := range []string{"failure", "success"} {
-				if v, k := yamlx.Get(on, outcome); v != nil {
-					hook(v, k, path+"."+name+".on."+outcome+".")
+		for _, st := range strategies {
+			base := path + "." + seg + st.Key.Value + "."
+			for _, h := range hooks {
+				e.each(fr, st.Value, h, func(k, v *yaml.Node, hseg string) { hook(v, k, base+hseg+h+".") })
+			}
+			e.each(fr, st.Value, "on", func(_, on *yaml.Node, oseg string) {
+				for _, outcome := range []string{"failure", "success"} {
+					e.each(fr, on, outcome, func(k, v *yaml.Node, hseg string) { hook(v, k, base+oseg+"on."+hseg+outcome+".") })
 				}
-			}
+			})
 		}
-	}
+	})
 }
 
-// mayTargetVMs: `environment: env.resource` (resource type unknown here), an expression, or a
-// mapping naming a resource that is a virtual machine or of unknown type.
+// mayTargetVMs: some `environment:` of the job (in any branch) is `env.resource` (resource
+// type unknown here), an expression, or a mapping selecting a resource (resourceName or
+// resourceId) that is a virtual machine or of unknown type.
 func mayTargetVMs(job *yaml.Node) bool {
-	env, _ := yamlx.Get(job, "environment")
-	if text, ok := yamlx.Scalar(env); ok {
-		return strings.Contains(text, ".") || yamlx.IsExpression(text)
+	entries, _ := yamlx.Entries(job)
+	for _, en := range entries {
+		if en.Key.Value != "environment" {
+			continue
+		}
+		env := en.Value
+		if text, ok := yamlx.Scalar(env); ok {
+			if strings.Contains(text, ".") || yamlx.IsExpression(text) {
+				return true
+			}
+			continue
+		}
+		if env.Kind != yaml.MappingNode {
+			return true
+		}
+		typ, _ := yamlx.Get(env, "resourceType")
+		if t, ok := yamlx.Scalar(typ); ok {
+			if !strings.EqualFold(t, "kubernetes") {
+				return true
+			}
+			continue
+		}
+		name, _ := yamlx.Get(env, "resourceName")
+		id, _ := yamlx.Get(env, "resourceId")
+		if name != nil || id != nil {
+			return true
+		}
 	}
-	if env == nil || env.Kind != yaml.MappingNode {
-		return env != nil
-	}
-	typ, _ := yamlx.Get(env, "resourceType")
-	if t, ok := yamlx.Scalar(typ); ok {
-		return !strings.EqualFold(t, "kubernetes")
-	}
-	name, _ := yamlx.Get(env, "resourceName")
-	return name != nil
+	return false
 }
 
 var stepKinds = []string{"script", "bash", "pwsh", "powershell", "checkout", "task", "download", "downloadBuild", "getPackage", "publish", "reviewApp"}
@@ -509,13 +568,27 @@ func (e *expander) variables(fr frame, n *yaml.Node, scope *Scope, conditional b
 				continue
 			}
 			if name, ok := yamlx.Scalar(firstValue(item, "name")); ok {
-				scope.set(&Variable{Name: name, File: fr.file, Value: scalarOrNil(firstValue(item, "value"))}, conditional)
+				// `value:` may be chosen by ${{ if }} keys inside the item: every value is possible.
+				entries, dynamic := yamlx.Entries(item)
+				if dynamic {
+					e.gap(ReasonDynamicStructure)
+				}
+				first := true
+				for _, en := range entries {
+					if en.Key.Value == "value" {
+						scope.set(&Variable{Name: name, File: fr.file, Value: scalarOrNil(en.Value)}, conditional || !first || en.Cond != nil)
+						first = false
+					}
+				}
+				if first {
+					scope.set(&Variable{Name: name, File: fr.file}, conditional)
+				}
 				continue
 			}
 			if ref, ok := yamlx.Scalar(firstValue(item, "template")); ok {
 				args, _ := yamlx.Get(item, "parameters")
 				e.include(fr, ref, args, "variables", func(tf frame, root *yaml.Node) {
-					e.each(tf, root, "variables", func(_, vars *yaml.Node, cond bool) { e.variables(tf, vars, scope, conditional || cond) })
+					e.each(tf, root, "variables", func(_, vars *yaml.Node, seg string) { e.variables(tf, vars, scope, conditional || seg != "") })
 				})
 			}
 		}

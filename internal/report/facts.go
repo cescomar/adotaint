@@ -217,31 +217,47 @@ func steps(ctx *model.Context, status engine.Coverage, gap func(string)) (persis
 }
 
 // closure adds the variables that referenced variables reference, as the agent expands them
-// at job start, through every value a conditionally defined variable may have. Cycles stop;
-// a chain longer than maxVariableHops is a gap (PropagationDepth), never a complete list.
+// at job start (compile-time ${{ variables.X }} in the declaring scope), through every value a
+// conditionally defined variable may have. Cycles stop. An unvisited variable still to expand
+// after maxVariableHops is a gap (PropagationDepth); an expression that cannot be followed is
+// DynamicValue: never a complete list.
 func closure(names []string, scope *model.Scope, gap func(string)) []string {
 	out := slices.Clone(names)
+	frontier := make([]rules.Reference, len(names))
+	for i, n := range names {
+		frontier[i] = rules.Reference{Name: n}
+	}
 	seen := map[*model.Variable]bool{}
-	for hop := 0; len(names) > 0; hop++ {
-		if hop == maxVariableHops {
-			gap("PropagationDepth")
-			break
-		}
-		var next []string
-		for _, n := range names {
-			v := scope.Lookup(n)
+	for hop := 0; len(frontier) > 0; hop++ {
+		var next []rules.Reference
+		for _, r := range frontier {
+			lookup := scope
+			if r.Scope != nil {
+				lookup = r.Scope
+			}
+			v := lookup.Lookup(r.Name)
 			if v == nil {
 				continue
 			}
 			for _, alt := range v.All() {
-				if !seen[alt] {
+				switch {
+				case seen[alt]:
+				case hop == maxVariableHops:
+					gap("PropagationDepth")
+				default:
 					seen[alt] = true
-					next = append(next, rules.VariableReferences(alt)...)
+					refs, dynamic := rules.VariableReferences(alt)
+					if dynamic {
+						gap("DynamicValue")
+					}
+					for _, ref := range refs {
+						out = append(out, ref.Name)
+					}
+					next = append(next, refs...)
 				}
 			}
 		}
-		out = append(out, next...)
-		names = next
+		frontier = next
 	}
 	return out
 }
@@ -254,14 +270,10 @@ func trigger(root *yaml.Node, key string) string {
 	case v.Kind == yaml.SequenceNode || v.Kind == yaml.MappingNode:
 		return "Declared"
 	}
-	text, ok := yamlx.Scalar(v)
-	switch {
-	case !ok || v.Tag == "!!null" || yamlx.IsExpression(text):
-		return "Unknown"
-	case strings.EqualFold(strings.TrimSpace(text), "none"):
+	if text, ok := yamlx.Scalar(v); ok && v.Tag != "!!null" && strings.EqualFold(strings.TrimSpace(text), "none") {
 		return "None"
 	}
-	return "Declared"
+	return "Unknown" // null, an expression, or a scalar that lists no branch
 }
 
 func poolFact(s model.Setting) PoolFact {
@@ -273,18 +285,17 @@ func poolFact(s model.Setting) PoolFact {
 		f.Kind = s.Implicit
 		return f
 	}
-	text, hasName := yamlx.Scalar(s.Value)
+	n := s.Value
 	if s.Value.Kind == yaml.MappingNode {
-		n, _ := yamlx.Get(s.Value, "name")
-		text, hasName = yamlx.Scalar(n)
+		n, _ = yamlx.Get(s.Value, "name")
 		if image, _ := yamlx.Get(s.Value, "vmImage"); n == nil && image != nil {
 			f.Kind = "Hosted"
 			return f
 		}
 	}
-	name, ok := safeName(text)
+	name, ok := nameOf(n)
 	switch {
-	case !hasName || !ok:
+	case !ok:
 	case strings.EqualFold(name, "server"):
 		f.Kind = "Agentless" // a job that runs on the server, without an agent
 	case strings.EqualFold(name, "Azure Pipelines"):
@@ -295,11 +306,21 @@ func poolFact(s model.Setting) PoolFact {
 	return f
 }
 
-// safeName accepts a name that can be written to the facts file: one line, no control
-// characters, at most 256 characters, not an expression. Anything else is not a name (§2.3).
+// nameOf accepts a scalar that can be written to the facts file as a name: a string (not a
+// YAML null), one line of at most 256 characters, without control, format (bidirectional) or
+// line/paragraph separator characters, not an expression. Anything else is not a name (§2.3).
+func nameOf(n *yaml.Node) (string, bool) {
+	text, ok := yamlx.Scalar(n)
+	if !ok || n.Tag == "!!null" {
+		return "", false
+	}
+	return safeName(text)
+}
+
 func safeName(s string) (string, bool) {
 	s = strings.TrimSpace(s)
-	if s == "" || utf8.RuneCountInString(s) > 256 || yamlx.IsExpression(s) || strings.IndexFunc(s, unicode.IsControl) >= 0 {
+	bad := func(r rune) bool { return unicode.IsControl(r) || unicode.In(r, unicode.Cf, unicode.Zl, unicode.Zp) }
+	if s == "" || utf8.RuneCountInString(s) > 256 || yamlx.IsExpression(s) || strings.IndexFunc(s, bad) >= 0 {
 		return "", false
 	}
 	return s, true
@@ -308,18 +329,13 @@ func safeName(s string) (string, bool) {
 // environmentName reads `environment: env[.resource]` or `environment: {name: env}` (the
 // mapping names the environment exactly).
 func environmentName(v *yaml.Node) (string, bool) {
-	mapping := v.Kind == yaml.MappingNode
-	if mapping {
-		v, _ = yamlx.Get(v, "name")
+	if v.Kind == yaml.MappingNode {
+		n, _ := yamlx.Get(v, "name")
+		return nameOf(n)
 	}
-	text, ok := yamlx.Scalar(v)
-	if !ok {
-		return "", false
-	}
-	if !mapping {
-		text, _, _ = strings.Cut(text, ".")
-	}
-	return safeName(text)
+	name, ok := nameOf(v)
+	name, _, _ = strings.Cut(name, ".")
+	return name, ok
 }
 
 func repositories(root *yaml.Node, gap func(string)) []RepositoryFact {
@@ -334,7 +350,7 @@ func repositories(root *yaml.Node, gap func(string)) []RepositoryFact {
 	}
 	var out []RepositoryFact
 	for _, item := range list.Content {
-		alias, ok := yamlx.Scalar(firstOf(item, "repository"))
+		alias, ok := nameOf(firstOf(item, "repository"))
 		if !ok || !repositoryAlias.MatchString(alias) {
 			gap("DynamicValue")
 			continue
@@ -366,13 +382,9 @@ func firstOf(item *yaml.Node, key string) *yaml.Node {
 	return v
 }
 
-// literal is a scalar that is a safe name (safeName), else nil.
+// literal is a scalar that is a name (nameOf), else nil.
 func literal(n *yaml.Node) *string {
-	text, ok := yamlx.Scalar(n)
-	if !ok {
-		return nil
-	}
-	if name, ok := safeName(text); ok {
+	if name, ok := nameOf(n); ok {
 		return &name
 	}
 	return nil

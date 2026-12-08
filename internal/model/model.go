@@ -156,17 +156,25 @@ func (s *Step) ConditionalOf(e yamlx.Entry) *Conditional {
 	return s.Conditional
 }
 
-// Variable is a variable definition visible in a scope. Others are the values it may have
-// instead, when it is (re)defined inside a conditional branch.
+// Variable is a variable definition visible in a scope. Prev is the definition it may leave
+// in place when it is (re)defined inside a conditional branch. Scope is where it was declared:
+// compile-time references in its value (${{ variables.X }}) are read there.
 type Variable struct {
-	Name   string
-	File   *yamlx.File
-	Value  *yaml.Node // nil when the value is not a scalar
-	Others []*Variable
+	Name  string
+	File  *yamlx.File
+	Value *yaml.Node // nil when the value is not a scalar
+	Prev  *Variable
+	Scope *Scope
 }
 
-// All returns the definition and its alternatives.
-func (v *Variable) All() []*Variable { return append([]*Variable{v}, v.Others...) }
+// All returns the definition and the values it may have instead.
+func (v *Variable) All() []*Variable {
+	var out []*Variable
+	for ; v != nil; v = v.Prev {
+		out = append(out, v)
+	}
+	return out
+}
 
 // Scope is a level of variables (pipeline, stage, job); inner levels shadow outer ones.
 type Scope struct {
@@ -188,8 +196,9 @@ func (s *Scope) Lookup(name string) *Variable {
 
 // set defines a variable; a conditional definition keeps what was visible before as possible.
 func (s *Scope) set(v *Variable, conditional bool) {
-	if prev := s.Lookup(v.Name); conditional && prev != nil {
-		v.Others = prev.All()
+	if conditional {
+		v.Prev = s.Lookup(v.Name)
 	}
+	v.Scope = s
 	s.vars[strings.ToLower(v.Name)] = v
 }

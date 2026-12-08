@@ -1,0 +1,246 @@
+{
+  "tool": "adotaint",
+  "kind": "PipelineFacts",
+  "schemaVersion": 1,
+  "repository": {
+    "provider": null,
+    "projectId": null,
+    "repositoryId": null,
+    "revision": null
+  },
+  "entryPointSource": "Discovered",
+  "pipelines": [
+    {
+      "entryPoint": "body-branches.yml",
+      "coverage": {
+        "status": "Evaluated",
+        "reasons": []
+      },
+      "triggers": {
+        "ci": "None",
+        "pr": "Default",
+        "schedules": "Absent"
+      },
+      "pools": [
+        {
+          "kind": "Named",
+          "name": "linux",
+          "file": "body-branches.yml",
+          "line": 13
+        },
+        {
+          "kind": "Named",
+          "name": "linux",
+          "file": "body-branches.yml",
+          "line": 19
+        }
+      ],
+      "environments": [],
+      "persistCredentials": true,
+      "variablesInSinks": [
+        "Build.SourceBranchName"
+      ],
+      "untrustedSinkFindings": 1,
+      "repositories": []
+    },
+    {
+      "entryPoint": "chain16.yml",
+      "coverage": {
+        "status": "Evaluated",
+        "reasons": []
+      },
+      "triggers": {
+        "ci": "Default",
+        "pr": "Default",
+        "schedules": "Absent"
+      },
+      "pools": [
+        {
+          "kind": "Named",
+          "name": "linux",
+          "file": "chain16.yml",
+          "line": 19
+        }
+      ],
+      "environments": [],
+      "persistCredentials": false,
+      "variablesInSinks": [
+        "c1",
+        "c10",
+        "c11",
+        "c12",
+        "c13",
+        "c14",
+        "c15",
+        "c16",
+        "c2",
+        "c3",
+        "c4",
+        "c5",
+        "c6",
+        "c7",
+        "c8",
+        "c9",
+        "undefinedVariable"
+      ],
+      "untrustedSinkFindings": 0,
+      "repositories": []
+    },
+    {
+      "entryPoint": "checkout-branches.yml",
+      "coverage": {
+        "status": "Evaluated",
+        "reasons": []
+      },
+      "triggers": {
+        "ci": "Default",
+        "pr": "Default",
+        "schedules": "Absent"
+      },
+      "pools": [
+        {
+          "kind": "Named",
+          "name": "linux",
+          "file": "checkout-branches.yml",
+          "line": 6
+        }
+      ],
+      "environments": [],
+      "persistCredentials": true,
+      "variablesInSinks": [],
+      "untrustedSinkFindings": 0,
+      "repositories": []
+    },
+    {
+      "entryPoint": "hooks.yml",
+      "coverage": {
+        "status": "Evaluated",
+        "reasons": []
+      },
+      "triggers": {
+        "ci": "Default",
+        "pr": "Default",
+        "schedules": "Absent"
+      },
+      "pools": [
+        {
+          "kind": "Named",
+          "name": "linux",
+          "file": "hooks.yml",
+          "line": 8
+        }
+      ],
+      "environments": [
+        {
+          "name": "staging",
+          "file": "hooks.yml",
+          "line": 9
+        }
+      ],
+      "persistCredentials": false,
+      "variablesInSinks": [
+        "Build.SourceVersionMessage"
+      ],
+      "untrustedSinkFindings": 1,
+      "repositories": []
+    },
+    {
+      "entryPoint": "pools.yml",
+      "coverage": {
+        "status": "Partial",
+        "reasons": [
+          "DuplicateKey"
+        ]
+      },
+      "triggers": {
+        "ci": "Default",
+        "pr": "Default",
+        "schedules": "Absent"
+      },
+      "pools": [
+        {
+          "kind": "Named",
+          "name": "poolA",
+          "file": "pools.yml",
+          "line": 4
+        },
+        {
+          "kind": "Named",
+          "name": "poolB",
+          "file": "pools.yml",
+          "line": 6
+        }
+      ],
+      "environments": [],
+      "persistCredentials": null,
+      "variablesInSinks": [],
+      "untrustedSinkFindings": 0,
+      "repositories": []
+    },
+    {
+      "entryPoint": "scopes.yml",
+      "coverage": {
+        "status": "Partial",
+        "reasons": [
+          "PropagationDepth"
+        ]
+      },
+      "triggers": {
+        "ci": "Default",
+        "pr": "Default",
+        "schedules": "Absent"
+      },
+      "pools": [
+        {
+          "kind": "Named",
+          "name": "linux",
+          "file": "scopes.yml",
+          "line": 7
+        }
+      ],
+      "environments": [],
+      "persistCredentials": false,
+      "variablesInSinks": [
+        "Build.SourceBranchName",
+        "input",
+        "src"
+      ],
+      "untrustedSinkFindings": 0,
+      "repositories": []
+    },
+    {
+      "entryPoint": "variables.yml",
+      "coverage": {
+        "status": "Partial",
+        "reasons": [
+          "DynamicValue"
+        ]
+      },
+      "triggers": {
+        "ci": "Default",
+        "pr": "Default",
+        "schedules": "Absent"
+      },
+      "pools": [
+        {
+          "kind": "Named",
+          "name": "linux",
+          "file": "variables.yml",
+          "line": 19
+        }
+      ],
+      "environments": [],
+      "persistCredentials": false,
+      "variablesInSinks": [
+        "Build.RequestedFor",
+        "Build.SourceBranchName",
+        "formatted",
+        "mixed",
+        "other",
+        "picked"
+      ],
+      "untrustedSinkFindings": 2,
+      "repositories": []
+    }
+  ]
+}

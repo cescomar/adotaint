@@ -324,7 +324,11 @@ each the references of its value), `Parameters` (name, type, whether `values:` i
   or insert built from an unknown value) is kept as `Unknown` with a reason, never dropped.
 - Variables are resolved per scope (pipeline, stage, job, variable templates in order); a
   job variable shadows a pipeline variable of the same name. A variable defined inside a
-  conditional branch may also keep the value it had before: every value is followed.
+  conditional branch (also a list item whose `value:` is chosen by `${{ if }}`) may also keep
+  the value it had before: every value is followed, breadth first (the shortest route to a
+  source wins). `${{ variables.X }}` in a variable value is read in the scope that declares
+  the variable (it was replaced before the job's own variables existed); any other template
+  expression in a variable value is `DynamicValue` when the variable reaches a sink.
 
 ### 6.4 Template resolution
 
@@ -333,7 +337,7 @@ each the references of its value), `Parameters` (name, type, whether `values:` i
 | `template: path.yml` | relative to the **including file's** directory |
 | `template: /path.yml` | relative to the repository root |
 | `template: path.yml@self` | same rules as an unqualified path, in the root repository |
-| `template: path.yml@alias` (alias mapped with `--repository alias=DIR`) | read from that checkout, relative to its root; the file is named `path.yml@alias` in every output. Inside it, an unqualified path stays in that checkout (relative to the including file), `/path` is its root, `@self` is the scanned repository (relative to its root) |
+| `template: path.yml@alias` (alias mapped with `--repository alias=DIR`) | read from that checkout, relative to its root; the file is named `alias:path.yml` in every output (a path of the scanned repository never contains `:`, so names never collide). Inside it, an unqualified path stays in that checkout (relative to the including file), `/path` and `path@alias` are relative to its root, `@self` is the scanned repository (relative to its root) |
 | `template: path.yml@alias` (alias not mapped) | **not fetched**: entry point `Partial` with `ExternalTemplate` |
 | path containing `${{`, `$(` or `$[` | `UnresolvedTemplatePath`, entry point `Partial` (runtime paths are never expanded) |
 | local file missing / unreadable | `TemplateNotFound` / `Unreadable`, entry point `Partial` |
@@ -349,9 +353,11 @@ confined (each mapped directory is its own root, with the same limits and one `t
 budget for the whole run). The scope of every report lists the mapped aliases, never their
 directories.
 SARIF locates files of a mapped checkout with `uriBaseId: <alias>`; code scanning UIs may show
-them without a link. Discovery runs on the scanned repository only; a discovered file that
-another entry point reaches as a template (through `@self` from a mapped checkout) is then
-dropped as an entry point, unless the two reach each other.
+them without a link. Discovery reads the scanned repository only. A file that another file
+includes (literal `template:` paths) is a template, not an entry point, unless the two reach
+each other (an inclusion cycle). A discovered entry point that a fully modeled (`Evaluated`)
+entry point reaches through `@self` from a mapped checkout is dropped as well; a partial
+traversal never proves an entry point redundant.
 
 ### 6.5 Sinks (where text becomes code)
 
@@ -596,10 +602,11 @@ pipeline whose coverage is not `Evaluated` may miss facts: consumers treat its l
 incomplete, never as "none".
 
 - `triggers` come from the entry file only (triggers are not allowed in templates). Each of
-  `ci` (`trigger:`), `pr` (`pr:`) is `Declared` (branches or paths listed), `None`
-  (`trigger: none` / `pr: none`), `Default` (key absent: the default applies, all branches
-  for CI; for PR only on GitHub and Bitbucket, Azure Repos use branch policies) or
-  `Unknown` (an expression, or the entry file was not modeled). `schedules` is `Declared` (a
+  `ci` (`trigger:`), `pr` (`pr:`) is `Declared` (a list or mapping of branches or paths),
+  `None` (`trigger: none` / `pr: none`), `Default` (key absent: the default applies, all
+  branches for CI; for PR only on GitHub and Bitbucket, Azure Repos use branch policies) or
+  `Unknown` (null, an expression, another scalar, or the entry file was not modeled).
+  `schedules` is `Declared` (a
   non-empty list), `Absent` (no key, or an empty list) or `Unknown`. Triggers overridden in
   the pipeline settings are adoscope's side.
 - `pools`: every `pool:` reached from the entry point (pipeline, a pool next to `extends`,
@@ -717,7 +724,9 @@ array is serialized as compact UTF-8 JSON without HTML escaping (Go:
   `${{ if }}` / `${{ elseif }}` / `${{ else }}` / `${{ each }}` block is an item
   `if#<n>` / `elseif#<n>` / `else#<n>` / `each#<n>` (n-th block **of that kind** in that list,
   from 0) whose children continue with the same collection name:
-  `steps[if#0].steps[details]`. Deployment hooks are named:
+  `steps[if#0].steps[details]`. An `${{ if }}` key inside a mapping (a job, a stage, the
+  pipeline, a strategy or hook) adds the same segment before what it contains:
+  `jobs[build].if#0.steps[bash#0]`, `else#0.jobs[loud]...`. Deployment hooks are named:
   `jobs[deploy_web].runOnce.deploy.steps[release]`. A job defined in a job template starts at
   `jobs[<id>]` and a stage in a stage template at `stages[<id>]`, without the caller's
   prefix. A step supplied by the caller through a `stepList`/`jobList`/`stageList` parameter

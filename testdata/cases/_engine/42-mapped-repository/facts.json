@@ -13,10 +13,8 @@
     {
       "entryPoint": "azure-pipelines.yml",
       "coverage": {
-        "status": "Partial",
-        "reasons": [
-          "ExternalTemplate"
-        ]
+        "status": "Evaluated",
+        "reasons": []
       },
       "triggers": {
         "ci": "Default",
@@ -32,7 +30,7 @@
         }
       ],
       "environments": [],
-      "persistCredentials": null,
+      "persistCredentials": false,
       "variablesInSinks": [
         "Build.RequestedFor",
         "Build.SourceBranchName",

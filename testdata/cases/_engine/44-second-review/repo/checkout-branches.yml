@@ -1,0 +1,13 @@
+parameters:
+- name: fetch
+  type: boolean
+  default: true
+
+pool: linux
+
+steps:
+- ${{ if eq(parameters.fetch, true) }}:
+    checkout: self
+  ${{ else }}:
+    checkout: none
+  persistCredentials: true

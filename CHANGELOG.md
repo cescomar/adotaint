@@ -11,17 +11,22 @@ versions follow [Semantic Versioning](https://semver.org/).
   persisted credentials, variables reaching scripts, untrusted-input findings, repository
   resources and their ref kinds), schema in `docs/schema/facts.schema.json`.
 - `--repository ALIAS=DIR`: templates referenced as `path@ALIAS` are read from a local
-  checkout of that repository (confined like the scanned one) instead of being reported as
-  external; their findings are named `path@ALIAS`. Report scopes list the mapped aliases.
+  checkout of that repository (confined like the scanned one, one byte budget for the run)
+  instead of being reported as external; their findings are named `ALIAS:path`. Report
+  scopes list the mapped aliases.
 
 ### Fixed
 
-- Steps and jobs under `${{ if }}` / `${{ else }}` keys of a job, stage or pipeline were not
-  analyzed; they are now, with their conditional.
-- A variable redefined inside a conditional branch hid its other value; every value is now
-  followed, and `${{ variables.X }}` inside a variable value is followed too.
+- Steps, jobs, stages, strategies and deployment hooks under `${{ if }}` / `${{ else }}` keys
+  were not analyzed; they are now, with their conditional and a branch segment in their
+  structural path. A repeated `steps:` key keeps its last value.
+- A variable redefined inside a conditional branch (also a list item's `value:`) hid its
+  other value; every value is now followed, breadth first, and `${{ variables.X }}` inside a
+  variable value is followed in the scope that declares the variable.
 - A variable chain longer than 16 hops was treated as safe; it is now `PropagationDepth`.
-- `checkout: none` with `persistCredentials: true` was reported by YML002; it fetches nothing.
+- `checkout: none` with `persistCredentials: true` was reported by YML002; it fetches nothing
+  (a checkout that is `none` in one branch only is still reported).
+- Discovery dropped files that include each other in a cycle; they are now entry points.
 
 ## [0.1.0] - 2026-12-08
 

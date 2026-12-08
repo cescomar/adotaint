@@ -1,0 +1,24 @@
+parameters:
+- name: verbose
+  type: boolean
+  default: false
+
+variables:
+- name: picked
+  ${{ if eq(parameters.verbose, true) }}:
+    value: $(Build.RequestedFor)
+  ${{ else }}:
+    value: benign
+- name: other
+  value: $(Build.SourceBranchName)
+- name: mixed
+  value: $(other) $(Build.SourceBranchName)
+- name: formatted
+  value: ${{ format('prefix{0}', variables.other) }}
+
+pool: linux
+
+steps:
+- bash: echo $(picked)
+- bash: echo $(mixed)
+- bash: echo $(formatted)

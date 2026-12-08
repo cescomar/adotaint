@@ -1,0 +1,64 @@
+{
+  "description": "Second review regressions: a root ${{ if }}/${{ else }} choosing stages or jobs (both modeled, with branch paths); conditional strategy and hook steps; a step whose checkout target is self in one branch and none in another still persists; a list variable whose value is chosen by ${{ if }} keeps both values; the shortest route to a source wins over a deeper one; a template function in a variable is DynamicValue; ${{ variables.X }} is read where the variable was declared, not in the job that overrides X; exhaustive if/else pools next to an unrelated conditional leave no default pool; a repeated steps: key keeps its last value; a 16-hop chain ending at an undefined variable is complete (facts).",
+  "exitCode": 1,
+  "entryPoints": [
+    { "path": "body-branches.yml", "status": "Evaluated", "reasons": [] },
+    { "path": "chain16.yml", "status": "Evaluated", "reasons": [] },
+    { "path": "checkout-branches.yml", "status": "Evaluated", "reasons": [] },
+    { "path": "hooks.yml", "status": "Evaluated", "reasons": [] },
+    { "path": "pools.yml", "status": "Partial", "reasons": [ "DuplicateKey" ] },
+    { "path": "scopes.yml", "status": "Evaluated", "reasons": [] },
+    { "path": "variables.yml", "status": "Evaluated", "reasons": [] }
+  ],
+  "rules": {
+    "YML001": { "status": "Partial", "reasons": [ "DuplicateKey", "DynamicValue", "PropagationDepth" ] },
+    "YML002": { "status": "Partial", "reasons": [ "DuplicateKey" ] }
+  },
+  "findings": [
+    {
+      "ruleId": "YML002", "severity": "Medium",
+      "file": "body-branches.yml", "line": 22, "column": 7,
+      "structuralPath": "else#0.jobs[loud].steps[checkout#0]",
+      "key": "checkout:self",
+      "conditional": { "file": "body-branches.yml", "line": 16 },
+      "entryPoints": [ "body-branches.yml" ]
+    },
+    {
+      "ruleId": "YML001", "severity": "High",
+      "file": "body-branches.yml", "line": 23, "column": 18,
+      "structuralPath": "else#0.jobs[loud].steps[bash#0]",
+      "key": "InlineScript:Build.SourceBranchName", "source": "Build.SourceBranchName",
+      "conditional": { "file": "body-branches.yml", "line": 16 },
+      "entryPoints": [ "body-branches.yml" ]
+    },
+    {
+      "ruleId": "YML002", "severity": "Medium",
+      "file": "checkout-branches.yml", "line": 13, "column": 3,
+      "structuralPath": "steps[checkout#0]",
+      "key": "checkout:self",
+      "entryPoints": [ "checkout-branches.yml" ]
+    },
+    {
+      "ruleId": "YML001", "severity": "High",
+      "file": "hooks.yml", "line": 16, "column": 26,
+      "structuralPath": "jobs[web].if#0.runOnce.deploy.if#0.steps[bash#0]",
+      "key": "InlineScript:Build.SourceVersionMessage", "source": "Build.SourceVersionMessage",
+      "conditional": { "file": "hooks.yml", "line": 14 },
+      "entryPoints": [ "hooks.yml" ]
+    },
+    {
+      "ruleId": "YML001", "severity": "High",
+      "file": "variables.yml", "line": 22, "column": 14,
+      "structuralPath": "steps[bash#0]",
+      "key": "InlineScript:picked", "source": "Build.RequestedFor", "via": "picked",
+      "entryPoints": [ "variables.yml" ]
+    },
+    {
+      "ruleId": "YML001", "severity": "High",
+      "file": "variables.yml", "line": 23, "column": 14,
+      "structuralPath": "steps[bash#1]",
+      "key": "InlineScript:mixed", "source": "Build.SourceBranchName", "via": "mixed",
+      "entryPoints": [ "variables.yml" ]
+    }
+  ]
+}

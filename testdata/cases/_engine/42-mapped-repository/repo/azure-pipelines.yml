@@ -9,4 +9,3 @@ resources:
 
 steps:
 - template: steps/build.yml@templates
-- template: steps/x.yml@other

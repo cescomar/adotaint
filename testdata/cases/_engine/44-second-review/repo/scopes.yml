@@ -1,0 +1,11 @@
+variables:
+  src: $(Build.SourceBranchName)
+  input: ${{ variables.src }}
+
+jobs:
+- job: j
+  pool: linux
+  variables:
+    src: benign
+  steps:
+  - bash: echo $(input)

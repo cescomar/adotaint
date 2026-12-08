@@ -39,17 +39,23 @@ func NewBuilder(root *source.Root, repos map[string]*source.Root, limits Limits)
 	return &Builder{root: root, repos: repos, limits: limits, cache: map[string]loaded{}}
 }
 
-// display is how a file is named in every output: its path, or `path@alias` for a mapped
-// checkout, as Azure Pipelines references it. Identity inside the model is (alias, path).
+// display is how a file is named in every output: its path, or `alias:path` for a mapped
+// checkout. A path of the scanned repository never contains ':' (source.Clean), so the name
+// is unambiguous; identity inside the model is (alias, path).
 func display(rel, alias string) string {
 	if alias == "" {
 		return rel
 	}
-	return rel + "@" + alias
+	return alias + ":" + rel
 }
 
 // relPath is the repository path of a loaded file.
-func relPath(f *yamlx.File) string { return strings.TrimSuffix(f.Path, "@"+f.Repo) }
+func relPath(f *yamlx.File) string {
+	if f.Repo == "" {
+		return f.Path
+	}
+	return strings.TrimPrefix(f.Path, f.Repo+":")
+}
 
 // load reads and parses a repository path of the scanned repository (alias "") or of a
 // mapped checkout, once; the reason is "" when usable.
@@ -116,7 +122,7 @@ func (b *Builder) BuildDiscovered(exclude []string) *Run {
 	if incomplete {
 		run.RunGaps = append(run.RunGaps, ReasonDiscoveryIncomplete)
 	}
-	included := map[string]bool{}
+	edges := map[string][]string{} // file -> files of the scanned repository it includes
 	var candidates []string
 	for _, p := range files {
 		f, reason := b.load(p, "")
@@ -136,16 +142,17 @@ func (b *Builder) BuildDiscovered(exclude []string) *Run {
 			continue
 		}
 		for _, ref := range templateRefs(f.Root) {
-			if target, alias, kind := b.resolveTemplate(p, "", ref); kind == "" && alias == "" {
-				included[target] = true
+			if target, alias, kind := b.resolveTemplate(p, "", ref); kind == "" && alias == "" && target != p {
+				edges[p] = append(edges[p], target)
 			}
 		}
 		if looksLikePipeline(f.Root) {
 			candidates = append(candidates, p)
 		}
 	}
+	reach := closureOf(edges)
 	for _, p := range candidates {
-		if !included[p] {
+		if !includedOnly(p, reach) {
 			b.model(run, p)
 		}
 	}
@@ -153,19 +160,53 @@ func (b *Builder) BuildDiscovered(exclude []string) *Run {
 	return run
 }
 
-// dropReached removes discovered entry points that another entry point reaches as a template
-// (through @self from a mapped checkout, which discovery cannot see beforehand). Two files
-// that reach each other are both kept: neither is only a template of the other.
-func dropReached(run *Run) {
-	files := map[string]map[string]bool{}
-	for _, e := range run.Entries {
-		files[e.Path] = e.Files
+// closureOf returns, for every file, the files it reaches through literal includes.
+func closureOf(edges map[string][]string) map[string]map[string]bool {
+	reach := map[string]map[string]bool{}
+	for from := range edges {
+		seen := map[string]bool{}
+		stack := slices.Clone(edges[from])
+		for len(stack) > 0 {
+			p := stack[len(stack)-1]
+			stack = stack[:len(stack)-1]
+			if !seen[p] {
+				seen[p] = true
+				stack = append(stack, edges[p]...)
+			}
+		}
+		reach[from] = seen
 	}
+	return reach
+}
+
+// includedOnly: another file reaches p and p does not reach it back, so p is a template of
+// it. Files on an inclusion cycle reach each other and stay entry points.
+func includedOnly(p string, reach map[string]map[string]bool) bool {
+	for q, r := range reach {
+		if q != p && r[p] && !reach[p][q] {
+			return true
+		}
+	}
+	return false
+}
+
+// dropReached removes discovered entry points that another entry point reaches as a template
+// through @self from a mapped checkout, which the literal include graph cannot see. Only an
+// entry point that was fully modeled (Evaluated, so its reached files are complete) and is
+// kept itself can make another redundant, and never one that reaches it back.
+func dropReached(run *Run) {
 	drop := map[string]bool{}
-	for _, e := range run.Entries {
-		for _, other := range run.Entries {
-			if other.Path != e.Path && other.Files[e.Path] && !files[e.Path][other.Path] {
-				drop[e.Path] = true
+	for changed := true; changed; {
+		changed = false
+		for _, e := range run.Entries {
+			if drop[e.Path] {
+				continue
+			}
+			for _, o := range run.Entries {
+				if o.Path != e.Path && !drop[o.Path] && o.Status == Evaluated && o.Files[e.Path] && !e.Files[o.Path] {
+					drop[e.Path], changed = true, true
+					break
+				}
 			}
 		}
 	}
@@ -213,16 +254,17 @@ func templateRefs(n *yaml.Node) []string {
 
 // resolveTemplate resolves a template reference from the including file (SPEC §6.4). kind is
 // "" for a readable location, else the reason it is not read. `path@alias` is read from the
-// checkout mapped to alias, `@self` is the scanned repository (also from a mapped checkout);
-// an unqualified path stays in the including file's repository. A path is relative to the
-// including file when it stays in the same repository, else to the target repository's root;
-// a leading '/' is always the root.
+// checkout mapped to alias, relative to its root; `@self` is the scanned repository (relative
+// to the including file from a file of the scanned repository, to its root from a mapped
+// checkout); an unqualified path stays in the including file's repository, relative to the
+// including file. A leading '/' is always the root.
 func (b *Builder) resolveTemplate(from, fromAlias, ref string) (target, alias, kind string) {
 	ref = strings.TrimSpace(ref)
 	if yamlx.IsExpression(ref) {
 		return "", "", ReasonUnresolvedTemplatePath
 	}
 	alias = fromAlias
+	relative := true
 	if i := strings.LastIndexByte(ref, '@'); i >= 0 {
 		ref, alias = ref[:i], ref[i+1:]
 		if alias == "self" {
@@ -230,11 +272,12 @@ func (b *Builder) resolveTemplate(from, fromAlias, ref string) (target, alias, k
 		} else if b.repos[alias] == nil {
 			return "", "", ReasonExternalTemplate
 		}
+		relative = alias == "" && fromAlias == ""
 	}
 	switch {
 	case strings.HasPrefix(ref, "/"):
 		ref = strings.TrimPrefix(ref, "/")
-	case alias == fromAlias:
+	case relative:
 		ref = path.Join(path.Dir(from), ref)
 	}
 	clean, reason := source.Clean(ref)

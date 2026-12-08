@@ -42,14 +42,16 @@ func PersistValue(n *yaml.Node) (persist bool, unknown string) {
 	return true, ""
 }
 
-// ChecksOut reports whether a step is a checkout that fetches a repository: `checkout: none`
-// fetches nothing, so nothing can be persisted.
+// ChecksOut reports whether a step is a checkout that fetches a repository in some branch:
+// `checkout: none` fetches nothing, so nothing can be persisted, but `none` in one
+// conditional branch does not clear a real checkout in another.
 func ChecksOut(s *model.Step) bool {
-	if s.Kind != "checkout" {
-		return false
+	for _, e := range s.All("checkout") {
+		if v, _ := yamlx.Scalar(e.Value); !strings.EqualFold(strings.TrimSpace(v), "none") {
+			return true
+		}
 	}
-	v, _ := yamlx.Scalar(s.Value)
-	return !strings.EqualFold(strings.TrimSpace(v), "none")
+	return false
 }
 
 func testYML002(run *model.Run, _ map[string]any) Output {
@@ -68,8 +70,10 @@ func testYML002(run *model.Run, _ map[string]any) Output {
 					continue
 				}
 				target := "dynamic"
-				if t, ok := yamlx.Scalar(step.Value); ok && checkoutTarget.MatchString(t) {
-					target = t
+				for _, c := range step.All("checkout") {
+					if t, ok := yamlx.Scalar(c.Value); ok && checkoutTarget.MatchString(t) && !strings.EqualFold(t, "none") {
+						target = t
+					}
 				}
 				pos := step.File.PositionOf(entry.Key)
 				f := Finding{

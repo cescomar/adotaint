@@ -135,8 +135,8 @@ func TestGoldenCorpusContract(t *testing.T) {
 					}
 				}
 				file := filepath.Join(filepath.Dir(path), "repo", filepath.FromSlash(f.File))
-				if i := strings.LastIndexByte(f.File, '@'); i >= 0 && c.Args != nil && c.Args.Repositories[f.File[i+1:]] != "" {
-					file = filepath.Join(filepath.Dir(path), c.Args.Repositories[f.File[i+1:]], filepath.FromSlash(f.File[:i]))
+				if alias, rel, ok := strings.Cut(f.File, ":"); ok && c.Args != nil && c.Args.Repositories[alias] != "" {
+					file = filepath.Join(filepath.Dir(path), c.Args.Repositories[alias], filepath.FromSlash(rel))
 				}
 				if info, err := os.Stat(file); f.File == "" || err != nil || !info.Mode().IsRegular() {
 					t.Errorf("finding %d: %q is not a regular file of the case (%v)", i, f.File, err)

@@ -90,8 +90,10 @@ func testYML001(run *model.Run, params map[string]any) Output {
 	}
 	var out Output
 	report := func(entry string, step *model.Step, sk sink, at place, ref yamlx.Ref, name string) {
-		source, via, depth := trace(name, step.Scope, untrusted)
+		source, via, depth, dynamic := trace(name, step.Scope, untrusted)
 		switch {
+		case depth == 0 && dynamic:
+			out.Unknowns = append(out.Unknowns, "DynamicValue")
 		case depth == 0:
 		case depth > 2:
 			out.Unknowns = append(out.Unknowns, "PropagationDepth")
@@ -154,67 +156,97 @@ func testYML001(run *model.Run, params map[string]any) Output {
 // A name in untrustedVariables is a source even if the pipeline defines a variable with the
 // same name: whether such a definition can override the predefined value is unverified, and
 // a false negative is worse than a false positive here. Variables are expanded recursively
-// at job start, with the job's variables; every value a conditionally defined variable may
-// have is followed. A chain longer than maxPropagation is reported as too deep, never as safe.
-func trace(name string, scope *model.Scope, untrusted map[string]string) (source, via string, depth int) {
+// at job start with the job's variables; ${{ variables.X }} was replaced earlier, where the
+// variable was declared. Every value a conditionally defined variable may have is followed,
+// breadth first, so the shortest route to a source wins. A chain longer than maxPropagation
+// is too deep (never safe); dynamic is set when a value holds an expression that cannot be
+// followed.
+func trace(name string, scope *model.Scope, untrusted map[string]string) (source, via string, depth int, dynamic bool) {
 	if canon, ok := untrusted[strings.ToLower(name)]; ok {
-		return canon, "", 1
+		return canon, "", 1, false
 	}
 	v := scope.Lookup(name)
 	if v == nil {
-		return "", "", 0
+		return "", "", 0, false
 	}
-	visited := map[*model.Variable]bool{}
-	var walk func(v *model.Variable, depth int) (string, int)
-	walk = func(v *model.Variable, depth int) (string, int) {
-		if depth > maxPropagation {
-			return "", depth
+	type node struct {
+		v     *model.Variable
+		depth int
+	}
+	var queue []node
+	for _, alt := range v.All() {
+		queue = append(queue, node{alt, 1})
+	}
+	seen := map[*model.Variable]bool{}
+	deep := false
+	for len(queue) > 0 {
+		n := queue[0]
+		queue = queue[1:]
+		if seen[n.v] {
+			continue
 		}
-		if visited[v] {
-			return "", 0
-		}
-		visited[v] = true
-		for _, n := range VariableReferences(v) {
-			if canon, ok := untrusted[strings.ToLower(n)]; ok {
-				return canon, depth + 1
+		seen[n.v] = true
+		refs, dyn := VariableReferences(n.v)
+		dynamic = dynamic || dyn
+		for _, r := range refs {
+			if canon, ok := untrusted[strings.ToLower(r.Name)]; ok {
+				return canon, v.Name, n.depth + 1, false
 			}
-			if inner := scope.Lookup(n); inner != nil {
-				for _, alt := range inner.All() {
-					if s, d := walk(alt, depth+1); d > 0 {
-						return s, d
-					}
+			lookup := scope
+			if r.Scope != nil {
+				lookup = r.Scope
+			}
+			inner := lookup.Lookup(r.Name)
+			if inner == nil {
+				continue
+			}
+			for _, alt := range inner.All() {
+				switch {
+				case seen[alt]:
+				case n.depth+1 > maxPropagation:
+					deep = true
+				default:
+					queue = append(queue, node{alt, n.depth + 1})
 				}
 			}
 		}
-		return "", 0
 	}
-	for _, alt := range v.All() {
-		if source, depth = walk(alt, 1); depth > 0 {
-			break
-		}
+	if deep {
+		return "", v.Name, maxPropagation + 1, dynamic
 	}
-	return source, v.Name, depth
+	return "", v.Name, 0, dynamic
 }
 
-// VariableReferences returns the variable names a definition's value reads: a whole-value
-// runtime expression $[ variables.X ], macros $(X), and compile-time ${{ variables.X }}.
-func VariableReferences(v *model.Variable) []string {
+// Reference is a variable name read by a definition's value. Scope is where to look it up:
+// nil for a runtime reference (the job's variables, where the value is expanded), the
+// declaring scope for a compile-time ${{ variables.X }}.
+type Reference struct {
+	Name  string
+	Scope *model.Scope
+}
+
+// VariableReferences returns the variables a definition's value reads: a whole-value runtime
+// expression $[ variables.X ], macros $(X), and compile-time ${{ variables.X }}. dynamic is
+// true when the value holds another template expression (a function, a parameter) whose
+// result is not followed.
+func VariableReferences(v *model.Variable) (refs []Reference, dynamic bool) {
 	if v.Value == nil {
-		return nil
+		return nil, false
 	}
-	var names []string
 	if rv, ok := yamlx.RuntimeVariable(v.Value.Value); ok {
-		names = append(names, rv)
+		refs = append(refs, Reference{Name: rv})
 	}
 	for _, r := range v.File.Macros(v.Value) {
-		names = append(names, r.Name)
+		refs = append(refs, Reference{Name: r.Name})
 	}
 	for _, e := range v.File.Expressions(v.Value) {
 		if m := varExpr.FindStringSubmatch(e.Name); m != nil {
-			names = append(names, m[1]+m[2])
+			refs = append(refs, Reference{Name: m[1] + m[2], Scope: v.Scope})
+		} else {
+			dynamic = true
 		}
 	}
-	return names
+	return refs, dynamic
 }
 
 func yml001Finding(entry string, step *model.Step, sk sink, at place, ref yamlx.Ref, source, via string) Finding {

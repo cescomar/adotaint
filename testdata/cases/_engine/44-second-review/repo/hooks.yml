@@ -1,0 +1,16 @@
+parameters:
+- name: canary
+  type: boolean
+  default: false
+
+jobs:
+- deployment: web
+  pool: linux
+  environment: staging
+  ${{ if eq(parameters.canary, true) }}:
+    strategy:
+      runOnce:
+        deploy:
+          ${{ if eq(parameters.canary, true) }}:
+            steps:
+            - bash: echo $(Build.SourceVersionMessage)
