@@ -1,0 +1,12 @@
+resources:
+  repositories:
+  - repository: templates
+    type: git
+    name: platform/templates
+  - repository: other
+    type: git
+    name: platform/other
+
+steps:
+- template: steps/build.yml@templates
+- template: steps/x.yml@other

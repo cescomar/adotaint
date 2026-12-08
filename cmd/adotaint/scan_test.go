@@ -23,7 +23,7 @@ func TestCanariesNeverReachOutput(t *testing.T) {
 		{"scan", "--root", root}, // discovery
 	} {
 		dir := t.TempDir()
-		files := [][2]string{{"--json", "r.json"}, {"--sarif", "r.sarif"}, {"--baseline-out", "b.json"}}
+		files := [][2]string{{"--json", "r.json"}, {"--sarif", "r.sarif"}, {"--baseline-out", "b.json"}, {"--facts", "f.json"}}
 		for _, f := range files {
 			args = append(args, f[0], filepath.Join(dir, f[1]))
 		}
@@ -63,6 +63,11 @@ func TestScanErrors(t *testing.T) {
 		"missing root":      {"scan", "--root", filepath.Join(root, "nope")},
 		"empty config flag": {"scan", "--root", root, "--config="},
 		"unknown flag":      {"scan", "--##vso[task.complete]"},
+		"repository syntax": {"scan", "--root", root, "--repository", "templates"},
+		"repository self":   {"scan", "--root", root, "--repository", "self=" + root},
+		"repository twice":  {"scan", "--root", root, "--repository", "t=" + root, "--repository", "t=" + root},
+		"repository dir":    {"scan", "--root", root, "--repository", "t=" + filepath.Join(root, "nope")},
+		"empty facts flag":  {"scan", "--root", root, "--facts="},
 	} {
 		var stdout, stderr bytes.Buffer
 		if code := run(args, &stdout, &stderr); code != 3 || strings.Contains(stderr.String(), "##vso[") {

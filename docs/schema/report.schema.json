@@ -13,10 +13,11 @@
     "generatedAt": { "type": "string", "format": "date-time" },
     "scope": {
       "type": "object",
-      "required": ["root", "repository", "entryPointSource"],
+      "required": ["root", "repositories", "repository", "entryPointSource"],
       "additionalProperties": false,
       "properties": {
         "root": { "type": "string", "description": "Directory name only, never an absolute path." },
+        "repositories": { "type": "array", "items": { "type": "string" }, "description": "Aliases mapped to local checkouts with --repository; their files are named path@alias." },
         "repository": {
           "type": "object",
           "required": ["provider", "projectId", "repositoryId", "revision"],

@@ -5,6 +5,8 @@ import (
 	"regexp"
 	"strings"
 
+	"go.yaml.in/yaml/v3"
+
 	"github.com/cescomar/adotaint/internal/model"
 	"github.com/cescomar/adotaint/internal/yamlx"
 )
@@ -23,9 +25,23 @@ var yml002 = Rule{
 
 var checkoutTarget = regexp.MustCompile(`^[A-Za-z0-9_.-]+$`)
 
-// testYML002 reads persistCredentials as the agent does (StringUtil.ConvertToBoolean: true,
-// 1, $true, case-insensitive). Expressions are DynamicValue; YAML 1.1 forms such as yes/on,
-// whose serialization by the service is unverified, are AmbiguousBoolean (SPEC §6.2).
+// PersistValue reads a persistCredentials value as the agent does (StringUtil.ConvertToBoolean:
+// true, 1, $true, case-insensitive). unknown is DynamicValue for an expression or a non-scalar,
+// AmbiguousBoolean for YAML 1.1 forms such as yes/on, whose serialization by the service is
+// unverified (SPEC §6.2).
+func PersistValue(n *yaml.Node) (persist bool, unknown string) {
+	text, ok := yamlx.Scalar(n)
+	switch lower := strings.ToLower(strings.TrimSpace(text)); {
+	case !ok || yamlx.IsExpression(text):
+		return false, "DynamicValue"
+	case lower == "false" || lower == "0" || lower == "":
+		return false, ""
+	case lower != "true" && lower != "1" && lower != "$true":
+		return false, "AmbiguousBoolean"
+	}
+	return true, ""
+}
+
 func testYML002(run *model.Run, _ map[string]any) Output {
 	var out Output
 	for _, ctx := range run.Contexts {
@@ -34,16 +50,11 @@ func testYML002(run *model.Run, _ map[string]any) Output {
 				continue
 			}
 			for _, entry := range step.All("persistCredentials") {
-				text, ok := yamlx.Scalar(entry.Value)
-				lower := strings.ToLower(strings.TrimSpace(text))
-				switch {
-				case !ok || yamlx.IsExpression(text):
-					out.Unknowns = append(out.Unknowns, "DynamicValue")
-					continue
-				case lower == "false" || lower == "0" || lower == "":
-					continue
-				case lower != "true" && lower != "1" && lower != "$true":
-					out.Unknowns = append(out.Unknowns, "AmbiguousBoolean")
+				persist, unknown := PersistValue(entry.Value)
+				if unknown != "" {
+					out.Unknowns = append(out.Unknowns, unknown)
+				}
+				if !persist {
 					continue
 				}
 				target := "dynamic"

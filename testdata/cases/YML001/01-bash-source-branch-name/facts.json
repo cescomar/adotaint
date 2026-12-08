@@ -1,0 +1,41 @@
+{
+  "tool": "adotaint",
+  "kind": "PipelineFacts",
+  "schemaVersion": 1,
+  "repository": {
+    "provider": null,
+    "projectId": null,
+    "repositoryId": null,
+    "revision": null
+  },
+  "entryPointSource": "Discovered",
+  "pipelines": [
+    {
+      "entryPoint": "azure-pipelines.yml",
+      "coverage": {
+        "status": "Evaluated",
+        "reasons": []
+      },
+      "triggers": {
+        "ci": "Declared",
+        "pr": "Default",
+        "schedules": "Absent"
+      },
+      "pools": [
+        {
+          "kind": "Hosted",
+          "name": null,
+          "file": "azure-pipelines.yml",
+          "line": 4
+        }
+      ],
+      "environments": [],
+      "persistCredentials": false,
+      "variablesInSinks": [
+        "Build.SourceBranchName"
+      ],
+      "untrustedSinkFindings": 1,
+      "repositories": []
+    }
+  ]
+}

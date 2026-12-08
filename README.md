@@ -35,6 +35,8 @@ adotaint scan --root repo azure-pipelines.yml   # explicit entry points
 adotaint scan --sarif adotaint.sarif --json adotaint.json   # console plus files
 adotaint scan --format sarif --output adotaint.sarif        # only SARIF
 adotaint scan --fail-on Medium
+adotaint scan --repository templates=../platform-templates   # read templates referenced as path@templates
+adotaint scan --facts adotaint-facts.json      # pipeline facts for adoscope (SPEC §9)
 adotaint rules --config adotaint.yml            # validate a config, show its effect
 ```
 

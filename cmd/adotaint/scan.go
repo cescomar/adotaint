@@ -6,8 +6,12 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"maps"
 	"os"
+	"regexp"
 	"runtime"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/cescomar/adotaint/internal/config"
@@ -18,7 +22,7 @@ import (
 	"github.com/cescomar/adotaint/internal/source"
 )
 
-const scanUsage = "Usage: adotaint scan [--root DIR] [ENTRY ...] [--config FILE] [--format console|json|sarif] [--output FILE] [--json FILE] [--sarif FILE] [--baseline FILE] [--baseline-out FILE] [--fail-on SEVERITY] [--allow-incomplete-coverage] [--repository-id ID] [--project-id ID] [--revision SHA]"
+const scanUsage = "Usage: adotaint scan [--root DIR] [ENTRY ...] [--config FILE] [--format console|json|sarif] [--output FILE] [--json FILE] [--sarif FILE] [--facts FILE] [--baseline FILE] [--baseline-out FILE] [--repository ALIAS=DIR ...] [--fail-on SEVERITY] [--allow-incomplete-coverage] [--repository-id ID] [--project-id ID] [--revision SHA]"
 
 func runScan(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("scan", flag.ContinueOnError)
@@ -31,6 +35,9 @@ func runScan(args []string, stdout, stderr io.Writer) int {
 	sarifPath := fs.String("sarif", "", "also write a SARIF 2.1.0 report to this file")
 	baselinePath := fs.String("baseline", "", "baseline file (from --baseline-out): known findings do not fail the run")
 	baselineOut := fs.String("baseline-out", "", "write the findings of this run as a baseline file")
+	factsPath := fs.String("facts", "", "write the pipeline facts file for adoscope")
+	repos := repositoryFlag{}
+	fs.Var(repos, "repository", "ALIAS=DIR: read templates referenced as path@ALIAS from the checkout in DIR (repeatable)")
 	failOn := fs.String("fail-on", "High", "lowest severity that fails the run: Critical, High, Medium, Low, Info or None")
 	allowIncomplete := fs.Bool("allow-incomplete-coverage", false, "do not exit 2 when a rule is Partial, NotEvaluated or Error")
 	repositoryID := fs.String("repository-id", "", "Azure Repos repository id (label for reports)")
@@ -62,7 +69,7 @@ func runScan(args []string, stdout, stderr io.Writer) int {
 			return fail(stderr, "%s", err)
 		}
 	}
-	for _, name := range []string{"output", "json", "sarif", "baseline", "baseline-out"} {
+	for _, name := range []string{"output", "json", "sarif", "facts", "baseline", "baseline-out"} {
 		if set[name] && fs.Lookup(name).Value.String() == "" {
 			return fail(stderr, "adotaint scan: --%s needs a file", name)
 		}
@@ -97,7 +104,13 @@ func runScan(args []string, stdout, stderr io.Writer) int {
 	if err != nil {
 		return fail(stderr, "adotaint scan: cannot open the root %q (missing, not a directory or unreadable)", *root)
 	}
-	b := model.NewBuilder(src, model.Limits{
+	mapped := map[string]*source.Root{}
+	for alias, dir := range repos {
+		if mapped[alias], err = source.Open(dir, cfg.Limits.BytesPerFile, cfg.Limits.TotalBytes); err != nil {
+			return fail(stderr, "adotaint scan: cannot open the checkout of repository %s %q (missing, not a directory or unreadable)", alias, dir)
+		}
+	}
+	b := model.NewBuilder(src, mapped, model.Limits{
 		FilesPerEntryPoint:      cfg.Limits.FilesPerEntryPoint,
 		InclusionsPerEntryPoint: cfg.Limits.InclusionsPerEntryPoint,
 		NestingDepth:            cfg.Limits.NestingDepth,
@@ -119,6 +132,7 @@ func runScan(args []string, stdout, stderr io.Writer) int {
 		Tool: "adotaint", SchemaVersion: report.SchemaVersion, Version: version, GeneratedAt: time.Now(),
 		Scope: report.Scope{
 			Root:             src.Label(),
+			Repositories:     slices.Sorted(maps.Keys(repos)),
 			Repository:       repository(*repositoryID, *projectID, *revision),
 			EntryPointSource: run.Source,
 		},
@@ -165,6 +179,7 @@ func runScan(args []string, stdout, stderr io.Writer) int {
 		{*jsonPath, report.WriteJSON},
 		{*sarifPath, report.WriteSARIF},
 		{*baselineOut, func(w io.Writer, r report.Report) error { return report.WriteBaseline(w, report.NewBaseline(r)) }},
+		{*factsPath, func(w io.Writer, r report.Report) error { return report.WriteFacts(w, report.NewFacts(run, r)) }},
 		{*outputPath, writeFormat},
 	}
 	for _, o := range outputs {
@@ -231,6 +246,27 @@ func parseInterleaved(fs *flag.FlagSet, args []string) ([]string, error) {
 		positional = append(positional, rest[0])
 		args = rest[1:]
 	}
+}
+
+// repositoryFlag maps repository aliases to local checkouts (--repository ALIAS=DIR).
+type repositoryFlag map[string]string
+
+var aliasPattern = regexp.MustCompile(`^[A-Za-z0-9_.-]+$`)
+
+func (r repositoryFlag) String() string { return "" }
+
+func (r repositoryFlag) Set(v string) error {
+	alias, dir, ok := strings.Cut(v, "=")
+	switch {
+	case !ok || dir == "" || !aliasPattern.MatchString(alias):
+		return errors.New("--repository needs ALIAS=DIR (alias of letters, digits, '.', '_', '-')")
+	case alias == "self":
+		return errors.New("--repository: self is the scanned repository (--root)")
+	case r[alias] != "":
+		return fmt.Errorf("--repository: alias %s given twice", alias)
+	}
+	r[alias] = dir
+	return nil
 }
 
 // repository labels the scanned repository: flags first, then the Azure Pipelines

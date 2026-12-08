@@ -1,0 +1,36 @@
+{
+  "description": "--repository templates=templates-checkout: a template referenced as path@templates is read from that checkout, its unqualified includes stay there, @self goes back to the scanned repository; findings in the mapped checkout are named path@alias. An alias that is not mapped is still ExternalTemplate.",
+  "args": {
+    "entryPoints": [ "azure-pipelines.yml" ],
+    "repositories": { "templates": "templates-checkout" }
+  },
+  "exitCode": 1,
+  "entryPoints": [ { "path": "azure-pipelines.yml", "status": "Partial", "reasons": [ "ExternalTemplate" ] } ],
+  "rules": {
+    "YML001": { "status": "Partial", "reasons": [ "ExternalTemplate" ] },
+    "YML002": { "status": "Partial", "reasons": [ "ExternalTemplate" ] }
+  },
+  "findings": [
+    {
+      "ruleId": "YML001", "severity": "High",
+      "file": "local/extra.yml", "line": 2, "column": 14,
+      "structuralPath": "steps[pwsh#0]",
+      "key": "InlineScript:Build.RequestedFor", "source": "Build.RequestedFor",
+      "entryPoints": [ "azure-pipelines.yml" ]
+    },
+    {
+      "ruleId": "YML001", "severity": "High",
+      "file": "steps/build.yml@templates", "line": 2, "column": 16,
+      "structuralPath": "steps[script#0]",
+      "key": "InlineScript:Build.SourceBranchName", "source": "Build.SourceBranchName",
+      "entryPoints": [ "azure-pipelines.yml" ]
+    },
+    {
+      "ruleId": "YML001", "severity": "High",
+      "file": "steps/common.yml@templates", "line": 2, "column": 14,
+      "structuralPath": "steps[bash#0]",
+      "key": "InlineScript:Build.SourceVersionMessage", "source": "Build.SourceVersionMessage",
+      "entryPoints": [ "azure-pipelines.yml" ]
+    }
+  ]
+}

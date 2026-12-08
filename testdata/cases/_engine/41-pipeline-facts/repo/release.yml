@@ -1,0 +1,12 @@
+parameters:
+- name: env
+  default: staging
+- name: persist
+  type: boolean
+  default: false
+
+extends:
+  template: templates/release-template.yml
+  parameters:
+    env: ${{ parameters.env }}
+    persist: ${{ parameters.persist }}

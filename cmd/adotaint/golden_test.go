@@ -14,7 +14,8 @@ import (
 // expectedCase is the projection documented in testdata/cases/README.md.
 type expectedCase struct {
 	Args *struct {
-		EntryPoints []string `json:"entryPoints"`
+		EntryPoints  []string          `json:"entryPoints"`
+		Repositories map[string]string `json:"repositories"`
 	} `json:"args"`
 	ExitCode    *int `json:"exitCode"`
 	EntryPoints []struct {
@@ -97,8 +98,12 @@ func TestGoldenCases(t *testing.T) {
 			if err := json.Unmarshal(data, &want); err != nil {
 				t.Fatal(err)
 			}
-			args := []string{"scan", "--format", "json", "--root", filepath.Join(dir, "repo")}
+			factsOut := filepath.Join(t.TempDir(), "facts.json")
+			args := []string{"scan", "--format", "json", "--root", filepath.Join(dir, "repo"), "--facts", factsOut}
 			if want.Args != nil {
+				for alias, sub := range want.Args.Repositories {
+					args = append(args, "--repository", alias+"="+filepath.Join(dir, sub))
+				}
 				args = append(args, want.Args.EntryPoints...)
 			}
 			var stdout, stderr bytes.Buffer
@@ -110,7 +115,13 @@ func TestGoldenCases(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &got); err != nil {
 				t.Fatalf("report is not JSON: %v\n%s", err, stdout.String())
 			}
-			validateReport(t, stdout.Bytes())
+			validateAgainst(t, "report", stdout.Bytes())
+			facts, err := os.ReadFile(factsOut)
+			if err != nil {
+				t.Fatal(err)
+			}
+			validateAgainst(t, "facts", facts)
+			compareFacts(t, filepath.Join(dir, "facts.json"), facts)
 			if want.ExitCode != nil && code != *want.ExitCode {
 				t.Errorf("exit code %d, want %d", code, *want.ExitCode)
 			}

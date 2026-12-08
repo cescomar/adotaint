@@ -1,0 +1,53 @@
+trigger: none
+pr:
+  branches:
+    include: [main]
+schedules:
+- cron: "0 3 * * *"
+  branches:
+    include: [main]
+resources:
+  repositories:
+  - repository: templates
+    type: git
+    name: platform/templates
+  - repository: pinned
+    type: github
+    name: contoso/tools
+    ref: refs/tags/v1
+  - repository: exact
+    type: git
+    name: platform/exact
+    ref: 0123456789abcdef0123456789abcdef01234567
+  - repository: moving
+    type: git
+    name: platform/moving
+    ref: $(toolsRef)
+
+variables:
+  target: $(Deploy.Env)
+
+pool: linux-selfhosted
+
+stages:
+- stage: build
+  pool:
+    vmImage: ubuntu-latest
+  jobs:
+  - job: compile
+    steps:
+    - checkout: self
+      persistCredentials: true
+    - script: echo $(target) $(Build.SourceBranchName)
+      env:
+        NOT_A_SINK: $(System.AccessToken)
+- stage: deploy
+  jobs:
+  - deployment: web
+    pool: { name: Azure Pipelines }
+    environment: prod.web
+    strategy:
+      runOnce:
+        deploy:
+          steps:
+          - template: templates/deploy.yml

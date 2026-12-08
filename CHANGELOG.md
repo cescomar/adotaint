@@ -5,6 +5,15 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- `--facts FILE`: pipeline facts for adoscope (triggers, pools, deployment environments,
+  persisted credentials, variables reaching scripts, untrusted-input findings, repository
+  resources and their ref kinds), schema in `docs/schema/facts.schema.json`.
+- `--repository ALIAS=DIR`: templates referenced as `path@ALIAS` are read from a local
+  checkout of that repository (confined like the scanned one) instead of being reported as
+  external; their findings are named `path@ALIAS`. Report scopes list the mapped aliases.
+
 ## [0.1.0] - 2026-12-08
 
 First release.

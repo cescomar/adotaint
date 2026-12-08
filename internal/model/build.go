@@ -23,6 +23,7 @@ type Limits struct {
 // Builder loads each file once and models entry points.
 type Builder struct {
 	root   *source.Root
+	repos  map[string]*source.Root // --repository alias=DIR (SPEC §6.4)
 	limits Limits
 	cache  map[string]loaded
 }
@@ -32,18 +33,34 @@ type loaded struct {
 	reason string
 }
 
-// NewBuilder prepares a builder over a confined root.
-func NewBuilder(root *source.Root, limits Limits) *Builder {
-	return &Builder{root: root, limits: limits, cache: map[string]loaded{}}
+// NewBuilder prepares a builder over a confined root and the checkouts mapped to repository
+// aliases (each its own confined root).
+func NewBuilder(root *source.Root, repos map[string]*source.Root, limits Limits) *Builder {
+	return &Builder{root: root, repos: repos, limits: limits, cache: map[string]loaded{}}
 }
 
-// load reads and parses a repository path once; the reason is "" when usable.
+// split separates a model path into the repository path and the alias of a mapped checkout
+// ("" for the scanned repository). Files of a mapped checkout are named `path@alias`, as
+// Azure Pipelines references them.
+func (b *Builder) split(p string) (rel, alias string) {
+	if i := strings.LastIndexByte(p, '@'); i >= 0 && b.repos[p[i+1:]] != nil {
+		return p[:i], p[i+1:]
+	}
+	return p, ""
+}
+
+// load reads and parses a model path once; the reason is "" when usable.
 func (b *Builder) load(p string) (*yamlx.File, string) {
 	if l, ok := b.cache[p]; ok {
 		return l.file, l.reason
 	}
 	var l loaded
-	data, reason := b.root.Read(p)
+	root := b.root
+	rel, alias := b.split(p)
+	if alias != "" {
+		root = b.repos[alias]
+	}
+	data, reason := root.Read(rel)
 	if reason != "" {
 		l = loaded{reason: reason}
 	} else {
@@ -113,7 +130,7 @@ func (b *Builder) BuildDiscovered(exclude []string) *Run {
 			continue
 		}
 		for _, ref := range templateRefs(f.Root) {
-			if target, kind := resolveTemplate(p, ref); kind == "" {
+			if target, kind := b.resolveTemplate(p, ref); kind == "" {
 				included[target] = true
 			}
 		}
@@ -168,26 +185,38 @@ func templateRefs(n *yaml.Node) []string {
 }
 
 // resolveTemplate resolves a template reference from the including file (SPEC §6.4). kind is
-// "" for a local file, else the reason it is not read.
-func resolveTemplate(including, ref string) (target, kind string) {
+// "" for a readable location, else the reason it is not read. `path@alias` is read from the
+// checkout mapped to alias, `@self` is the scanned repository (also from a mapped checkout);
+// an unqualified path stays in the including file's repository. A path is relative to the
+// including file when it stays in the same repository, else to the target repository's root;
+// a leading '/' is always the root.
+func (b *Builder) resolveTemplate(including, ref string) (target, kind string) {
 	ref = strings.TrimSpace(ref)
 	if yamlx.IsExpression(ref) {
 		return "", ReasonUnresolvedTemplatePath
 	}
-	if p, alias, ok := strings.Cut(ref, "@"); ok {
-		if alias != "self" {
+	from, fromAlias := b.split(including)
+	to := fromAlias
+	if i := strings.LastIndexByte(ref, '@'); i >= 0 {
+		ref, to = ref[:i], ref[i+1:]
+		if to == "self" {
+			to = ""
+		} else if b.repos[to] == nil {
 			return "", ReasonExternalTemplate
 		}
-		ref = p
 	}
-	if strings.HasPrefix(ref, "/") {
+	switch {
+	case strings.HasPrefix(ref, "/"):
 		ref = strings.TrimPrefix(ref, "/")
-	} else {
-		ref = path.Join(path.Dir(including), ref)
+	case to == fromAlias:
+		ref = path.Join(path.Dir(from), ref)
 	}
 	clean, reason := source.Clean(ref)
 	if reason != "" {
 		return "", reason
+	}
+	if to != "" {
+		clean += "@" + to
 	}
 	return clean, ""
 }
@@ -202,7 +231,7 @@ func (b *Builder) model(run *Run, entry string) {
 		run.Entries = append(run.Entries, EntryCoverage{Path: entry, Status: NotEvaluated, Reasons: []string{reason}})
 		return
 	}
-	e := &expander{b: b, ctx: &Context{Entry: entry}, reasons: map[string]bool{}, files: map[string]bool{}}
+	e := &expander{b: b, ctx: &Context{Entry: entry, File: f}, reasons: map[string]bool{}, files: map[string]bool{}}
 	e.useFile(f)
 	e.stack = []string{entry}
 	e.pipeline(f)

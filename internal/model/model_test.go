@@ -34,7 +34,7 @@ func builder(t *testing.T, dir string, lim Limits, bytesPerFile int64) *Builder 
 	if err != nil {
 		t.Fatal(err)
 	}
-	return NewBuilder(root, lim)
+	return NewBuilder(root, nil, lim)
 }
 
 func reasonsOf(t *testing.T, run *Run, entry string) []string {
@@ -144,5 +144,29 @@ func TestDiscovery(t *testing.T) {
 	}
 	if !slices.Contains(run.RunGaps, ReasonDiscoveryIncomplete) {
 		t.Fatalf("an oversized YAML file may be a pipeline: run gaps %v", run.RunGaps)
+	}
+}
+
+// TestResolveTemplateAcrossRepositories pins SPEC §6.4 with a checkout mapped to alias t:
+// unqualified paths stay in the including file's repository, @self is the scanned one, a
+// mapped alias is read from its own root, and no path leaves the root it resolves in.
+func TestResolveTemplateAcrossRepositories(t *testing.T) {
+	b := NewBuilder(nil, map[string]*source.Root{"t": {}}, roomy)
+	for _, tc := range []struct{ including, ref, target, reason string }{
+		{"a/b.yml", "c.yml", "a/c.yml", ""},
+		{"a/b.yml", "/c.yml", "c.yml", ""},
+		{"a/b.yml", "c.yml@self", "a/c.yml", ""},
+		{"a/b.yml", "s/c.yml@t", "s/c.yml@t", ""},
+		{"a/b.yml", "c.yml@u", "", ReasonExternalTemplate},
+		{"x/y.yml@t", "z.yml", "x/z.yml@t", ""},
+		{"x/y.yml@t", "/z.yml", "z.yml@t", ""},
+		{"x/y.yml@t", "z.yml@self", "z.yml", ""},
+		{"x/y.yml@t", "../../z.yml", "", source.ReasonPathOutsideRoot},
+		{"x/y.yml@t", "../z.yml@self", "", source.ReasonPathOutsideRoot},
+		{"a/b.yml", "${{ parameters.p }}.yml", "", ReasonUnresolvedTemplatePath},
+	} {
+		if target, reason := b.resolveTemplate(tc.including, tc.ref); target != tc.target || reason != tc.reason {
+			t.Errorf("%s includes %s: got %q %q, want %q %q", tc.including, tc.ref, target, reason, tc.target, tc.reason)
+		}
 	}
 }

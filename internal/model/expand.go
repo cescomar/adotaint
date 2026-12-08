@@ -28,10 +28,11 @@ type frame struct {
 	params map[string]*Binding
 	loops  map[string]*Binding // ${{ each x in parameters.list }}: x -> the bound list
 	scope  *Scope
+	pooled bool // an enclosing pipeline or stage sets `pool:` unconditionally
 }
 
 func (fr frame) with(file *yamlx.File, params map[string]*Binding) frame {
-	return frame{file: file, params: params, loops: fr.loops, scope: fr.scope}
+	return frame{file: file, params: params, loops: fr.loops, scope: fr.scope, pooled: fr.pooled}
 }
 
 func (e *expander) gap(reason string) { e.reasons[reason] = true }
@@ -60,13 +61,35 @@ func (e *expander) pipeline(f *yamlx.File) {
 }
 
 // body expands the first of stages, jobs or steps found in a pipeline or extends template.
+// A steps body is one implicit job.
 func (e *expander) body(fr frame, m *yaml.Node, prefix string) {
+	fr.pooled = e.settings(fr, m, false) || fr.pooled
 	for _, kind := range []string{"stages", "jobs", "steps"} {
-		if list, _ := yamlx.Get(m, kind); list != nil {
+		if list, key := yamlx.Get(m, kind); list != nil {
+			if kind == "steps" && !fr.pooled {
+				e.ctx.Pools = append(e.ctx.Pools, Setting{File: fr.file, Key: key})
+			}
 			e.list(fr, list, kind, prefix)
 			return
 		}
 	}
+}
+
+// settings records the `pool:` (and, for a deployment job, `environment:`) of a pipeline,
+// stage or job, in every conditional branch. pooled is true when a pool is set
+// unconditionally (a conditional one may leave the default pool in another branch).
+func (e *expander) settings(fr frame, m *yaml.Node, deployment bool) (pooled bool) {
+	entries, _ := yamlx.Entries(m)
+	for _, en := range entries {
+		switch {
+		case en.Key.Value == "pool":
+			e.ctx.Pools = append(e.ctx.Pools, Setting{fr.file, en.Key, en.Value})
+			pooled = pooled || en.Cond == nil
+		case en.Key.Value == "environment" && deployment:
+			e.ctx.Environments = append(e.ctx.Environments, Setting{fr.file, en.Key, en.Value})
+		}
+	}
+	return pooled
 }
 
 func (e *expander) extends(fr frame, ext *yaml.Node) {
@@ -88,7 +111,7 @@ func (e *expander) extends(fr frame, ext *yaml.Node) {
 // include reads a template, binds its parameters and calls expand with the template's frame.
 // argsPath is the structural path, in the caller's file, of the item holding `parameters`.
 func (e *expander) include(fr frame, ref string, args *yaml.Node, argsPath string, expand func(frame, *yaml.Node)) {
-	target, reason := resolveTemplate(fr.file.Path, ref)
+	target, reason := e.b.resolveTemplate(fr.file.Path, ref)
 	if reason != "" {
 		e.gap(reason)
 		return
@@ -121,7 +144,7 @@ func (e *expander) include(fr frame, ref string, args *yaml.Node, argsPath strin
 	e.useFile(tf)
 	e.stack = append(e.stack, target)
 	defer func() { e.stack = e.stack[:len(e.stack)-1] }()
-	expand(frame{file: tf, scope: fr.scope, params: e.bind(fr, tf, args, argsPath)}, tf.Root)
+	expand(frame{file: tf, scope: fr.scope, pooled: fr.pooled, params: e.bind(fr, tf, args, argsPath)}, tf.Root)
 }
 
 // bind maps a file's declared parameters to the caller's arguments, or to their defaults.
@@ -271,12 +294,14 @@ func idOf(item *yaml.Node, key, fallback string) string {
 func (e *expander) stage(fr frame, item *yaml.Node, prefix string, next func(string) string) {
 	path := prefix + "stages[" + idOf(item, "stage", next("stage")) + "]"
 	scope := newScope(fr.scope)
+	pooled := e.settings(fr, item, false)
 	if vars, _ := yamlx.Get(item, "variables"); vars != nil {
 		e.variables(fr, vars, scope)
 	}
 	if jobs, _ := yamlx.Get(item, "jobs"); jobs != nil {
 		inner := fr
 		inner.scope = scope
+		inner.pooled = pooled || fr.pooled
 		e.list(inner, jobs, "jobs", path+".")
 	}
 }
@@ -290,6 +315,10 @@ func (e *expander) job(fr frame, item *yaml.Node, prefix string, next func(strin
 	}
 	path := prefix + "jobs[" + idOf(item, key, next("job")) + "]"
 	scope := newScope(fr.scope)
+	if pooled := e.settings(fr, item, key == "deployment"); !pooled && !fr.pooled {
+		_, k := yamlx.Get(item, key)
+		e.ctx.Pools = append(e.ctx.Pools, Setting{File: fr.file, Key: k}) // the definition's default pool
+	}
 	if vars, _ := yamlx.Get(item, "variables"); vars != nil {
 		e.variables(fr, vars, scope)
 	}

@@ -1,0 +1,58 @@
+{
+  "tool": "adotaint",
+  "kind": "PipelineFacts",
+  "schemaVersion": 1,
+  "repository": {
+    "provider": null,
+    "projectId": null,
+    "repositoryId": null,
+    "revision": null
+  },
+  "entryPointSource": "Explicit",
+  "pipelines": [
+    {
+      "entryPoint": "azure-pipelines.yml",
+      "coverage": {
+        "status": "Partial",
+        "reasons": [
+          "ExternalTemplate"
+        ]
+      },
+      "triggers": {
+        "ci": "Default",
+        "pr": "Default",
+        "schedules": "Absent"
+      },
+      "pools": [
+        {
+          "kind": "Default",
+          "name": null,
+          "file": "azure-pipelines.yml",
+          "line": 10
+        }
+      ],
+      "environments": [],
+      "persistCredentials": null,
+      "variablesInSinks": [
+        "Build.RequestedFor",
+        "Build.SourceBranchName",
+        "Build.SourceVersionMessage"
+      ],
+      "untrustedSinkFindings": 3,
+      "repositories": [
+        {
+          "alias": "other",
+          "type": "git",
+          "name": "platform/other",
+          "refKind": "Omitted"
+        },
+        {
+          "alias": "templates",
+          "type": "git",
+          "name": "platform/templates",
+          "refKind": "Omitted"
+        }
+      ]
+    }
+  ]
+}

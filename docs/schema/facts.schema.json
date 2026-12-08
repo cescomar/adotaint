@@ -1,0 +1,103 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/cescomar/adotaint/blob/main/docs/schema/facts.schema.json",
+  "title": "adotaint pipeline facts, schemaVersion 1",
+  "description": "Written by `adotaint scan --facts FILE` for adoscope (SPEC.md §9). Names only: no values, expressions, script text or display names. A pipeline whose coverage is not Evaluated may miss facts.",
+  "type": "object",
+  "required": ["tool", "kind", "schemaVersion", "version", "generatedAt", "repository", "entryPointSource", "pipelines"],
+  "additionalProperties": false,
+  "properties": {
+    "tool": { "enum": ["adotaint"] },
+    "kind": { "enum": ["PipelineFacts"] },
+    "schemaVersion": { "enum": [1] },
+    "version": { "type": "string" },
+    "generatedAt": { "type": "string", "format": "date-time" },
+    "repository": {
+      "type": "object",
+      "required": ["provider", "projectId", "repositoryId", "revision"],
+      "additionalProperties": false,
+      "properties": {
+        "provider": { "type": ["string", "null"] },
+        "projectId": { "type": ["string", "null"] },
+        "repositoryId": { "type": ["string", "null"] },
+        "revision": { "type": ["string", "null"] }
+      }
+    },
+    "entryPointSource": { "enum": ["Explicit", "Discovered"] },
+    "pipelines": { "type": "array", "items": { "$ref": "#/$defs/pipeline" } }
+  },
+  "$defs": {
+    "trigger": { "enum": ["Declared", "None", "Default", "Unknown"] },
+    "pipeline": {
+      "type": "object",
+      "required": ["entryPoint", "coverage", "triggers", "pools", "environments", "persistCredentials", "variablesInSinks", "untrustedSinkFindings", "repositories"],
+      "additionalProperties": false,
+      "properties": {
+        "entryPoint": { "type": "string" },
+        "coverage": {
+          "type": "object",
+          "required": ["status", "reasons"],
+          "additionalProperties": false,
+          "properties": {
+            "status": { "enum": ["Evaluated", "Partial", "NotEvaluated"] },
+            "reasons": { "type": "array", "items": { "type": "string" } }
+          }
+        },
+        "triggers": {
+          "type": "object",
+          "required": ["ci", "pr", "schedules"],
+          "additionalProperties": false,
+          "properties": {
+            "ci": { "$ref": "#/$defs/trigger" },
+            "pr": { "$ref": "#/$defs/trigger" },
+            "schedules": { "enum": ["Declared", "Absent", "Unknown"] }
+          }
+        },
+        "pools": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["kind", "name", "file", "line"],
+            "additionalProperties": false,
+            "properties": {
+              "kind": { "enum": ["Hosted", "Named", "Default", "Unknown"] },
+              "name": { "type": ["string", "null"] },
+              "file": { "type": "string" },
+              "line": { "type": "integer" }
+            }
+          }
+        },
+        "environments": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name", "file", "line"],
+            "additionalProperties": false,
+            "properties": {
+              "name": { "type": "string" },
+              "file": { "type": "string" },
+              "line": { "type": "integer" }
+            }
+          }
+        },
+        "persistCredentials": { "type": ["boolean", "null"] },
+        "variablesInSinks": { "type": "array", "items": { "type": "string" } },
+        "untrustedSinkFindings": { "type": ["integer", "null"], "description": "Null when YML001 is disabled." },
+        "repositories": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["alias", "type", "name", "refKind"],
+            "additionalProperties": false,
+            "properties": {
+              "alias": { "type": "string" },
+              "type": { "type": ["string", "null"] },
+              "name": { "type": ["string", "null"] },
+              "refKind": { "enum": ["Branch", "Tag", "Commit", "Omitted", "Expression"] }
+            }
+          }
+        }
+      }
+    }
+  }
+}

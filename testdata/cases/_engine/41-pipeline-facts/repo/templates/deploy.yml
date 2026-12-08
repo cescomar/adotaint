@@ -1,0 +1,7 @@
+parameters:
+- name: region
+  default: westeurope
+
+steps:
+- bash: ./deploy.sh
+- pwsh: Write-Host "$(Release.Region)"

@@ -1,0 +1,4 @@
+steps:
+- script: echo $(Build.SourceBranchName)
+- template: common.yml
+- template: local/extra.yml@self

@@ -6,6 +6,8 @@ Hand-written before any product code (SPEC §13, phase 0). Each case is a direct
 <RULE or _engine>/<nn-name>/
   repo/            the scanned root (synthetic files only)
   expected.json    what a scan of repo/ must report
+  facts.json       optional: the exact facts file (SPEC §9) without version and generatedAt
+  <dir>/           optional: a checkout mapped with args.repositories
 ```
 
 `expected.json` is a **projection** of the JSON report (SPEC §10.3): only the fields below
@@ -15,6 +17,7 @@ are compared; everything else (titles, details, fingerprints, timestamps) is not
 |---|---|
 | `description` | What the case pins, in one or two sentences |
 | `args.entryPoints` | Explicit entry points; absent = discovery (SPEC §5.3) |
+| `args.repositories` | Optional: `{alias: dir}` passed as `--repository alias=<case>/dir`; findings in it are named `path@alias` |
 | `exitCode` | Optional: exit code with the defaults (`--fail-on High`); it must follow from the findings and statuses |
 | `entryPoints` | Every entry point with `status` (`Evaluated`, `Partial`, `NotEvaluated`) and `reasons` (SPEC reason codes) |
 | `rules` | Status of YML001 and YML002 with `reasons` (sorted, distinct; empty when `Evaluated`) |

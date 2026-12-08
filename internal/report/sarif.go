@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 	"net/url"
+	"slices"
 	"strings"
 
 	"github.com/cescomar/adotaint/internal/engine"
@@ -155,7 +156,7 @@ func WriteSARIF(w io.Writer, r Report) error {
 		res := sarifResult{
 			RuleID: f.RuleID, RuleIndex: index[f.RuleID], Level: level(f.Severity), Message: sarifText{f.Detail},
 			Locations: []sarifLocation{{sarifPhysical{
-				ArtifactLocation: sarifArtifact{URI: fileURI(f.Location.File), URIBaseID: "%SRCROOT%"},
+				ArtifactLocation: artifact(f.Location.File, norm.Scope.Repositories),
 				Region:           sarifRegion{StartLine: f.Location.Line, StartColumn: f.Location.Column},
 			}}},
 			PartialFingerprints: map[string]string{"adotaint/v1": f.Fingerprint},
@@ -188,6 +189,17 @@ func level(s rules.Severity) string {
 // score is the GitHub security-severity of a severity, as adoscope does.
 func score(s rules.Severity) string {
 	return map[rules.Severity]string{rules.Critical: "9.5", rules.High: "8.0", rules.Medium: "5.5", rules.Low: "3.0", rules.Info: "1.0"}[s]
+}
+
+// artifact locates a file: `path@alias` of a checkout mapped with --repository is relative to
+// a base named after the alias, everything else to %SRCROOT% (the scanned repository).
+// ponytail: code scanning UIs show only the scanned repository's files; results located in a
+// mapped repository may appear without a link.
+func artifact(file string, aliases []string) sarifArtifact {
+	if i := strings.LastIndexByte(file, '@'); i >= 0 && slices.Contains(aliases, file[i+1:]) {
+		return sarifArtifact{URI: fileURI(file[:i]), URIBaseID: file[i+1:]}
+	}
+	return sarifArtifact{URI: fileURI(file), URIBaseID: "%SRCROOT%"}
 }
 
 // fileURI escapes each segment of a repository-relative path.

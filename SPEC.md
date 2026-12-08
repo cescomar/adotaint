@@ -123,8 +123,8 @@ SPEC.md README.md CHANGELOG.md SECURITY.md LICENSE (MIT)
 ```
 adotaint scan [--root DIR] [ENTRY ...]
              [--config FILE] [--format console|json|sarif] [--output FILE]
-             [--sarif FILE] [--json FILE] [--facts FILE]   # --facts: phase 4
-             [--baseline FILE] [--baseline-out FILE]
+             [--sarif FILE] [--json FILE] [--facts FILE]
+             [--baseline FILE] [--baseline-out FILE] [--repository ALIAS=DIR ...]
              [--fail-on Critical|High|Medium|Low|Info|None] [--allow-incomplete-coverage]
              [--repository-id ID] [--project-id ID] [--revision SHA]
 adotaint rules            # list rules with severity and parameters
@@ -133,9 +133,10 @@ adotaint version
 
 - `--root` defaults to the current directory. `ENTRY` paths are relative to the root.
 - Multiple outputs in one run are allowed: `--format` (default `console`) goes to stdout, or
-  to `--output FILE`; `--json`, `--sarif`, `--baseline-out` (and `--facts`) write files in
-  the same run. An empty file argument, an unknown format, an unreadable or malformed
-  baseline are exit 3. Flags may come before or after the entry points; `--` ends them.
+  to `--output FILE`; `--json`, `--sarif`, `--baseline-out`, `--facts` write files in the
+  same run. An empty file argument, an unknown format, an unreadable or malformed baseline, a
+  bad `--repository` (not `ALIAS=DIR`, `self`, an alias given twice, a directory that cannot
+  be opened) are exit 3. Flags may come before or after the entry points; `--` ends them.
 - `--repository-id`, `--project-id`, `--revision` identify the repository for the facts file
   and the baseline (§9, §10.3). When absent and adotaint runs in Azure Pipelines on an Azure
   Repos Git repository (`BUILD_REPOSITORY_PROVIDER=TfsGit`), they default to
@@ -329,7 +330,8 @@ each the references of its value), `Parameters` (name, type, whether `values:` i
 | `template: path.yml` | relative to the **including file's** directory |
 | `template: /path.yml` | relative to the repository root |
 | `template: path.yml@self` | same rules as an unqualified path, in the root repository |
-| `template: path.yml@alias` (other alias) | **not fetched**: node kept as `ExternalTemplate{alias, path}`, entry point `Partial` with `ExternalTemplate` |
+| `template: path.yml@alias` (alias mapped with `--repository alias=DIR`) | read from that checkout, relative to its root; the file is named `path.yml@alias` in every output. Inside it, an unqualified path stays in that checkout (relative to the including file), `/path` is its root, `@self` is the scanned repository (relative to its root) |
+| `template: path.yml@alias` (alias not mapped) | **not fetched**: entry point `Partial` with `ExternalTemplate` |
 | path containing `${{`, `$(` or `$[` | `UnresolvedTemplatePath`, entry point `Partial` (runtime paths are never expanded) |
 | local file missing / unreadable | `TemplateNotFound` / `Unreadable`, entry point `Partial` |
 | `- ${{ parameters.x }}` with no list bound (a binding forwarded as `${{ parameters.y }}` is followed), `${{ insert }}` in a list, a template of another kind (a jobs template used as steps), an item that is neither a step, a job nor a stage | `DynamicStructure`, entry point `Partial`: the structure is not guessed |
@@ -339,8 +341,12 @@ Template kinds: stage, job, step and variable templates; parameters of type `ste
 `jobList`, `stageList` are followed through the caller's binding. A step supplied by the
 caller through such a parameter keeps the caller's file and position (§10.2).
 
-Phase 4 adds `--repository alias=DIR` to map an alias to another local checkout (still
-offline, still confined: each mapped directory is its own root).
+`--repository alias=DIR` maps an alias to another local checkout: still offline, still
+confined (each mapped directory is its own root, with the same limits; `totalBytes` applies
+per root). The scope of every report lists the mapped aliases, never their directories.
+SARIF locates files of a mapped checkout with `uriBaseId: <alias>`; code scanning UIs may show
+them without a link. Discovery runs on the scanned repository only: a file of it that is
+reached only through `@self` from a mapped checkout is also discovered as an entry point.
 
 ### 6.5 Sinks (where text becomes code)
 
@@ -549,14 +555,14 @@ limits:
 
 `--facts FILE` writes what adoscope needs to correlate code with organization settings,
 nothing more. It is a separate file because its audience is a machine and its schema
-evolves with adoscope.
+evolves with adoscope. Schema: `docs/schema/facts.schema.json`.
 
 ```json
 {
   "tool": "adotaint",
   "kind": "PipelineFacts",
   "schemaVersion": 1,
-  "version": "0.1.0",
+  "version": "v0.2.0",
   "generatedAt": "2027-01-15T10:00:00Z",
   "repository": { "provider": "TfsGit", "projectId": "<guid|null>", "repositoryId": "<guid|null>", "revision": "<sha|null>" },
   "entryPointSource": "Discovered",
@@ -564,9 +570,9 @@ evolves with adoscope.
     {
       "entryPoint": "pipelines/release.yml",
       "coverage": { "status": "Partial", "reasons": ["ExternalTemplate"] },
-      "triggers": { "ci": "Declared", "pr": "Absent", "schedules": "Absent" },
+      "triggers": { "ci": "Declared", "pr": "Default", "schedules": "Absent" },
       "pools": [ { "kind": "Named", "name": "linux-selfhosted", "file": "pipelines/release.yml", "line": 12 } ],
-      "environments": [ { "name": "prod", "line": 30 } ],
+      "environments": [ { "name": "prod", "file": "templates/deploy.yml@templates", "line": 30 } ],
       "persistCredentials": true,
       "variablesInSinks": [ "TargetSubscription" ],
       "untrustedSinkFindings": 1,
@@ -576,26 +582,63 @@ evolves with adoscope.
 }
 ```
 
-- `persistCredentials`: `true` when a checkout reached from the entry point persists
-  credentials; `false` only when every checkout is known not to and the entry point is
-  `Evaluated`; otherwise `null` (unknown). The same tri-state applies to every boolean fact.
+One entry per entry point, sorted by `entryPoint` (repository-relative, `/`, case preserved).
+Lists are never null; set-like lists are sorted and distinct. `coverage` is the entry point's
+coverage plus what the facts themselves could not decide (a sink whose mode is dynamic or an
+unknown task version, a dynamic `persistCredentials` or `environment`: reasons
+`DynamicValue`, `AmbiguousBoolean`, `UnknownTaskVersion`, status at least `Partial`). A
+pipeline whose coverage is not `Evaluated` may miss facts: consumers treat its lists as
+incomplete, never as "none".
 
-- `entryPoint` is repository-relative with `/`, case preserved, no leading `/`.
+- `triggers` come from the entry file only (triggers are not allowed in templates). Each of
+  `ci` (`trigger:`), `pr` (`pr:`) is `Declared` (branches or paths listed), `None`
+  (`trigger: none` / `pr: none`), `Default` (key absent: the default applies, all branches
+  for CI; for PR only on GitHub and Bitbucket, Azure Repos use branch policies) or
+  `Unknown` (an expression, or the entry file was not modeled). `schedules` is `Declared`,
+  `Absent` or `Unknown`. Triggers overridden in the pipeline settings are adoscope's side.
+- `pools`: every `pool:` reached from the entry point (pipeline, stage, job, in every
+  conditional branch and template), deduplicated by kind, name, file and line. `kind` is
+  `Hosted` (`vmImage` without `name`, or the name `Azure Pipelines`; `name` is then null),
+  `Named` (a pool name: a self-hosted or scale-set pool, or a hosted one adoscope can tell),
+  or `Unknown` (an expression or another shape; `name` null). `Default` (`name` null, at the
+  job or `steps:` key) is a job with no unconditional `pool:` in the job, its stage or the
+  pipeline: it runs on the definition's default pool, which adoscope reads from the definition.
+- `environments`: every `environment:` of a deployment job: `name` is the environment name
+  (`env.resource` → `env`; mapping form `name:`); an expression is skipped and adds
+  `DynamicValue` to `coverage`.
+- `persistCredentials`: `true` when a checkout reached from the entry point persists
+  credentials (in any conditional branch); `false` only when every checkout is known not to
+  and the entry point is `Evaluated`; otherwise `null` (unknown).
 - `variablesInSinks`: names of variables referenced by `$(...)` in any sink (§6.5) of the
-  pipeline, after template resolution. Names only.
-- No values, expressions, script text, display names or finding details.
+  pipeline, after template resolution (including values passed as template parameters), plus
+  the variables those variables reference, transitively. Names only, as written.
+- `untrustedSinkFindings`: unsuppressed YML001 findings listing this entry point; `null` when
+  YML001 is disabled (unknown, not zero).
+- `repositories`: `resources.repositories` of the entry file: `alias`, `type`, `name` (as
+  written; `null` when an expression) and `refKind`: `Branch` (`refs/heads/...` or a bare
+  name), `Tag` (`refs/tags/...`), `Commit` (40 hex characters), `Omitted` (no `ref`:
+  `refs/heads/main`, not the repository default branch) or `Expression`.
+- No values, expressions, script text, display names or finding details. Pool, environment
+  and repository names are names.
 
 **Join in adoscope** (work in the adoscope repository, not here; listed so both sides agree):
-1. `Get-AdoBuildDefinition` keeps `process.yamlFilename` and `repository.id` (today it keeps
-   `process.type` and `repository.type` only).
-2. A new optional collection `PipelineFacts`, loaded from one or more facts files given on the
-   command line; a definition matches a pipeline when `repository.id` equals
-   `repository.repositoryId` and `yamlFilename` (leading `/` removed, `\` → `/`) equals
-   `entryPoint`. Unmatched definitions make dependent checks `Partial`.
-3. First consumers: PIP009 raises its finding when the queue-time variable is in
-   `variablesInSinks` (today its rationale says adoscope cannot know whether the variable
-   is used); a check joining `persistCredentials` / named pools with QueuePermissions and
-   EnvironmentDeployments.
+1. `Get-AdoBuildDefinition` keeps `process.yamlFilename`, `repository.id` and the default
+   queue (`queue` id and name, its pool's id, name and `isHosted`), for `Default` pools.
+2. A new optional input: facts files given on the command line (`-PipelineFactsPath`); a
+   definition matches a pipeline when `repository.id` equals `repository.repositoryId`
+   (case-insensitive GUID) and `yamlFilename` (`\` → `/`, then one leading `/` removed) equals
+   `entryPoint` (case-sensitive: Git paths are). A facts file that is not adotaint
+   `PipelineFacts` schema 1, or two files for the same repository, is an error; facts are
+   never saved into an offline context. Definitions without facts change nothing; a check
+   that relies on facts says, with its coverage, how many YAML definitions had none.
+3. Consumers: PIP009 raises its finding to High when the queue-time variable is in
+   `variablesInSinks` (positive evidence holds whatever the coverage; absence proves nothing
+   unless the pipeline is `Evaluated`): the person queuing then chooses code that runs.
+   PIP010: untrusted input reaching scripts of a pipeline that deploys to production
+   (`untrustedSinkFindings` > 0 + EnvironmentDeployments; findings suppressed in adotaint are
+   not counted). AGT005: credentials persisted on self-hosted agents (`persistCredentials:
+   true` + a `Named` pool, or a `Default` pool through the definition's queue, that is
+   self-hosted per QueuePermissions).
 4. adoscope reports the facts' `revision` and `generatedAt`, as it reports `CollectedAt`:
    facts from an old revision must not read as current.
 
@@ -824,8 +867,9 @@ Stop after each phase for review.
 3. **SARIF + console + baseline + suppressions** — done 2026-12-08: reports, baseline and
    suppressions end to end, JSON Schema, release workflow (archives, checksums, SBOM,
    provenance), Scorecard. Release v0.1.0 when tagged.
-4. **Facts file**, then the adoscope side (§9) in the adoscope repository. `--repository
-   alias=DIR`.
+4. **Facts file + `--repository alias=DIR`** — done 2026-12-08: `--facts` (schema in
+   `docs/schema/facts.schema.json`, golden facts in `_engine/41` and `YML001/01`), mapped
+   checkouts (`_engine/42`); the adoscope side (§9) in the adoscope repository.
 5. **Backlog rules** (§7.4), one at a time, each with fixtures first.
 
 ## 14. Definition of done (per change)

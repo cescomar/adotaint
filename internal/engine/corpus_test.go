@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/cescomar/adotaint/internal/rules"
@@ -16,7 +17,8 @@ import (
 type goldenCase struct {
 	Description string `json:"description"`
 	Args        *struct {
-		EntryPoints []string `json:"entryPoints"`
+		EntryPoints  []string          `json:"entryPoints"`
+		Repositories map[string]string `json:"repositories"` // alias -> directory in the case
 	} `json:"args"`
 	ExitCode    *int         `json:"exitCode"`
 	EntryPoints []EntryPoint `json:"entryPoints"`
@@ -132,7 +134,11 @@ func TestGoldenCorpusContract(t *testing.T) {
 						t.Errorf("finding %d: entry point %s is not in the case", i, e)
 					}
 				}
-				if info, err := os.Stat(filepath.Join(filepath.Dir(path), "repo", filepath.FromSlash(f.File))); f.File == "" || err != nil || !info.Mode().IsRegular() {
+				file := filepath.Join(filepath.Dir(path), "repo", filepath.FromSlash(f.File))
+				if i := strings.LastIndexByte(f.File, '@'); i >= 0 && c.Args != nil && c.Args.Repositories[f.File[i+1:]] != "" {
+					file = filepath.Join(filepath.Dir(path), c.Args.Repositories[f.File[i+1:]], filepath.FromSlash(f.File[:i]))
+				}
+				if info, err := os.Stat(file); f.File == "" || err != nil || !info.Mode().IsRegular() {
 					t.Errorf("finding %d: %q is not a regular file of the case (%v)", i, f.File, err)
 				}
 				if i > 0 {

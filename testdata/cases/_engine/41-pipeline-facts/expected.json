@@ -1,0 +1,29 @@
+{
+  "description": "Facts for adoscope (facts.json, SPEC §9): triggers, pools (named, hosted by vmImage or by name, expression, a job on the definition's default pool), deployment environments, persistCredentials (true, and unknown from a parameter), variables reaching sinks (directly, through a variable, from a template; env: excluded), repository resources by ref kind. A dynamic Bash@3 mode and a dynamic environment make the release pipeline's facts Partial; a variable chain beyond one hop (YML001 PropagationDepth) makes chain.yml's facts Partial, so its zero findings are not proof.",
+  "exitCode": 1,
+  "entryPoints": [
+    { "path": "azure-pipelines.yml", "status": "Evaluated", "reasons": [] },
+    { "path": "chain.yml", "status": "Evaluated", "reasons": [] },
+    { "path": "release.yml", "status": "Evaluated", "reasons": [] }
+  ],
+  "rules": {
+    "YML001": { "status": "Partial", "reasons": [ "DynamicValue", "PropagationDepth" ] },
+    "YML002": { "status": "Partial", "reasons": [ "DynamicValue" ] }
+  },
+  "findings": [
+    {
+      "ruleId": "YML002", "severity": "Medium",
+      "file": "azure-pipelines.yml", "line": 40, "column": 7,
+      "structuralPath": "stages[build].jobs[compile].steps[checkout#0]",
+      "key": "checkout:self",
+      "entryPoints": [ "azure-pipelines.yml" ]
+    },
+    {
+      "ruleId": "YML001", "severity": "High",
+      "file": "azure-pipelines.yml", "line": 41, "column": 30,
+      "structuralPath": "stages[build].jobs[compile].steps[script#0]",
+      "key": "InlineScript:Build.SourceBranchName", "source": "Build.SourceBranchName",
+      "entryPoints": [ "azure-pipelines.yml" ]
+    }
+  ]
+}

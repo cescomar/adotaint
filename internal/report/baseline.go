@@ -61,6 +61,7 @@ type BaselineSummary struct {
 // NewBaseline extracts the baseline of a report.
 func NewBaseline(r Report) Baseline {
 	b := Baseline{Tool: r.Tool, Kind: BaselineKind, SchemaVersion: SchemaVersion, Version: r.Version, GeneratedAt: r.GeneratedAt.UTC().Truncate(time.Second), Scope: r.Scope}
+	b.Scope.Repositories = nonNil(b.Scope.Repositories)
 	for _, rule := range r.Rules {
 		params := rule.Parameters
 		if params == nil {

@@ -1,0 +1,24 @@
+parameters:
+- name: env
+  default: staging
+- name: persist
+  type: boolean
+  default: false
+
+jobs:
+- deployment: release
+  pool: $(poolName)
+  environment: ${{ parameters.env }}
+  strategy:
+    runOnce:
+      deploy:
+        steps:
+        - checkout: self
+          persistCredentials: ${{ parameters.persist }}
+        - task: Bash@3
+          inputs:
+            targetType: $(mode)
+            script: echo $(Build.SourceVersionMessage)
+- job: notify
+  steps:
+  - bash: echo done

@@ -1,0 +1,152 @@
+{
+  "tool": "adotaint",
+  "kind": "PipelineFacts",
+  "schemaVersion": 1,
+  "repository": {
+    "provider": null,
+    "projectId": null,
+    "repositoryId": null,
+    "revision": null
+  },
+  "entryPointSource": "Discovered",
+  "pipelines": [
+    {
+      "entryPoint": "azure-pipelines.yml",
+      "coverage": {
+        "status": "Evaluated",
+        "reasons": []
+      },
+      "triggers": {
+        "ci": "None",
+        "pr": "Declared",
+        "schedules": "Declared"
+      },
+      "pools": [
+        {
+          "kind": "Named",
+          "name": "linux-selfhosted",
+          "file": "azure-pipelines.yml",
+          "line": 30
+        },
+        {
+          "kind": "Hosted",
+          "name": null,
+          "file": "azure-pipelines.yml",
+          "line": 34
+        },
+        {
+          "kind": "Hosted",
+          "name": null,
+          "file": "azure-pipelines.yml",
+          "line": 47
+        }
+      ],
+      "environments": [
+        {
+          "name": "prod",
+          "file": "azure-pipelines.yml",
+          "line": 48
+        }
+      ],
+      "persistCredentials": true,
+      "variablesInSinks": [
+        "Build.SourceBranchName",
+        "Deploy.Env",
+        "Release.Region",
+        "target"
+      ],
+      "untrustedSinkFindings": 1,
+      "repositories": [
+        {
+          "alias": "exact",
+          "type": "git",
+          "name": "platform/exact",
+          "refKind": "Commit"
+        },
+        {
+          "alias": "moving",
+          "type": "git",
+          "name": "platform/moving",
+          "refKind": "Expression"
+        },
+        {
+          "alias": "pinned",
+          "type": "github",
+          "name": "contoso/tools",
+          "refKind": "Tag"
+        },
+        {
+          "alias": "templates",
+          "type": "git",
+          "name": "platform/templates",
+          "refKind": "Omitted"
+        }
+      ]
+    },
+    {
+      "entryPoint": "chain.yml",
+      "coverage": {
+        "status": "Partial",
+        "reasons": [
+          "PropagationDepth"
+        ]
+      },
+      "triggers": {
+        "ci": "None",
+        "pr": "Default",
+        "schedules": "Absent"
+      },
+      "pools": [
+        {
+          "kind": "Default",
+          "name": null,
+          "file": "chain.yml",
+          "line": 8
+        }
+      ],
+      "environments": [],
+      "persistCredentials": false,
+      "variablesInSinks": [
+        "Build.SourceBranchName",
+        "a",
+        "b",
+        "c"
+      ],
+      "untrustedSinkFindings": 0,
+      "repositories": []
+    },
+    {
+      "entryPoint": "release.yml",
+      "coverage": {
+        "status": "Partial",
+        "reasons": [
+          "DynamicValue"
+        ]
+      },
+      "triggers": {
+        "ci": "Default",
+        "pr": "Default",
+        "schedules": "Absent"
+      },
+      "pools": [
+        {
+          "kind": "Unknown",
+          "name": null,
+          "file": "templates/release-template.yml",
+          "line": 10
+        },
+        {
+          "kind": "Default",
+          "name": null,
+          "file": "templates/release-template.yml",
+          "line": 22
+        }
+      ],
+      "environments": [],
+      "persistCredentials": null,
+      "variablesInSinks": [],
+      "untrustedSinkFindings": 0,
+      "repositories": []
+    }
+  ]
+}

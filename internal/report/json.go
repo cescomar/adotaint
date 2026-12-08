@@ -23,9 +23,11 @@ type Repository struct {
 	Revision     *string `json:"revision"`
 }
 
-// Scope says what was scanned. Root is a label (the directory name), never an absolute path.
+// Scope says what was scanned. Root is a label (the directory name), never an absolute path;
+// Repositories are the aliases mapped with --repository (their directories are never shown).
 type Scope struct {
 	Root             string     `json:"root"`
+	Repositories     []string   `json:"repositories"`
 	Repository       Repository `json:"repository"`
 	EntryPointSource string     `json:"entryPointSource"` // Explicit | Discovered
 }
@@ -67,6 +69,7 @@ func WriteJSON(w io.Writer, r Report) error { return encode(w, normalized(r)) }
 // (never null), time in UTC seconds. The caller's report is not modified.
 func normalized(r Report) Report {
 	r.GeneratedAt = r.GeneratedAt.UTC().Truncate(time.Second)
+	r.Scope.Repositories = nonNil(r.Scope.Repositories)
 	r.EntryPoints = slices.Clone(r.EntryPoints)
 	for i := range r.EntryPoints {
 		r.EntryPoints[i].Reasons = sortedSet(r.EntryPoints[i].Reasons)

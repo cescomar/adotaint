@@ -1,0 +1,9 @@
+trigger: none
+
+variables:
+  a: $(Build.SourceBranchName)
+  b: $(a)
+  c: $(b)
+
+steps:
+- script: echo $(c)

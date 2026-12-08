@@ -50,10 +50,21 @@ type Run struct {
 	Contexts []*Context // one per modeled entry point (Evaluated or Partial)
 }
 
-// Context is one entry point and the steps it runs.
+// Context is one entry point and what it runs: steps, and the pools and deployment
+// environments it declares (for the facts file, SPEC §9).
 type Context struct {
-	Entry string
-	Steps []*Step
+	Entry        string
+	File         *yamlx.File // the entry file (triggers and resources live there only)
+	Steps        []*Step
+	Pools        []Setting
+	Environments []Setting
+}
+
+// Setting is a `pool:` or `environment:` value where it physically is.
+type Setting struct {
+	File  *yamlx.File
+	Key   *yaml.Node
+	Value *yaml.Node
 }
 
 // Conditional is the innermost ${{ if/elseif/else/each }} around a node, in one context.
