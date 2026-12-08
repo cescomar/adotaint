@@ -1,5 +1,5 @@
 {
-  "description": "persistCredentials true on checkout self is a finding; false on another repository and checkout none are not.",
+  "description": "persistCredentials true on checkout self is a finding; false on another repository is not. checkout: none must be alone in its job, so it is tested separately.",
   "entryPoints": [ { "path": "azure-pipelines.yml", "status": "Evaluated", "reasons": [] } ],
   "rules": {
     "YML001": { "status": "Evaluated", "reasons": [] },

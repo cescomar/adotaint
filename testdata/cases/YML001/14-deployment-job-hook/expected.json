@@ -8,7 +8,7 @@
   "findings": [
     {
       "ruleId": "YML001", "severity": "High",
-      "file": "azure-pipelines.yml", "line": 15, "column": 35,
+      "file": "azure-pipelines.yml", "line": 16, "column": 35,
       "structuralPath": "stages[release].jobs[deploy_web].runOnce.deploy.steps[release]",
       "key": "InlineScript:Build.SourceVersionMessage", "source": "Build.SourceVersionMessage",
       "entryPoints": [ "azure-pipelines.yml" ]

@@ -12,4 +12,3 @@ steps:
   persistCredentials: true
 - checkout: tools
   persistCredentials: false
-- checkout: none

@@ -51,15 +51,20 @@ settings through adoscope (§9).
    other repositories are not fetched: they are reported as unresolved (§6.4).
 2. **The scanned repository is untrusted input.** adolint runs on pull requests, so every
    byte of the checkout may be written by an attacker. adolint never executes, imports or
-   loads code, rules or configuration *from the scanned tree* unless the caller names the
-   config file explicitly (§8). Reading is confined to the root (§5).
-3. **No secrets or code in output.** Reports, facts, baselines and logs never contain script
-   text, expression text, variable or parameter values, parameter defaults, or parser error
-   text quoted from the file. They may contain: repository-relative paths, line and column,
-   names of predefined Azure Pipelines variables (public vocabulary), names of
-   user-defined variables, parameters, stages, jobs, steps, pools, environments and
-   repository aliases (names, never values — the same policy as adoscope), and enumerated
-   reason codes (§10).
+   loads code, rules or configuration *from the scanned tree*. Repository inputs (entry
+   points, templates) are confined to the root (§5). Operator inputs — the config file and
+   the baseline named on the command line — are trusted by the act of naming them and may
+   live outside the root (for example in a trusted template repository checkout).
+3. **No secrets or code in output.** Output is built from an **allow-list** of exportable
+   fields, never by copying text from a file. Allowed: repository-relative paths, line and
+   column, names of predefined Azure Pipelines variables (public vocabulary), literal names
+   that are valid identifiers (`name:` of steps, `stage:`/`job:`/`deployment:` ids, variable,
+   parameter, pool, environment and repository-alias names — names, never values, the same
+   policy as adoscope), task names, and enumerated reason codes (§10). Never exported:
+   script text, expressions, variable or parameter values and defaults, conditions,
+   `displayName` (free text), parser error messages. A name that is dynamic or not a valid
+   identifier is replaced by the structural id. The same policy applies to stderr and
+   diagnostics.
 4. **Log-safe output.** adolint runs inside Azure Pipelines and GitHub Actions. Any text
    taken from the scanned files that reaches stdout/stderr goes through one sanitizer that
    neutralizes `##vso[`, `##[`, a leading `::`, ANSI escapes and other control characters.
@@ -136,26 +141,28 @@ adolint version
 
 | Code | Meaning |
 |---|---|
-| 0 | No unsuppressed, not-in-baseline finding at or above `--fail-on` (default `High`), and every enabled rule `Evaluated` |
-| 1 | At least one unsuppressed, not-in-baseline finding at or above `--fail-on` |
-| 2 | Otherwise, incomplete coverage: an enabled rule is `Partial`, `NotEvaluated` or `Error`, unless `--allow-incomplete-coverage` |
-| 3 | Terminating error: bad flags, invalid config, unreadable root, baseline of another repository, internal failure |
+| 0 | None of the conditions below |
+| 1 | At least one unsuppressed, not-in-baseline finding at or above `--fail-on` (default `High`) |
+| 2 | No code 1, and an enabled rule is `Partial`, `NotEvaluated` or `Error`, unless `--allow-incomplete-coverage` |
+| 3 | Terminating error: bad flags, invalid or duplicate-key config, unreadable root, missing explicit entry point, baseline of another repository, internal failure |
 
-Only enabled rules count toward code 2. adolint has no organization-level rules, so a clean
-local scan exits 0 (the problem found in review of the integrated design does not arise).
+Precedence: 3, then 1, then 2, then 0 — a real finding is never hidden behind a coverage gap.
+Only enabled rules count toward code 2. A scan that finds no entry point at all is not
+clean: every rule is `NotEvaluated` with `NoEntryPoints` (exit 2).
 
 ## 5. Reading the repository (trust boundary)
 
 ### 5.1 Root and confinement
 
-- The root is resolved once to an absolute, cleaned path. Every file adolint reads must be a
-  **regular file inside the root**. Rejected (reason `PathOutsideRoot` or `LinkNotFollowed`):
+- The root is resolved once to an absolute, cleaned path. Every **repository input** adolint
+  reads must be a **regular file inside the root**. Rejected (reason `PathOutsideRoot` or `LinkNotFollowed`):
   any path whose cleaned form leaves the root; any symlink, junction or reparse point in the
   file or in any directory between the root and the file (checked with `Lstat` per
   component, not by string prefix); drive letters, UNC paths, device names (`CON`, `NUL`...),
   alternate data streams.
 - A template path that resolves to a rejected path makes the including entry point
-  `Partial` with that reason; no other file is read in its place.
+  `Partial` with that reason; no other file is read in its place. A local template that does
+  not exist is `TemplateNotFound`; one that cannot be read is `Unreadable`.
 - `.git/` is never read.
 
 ### 5.2 Limits
@@ -169,14 +176,17 @@ versions of that page say 20 levels and 10 MB; the defaults take the larger valu
 |---|---|---|
 | Bytes per file | 1 MiB | file skipped, `LimitFileSize` |
 | Files per entry point (incl. templates) | 100 | stop expanding, `LimitFileCount` |
+| Template inclusions per entry point (every inclusion, cache hits included) | 2,000 | stop expanding that branch, `LimitInclusions` |
 | Template nesting depth | 100 | stop expanding, `LimitDepth` |
 | Total bytes read per run | 64 MiB | stop reading new files, `LimitTotalBytes` |
 | YAML nodes per file | 200,000 | file skipped, `LimitNodes` |
 
 Limits are checked **before** the content is materialized where possible (size from `Lstat`,
 reads through a `LimitReader`). A cycle (`a.yml` → `b.yml` → `a.yml`) is detected with the
-inclusion stack and reported as `TemplateCycle`. A file included several times is parsed
-once (cache by cleaned path).
+inclusion stack and reported as `TemplateCycle`. A file included several times is **parsed**
+once (cache by cleaned path), but it is **modeled** per inclusion context (caller bindings
+and variable scope differ), and every inclusion counts toward `LimitInclusions`. Findings
+already established before a limit stops a branch are kept.
 
 ### 5.3 Entry points
 
@@ -186,17 +196,22 @@ An entry point is a pipeline definition file, as opposed to a template. Sources,
 2. Otherwise, **discovery**: every `*.yml` / `*.yaml` under the root (skipping `.git`, and
    directories in `discovery.exclude`, default `node_modules`, `vendor`) whose top-level node
    is a mapping with at least one of `trigger`, `pr`, `schedules`, `resources`, `stages`,
-   `jobs`, `steps`, `extends`, **and** that no other discovered file includes as a template.
+   `jobs`, `steps`, `extends`, **in the Azure Pipelines form** (`stages`, `jobs`, `steps` are
+   sequences; a GitHub Actions workflow has a `jobs` *mapping* and an `on` key and is not a
+   pipeline), **and** that no other discovered file includes as a template. Inclusions are
+   read only from `template:` keys in step, job, stage, variable and `extends` positions.
    Files with a top-level `parameters` and one of `stages|jobs|steps|variables` that are
    included by someone are templates. A discovered file that is neither clearly a pipeline nor
    included (for example a Kubernetes manifest) is ignored silently.
+   - A YAML file that cannot be read or exceeds a limit during discovery may be a pipeline:
+     every rule gets `DiscoveryIncomplete` and is at best `Partial`.
    - A file with several documents, or that is not valid YAML, is not a pipeline (Azure
      Pipelines does not accept it): ignored silently in discovery; as an explicit entry point
      it is `NotEvaluated` with `UnsupportedYaml`.
    - A single-document file whose top level has a pipeline key but that uses an unsupported
-     feature (anchors, aliases, merge keys, complex keys, custom tags) is a discovered entry
-     point with status `NotEvaluated`, reason `UnsupportedYaml`: it looks like a pipeline, so
-     ignoring it would read as clean (golden case `_engine/18`).
+     feature (anchors, aliases, merge keys, complex keys, custom or set tags) is a discovered
+     entry point with status `NotEvaluated`, reason `UnsupportedYaml`: it looks like a
+     pipeline, so ignoring it would read as clean (golden case `_engine/18`).
 
 The report records the entry point list and how it was obtained (`Explicit` or
 `Discovered`). Discovery is a heuristic: a template only used by other repositories is
@@ -209,15 +224,18 @@ unknown (§6.3).
 
 Parse with `go.yaml.in/yaml/v3` into `yaml.Node` (positions kept). Reject, with reason
 `UnsupportedYaml`, a file that contains: anchors, aliases or merge keys (`<<`); more than one
-document; complex (non-scalar) mapping keys; custom tags. Microsoft documents "Unsupported
-features include anchors, complex keys, and sets"
+document; complex (non-scalar) mapping keys; `!!set` and any tag other than the core scalar,
+sequence and mapping tags. Microsoft documents "Unsupported features include anchors,
+complex keys, and sets"
 (<https://learn.microsoft.com/en-us/azure/devops/pipelines/yaml-schema/>) and its language
 server reports "Only single-document files are supported": rejecting them is correct and
 removes alias-expansion bombs. A rejected file is never partially analyzed.
 
-Duplicate keys: the service rejects them ("'dependsOn' is already defined"); the template
-reader of the same code base compares them case-insensitively [UNVERIFIED for Azure
-Pipelines itself]. Keep the last, record `DuplicateKey`, entry point `Partial`.
+Duplicate keys: Azure Pipelines **rejects** a file with duplicate keys ("'dependsOn' is
+already defined"), so such a pipeline never runs as written. Offline policy: keep the last
+value, record `DuplicateKey`, entry point `Partial`. Keys are compared exactly, except task
+inputs, which are compared case-insensitively (`Script` and `script` in one `inputs` map
+are duplicates). A duplicate key in the **config file** is a terminating error (exit 3).
 
 Case: pipeline keywords (`steps`, `script`, `checkout`...) match exactly; task names and
 task input names match case-insensitively (the agent uses an ordinal-ignore-case input
@@ -234,22 +252,27 @@ the `environment` name), `template`. Step kinds: `script`, `bash`, `pwsh`, `powe
 `template`.
 
 For each step the model keeps typed facts, not text:
-- `Kind`, `TaskName`, `TaskMajor` (for `task:`), `Name`, `DisplayNameText` (display name
-  is kept for reports only after log sanitization and truncation to 120 runes),
+- `Kind`, `TaskName`, `TaskMajor` (for `task:`), `Name` (literal `name:` when it is a valid
+  identifier, else none: the structural id is used). `displayName` is never kept (§2.3).
 - `Sinks`: for each place where text is interpreted by a shell or interpreter (§6.5), the
-  list of **references** found in it: `MacroRef{Name}` for `$(Name)`,
-  `TemplateRef{Root, Path}` for `${{ ... }}` (root = `parameters` | `variables`, path =
-  first identifier), `RuntimeRef{Name}` for `$[ ... ]` references to `variables['Name']`.
-  The surrounding text is discarded.
+  list of **references** found in it, each with its own source position (§10.1):
+  `MacroRef{Name}` for `$(Name)`, `TemplateRef{Root, Path}` for `${{ ... }}` (root =
+  `parameters` | `variables`, path = first identifier), `RuntimeRef{Name}` for a `$[ ... ]`
+  that is the **whole** value of a variable (Microsoft: a runtime expression must be the
+  entire right side) referencing `variables['Name']`. `$[` elsewhere is plain text. The
+  surrounding text is discarded.
 - `Env`: names of environment variables mapped in `env:`, each with the references of its
   value (data flow into the process environment — the safe pattern).
 - `Inputs`: for tasks, input names with references of their values.
 - `Checkout`: `self` / repository alias / `none`, `PersistCredentials`: `True` (lowercase
   value in {`true`, `1`, `$true`}, as the agent's `StringUtil.ConvertToBoolean`), `Expression`
-  (value contains `${{`, `$(` or `$[`), `Absent`, otherwise `False`. YAML 1.1 forms
-  (`yes`, `on`) are `Unknown` [UNVERIFIED how the service maps them].
-- `ConditionalPath`: the chain of `${{ if }}` / `${{ elseif }}` / `${{ else }}` /
-  `${{ each }}` blocks enclosing the node, by line, without the condition text.
+  (value contains `${{`, `$(` or `$[`), `Absent`, `False` (lowercase value in {`false`, `0`}
+  or empty), otherwise `Ambiguous` (`yes`, `on`, ...: how the service serializes YAML 1.1
+  booleans to this string property is unverified).
+- `Conditions`: the chain of `${{ if }}` / `${{ elseif }}` / `${{ else }}` / `${{ each }}`
+  blocks enclosing the node, each as `{kind, file, line}`, without the condition text. A
+  condition belongs to the inclusion context where it appears: a template included
+  conditionally by one caller and unconditionally by another yields per-context facts.
 
 Pipeline-level facts: `Triggers` (`trigger`, `pr`, `schedules` declared / `none` /
 absent), `Resources.Repositories` (alias, type, name, `RefKind`:
@@ -261,15 +284,19 @@ each the references of its value), `Parameters` (name, type, whether `values:` i
 ### 6.3 Template expressions are not evaluated
 
 - `${{ if / elseif / else }}` blocks: **all branches are kept**, each node tagged with its
-  `ConditionalPath`. Findings inside a conditional say so in `Detail` ("inside a conditional
-  block at line N") so the reader can judge reachability. This over-approximates; it never
+  `Conditions`. Findings inside a conditional say so ("inside a conditional block at
+  `<file>:<line>`") so the reader can judge reachability. This over-approximates; it never
   hides a step.
-- `${{ each }}`: the body is kept once; the loop variable is an unknown reference.
+- `${{ each }}`: the body is modeled **once**; the loop variable is an unknown reference, and
+  a reference to it is never promoted to a known source.
 - `${{ insert }}`: the inserted mapping is merged at that point.
 - Compile-time references to `parameters.X` of an entry point resolve to the parameter
   declaration (type, `values:`), not to a value. References to `parameters.X` inside a
-  template resolve through the caller's binding when the caller passes a literal or a
-  reference; otherwise `Unknown`.
+  template resolve through **this inclusion's** caller binding when the caller passes a
+  literal or a reference; otherwise `Unknown`. A structure that cannot be modeled (a binding
+  or insert built from an unknown value) is kept as `Unknown` with a reason, never dropped.
+- Variables are resolved per scope (pipeline, stage, job, variable templates in order); a
+  job variable shadows a pipeline variable of the same name.
 
 ### 6.4 Template resolution
 
@@ -279,13 +306,15 @@ each the references of its value), `Parameters` (name, type, whether `values:` i
 | `template: /path.yml` | relative to the repository root |
 | `template: path.yml@self` | same rules as an unqualified path, in the root repository |
 | `template: path.yml@alias` (other alias) | **not fetched**: node kept as `ExternalTemplate{alias, path}`, entry point `Partial` with `ExternalTemplate` |
-| path containing `${{` or `$(` | `UnresolvedTemplatePath`, entry point `Partial` |
+| path containing `${{`, `$(` or `$[` | `UnresolvedTemplatePath`, entry point `Partial` (runtime paths are never expanded) |
+| local file missing / unreadable | `TemplateNotFound` / `Unreadable`, entry point `Partial` |
 | `extends: template: ...` | resolved as above; the extended template becomes the body |
 
 Template kinds: stage, job, step and variable templates; parameters of type `stepList`,
-`jobList`, `stageList` are followed through the caller's binding.
+`jobList`, `stageList` are followed through the caller's binding. A step supplied by the
+caller through such a parameter keeps the caller's file and position (§10.2).
 
-Phase 3 adds `--repository alias=DIR` to map an alias to another local checkout (still
+Phase 4 adds `--repository alias=DIR` to map an alias to another local checkout (still
 offline, still confined: each mapped directory is its own root).
 
 ### 6.5 Sinks (where text becomes code)
@@ -302,14 +331,20 @@ AzurePowerShell@6) and the task code.
 | `Bash@3`, `PowerShell@2` | `targetType` (`filePath`) | `script` only when `targetType` is `inline` | `InlineScript` | High |
 | `Bash@3`, `PowerShell@2` | `targetType` (`filePath`) | `arguments` only in filePath mode: written into a generated script and parsed by the shell | `Arguments` | High |
 | `PythonScript@0` | `scriptSource` (`filePath`) | `script` when `inline`; `arguments` (split into argv, no shell) | `InlineScript` / `Arguments` | High / Medium |
-| `AzureCLI@2`, `AzureCLI@3` | `scriptLocation` (`scriptPath`) | `inlineScript` when `inlineScript`; `scriptArguments` (alias `arguments`) | `InlineScript` / `Arguments` | High / Medium |
-| `AzurePowerShell@5` | `ScriptType` (`FilePath`) | `Inline` when `InlineScript`; `ScriptArguments` only in FilePath mode | `InlineScript` / `Arguments` | High / Medium |
+| `AzureCLI@2`, `AzureCLI@3` | `scriptLocation` (`scriptPath`) | `inlineScript` when `inlineScript` | `InlineScript` | High |
+| `AzureCLI@2`, `AzureCLI@3` | `scriptType` | `scriptArguments` (alias `arguments`): with `ps`/`pscore` concatenated into the PowerShell invocation text, in both locations | `Arguments` | High |
+| `AzureCLI@2`, `AzureCLI@3` | `scriptType` | same input with `bash` (`tool.line`, split into argv, no shell) | `Arguments` | Medium |
+| `AzureCLI@2`, `AzureCLI@3` | `scriptType` | same input with `batch` (treated as High until its invocation is verified) | `Arguments` | High |
+| `AzurePowerShell@5` | `ScriptType` (`FilePath`) | `Inline` when `InlineScript` | `InlineScript` | High |
+| `AzurePowerShell@5` | `ScriptType` (`FilePath`) | `ScriptArguments` only in FilePath mode, concatenated into the generated PowerShell script | `Arguments` | High |
 
 - When the mode input is absent, the task default applies (the agent merges `task.json`
   defaults): a `script` input on `Bash@3` without `targetType` is never run and is **not** a
   sink (golden case `YML001/07`).
-- A mode input whose value is an expression or macro makes both fields candidates and the
-  rule emits `Unknown` (`DynamicValue`).
+- A mode input (`targetType`, `scriptSource`, `scriptLocation`, `scriptType`, `ScriptType`)
+  whose value is an expression or macro: the rule emits `Unknown` (`DynamicValue`) and **no**
+  finding for the fields whose sink status depends on the mode; sinks independent of the
+  mode are still reported.
 - Task names and input names match case-insensitively; aliases are resolved. A task major
   version not in the table is `Unknown` (`UnknownTaskVersion`) when it has inputs named like a
   known sink.
@@ -343,14 +378,25 @@ enforces it); a rule emits `Finding`s and `Unknown{Reason}`; a rule that panics 
 
 ### 7.2 Rule status
 
-One per enabled rule in every report:
-- `Evaluated` — every entry point the rule needs was fully modeled.
-- `Partial` — at least one entry point is `Partial` (unsupported file, external or
-  unresolved template, limit) or the rule emitted an `Unknown`. Findings found elsewhere are
-  still reported. The message lists at most three distinct reasons, then a count.
-- `NotEvaluated` — no entry point could be modeled at all, or a required parameter is empty.
-- `Error` — the rule panicked or emitted an invalid finding.
-- `Disabled` — disabled by config (reported, not counted for exit 2).
+Two levels, kept separate:
+
+**Entry point coverage** (how much of the pipeline was modeled): `Evaluated` (fully),
+`Partial` (modeled with gaps: external or unresolved template, limit, duplicate key...),
+`NotEvaluated` (nothing modeled: unsupported or unreadable file).
+
+**Rule status**, one per rule in every report, decided in this order:
+1. `Disabled` — disabled by config (reported, not counted for exit 2).
+2. `Error` — the rule panicked or emitted an invalid finding.
+3. `NotEvaluated` — no entry point was modeled at all (`NoEntryPoints`, or every entry
+   point `NotEvaluated`), or a required parameter is empty.
+4. `Partial` — at least one entry point is not `Evaluated`, or a run-level gap exists
+   (`DiscoveryIncomplete`), or the rule emitted an `Unknown`. Findings found elsewhere are
+   still reported.
+5. `Evaluated` — otherwise.
+
+`reasons` is the sorted, distinct union of the reason codes behind the status (entry point
+gaps, run-level gaps, the rule's own unknowns). Only the human message truncates (three
+reasons, then a count); JSON keeps them all.
 
 ### 7.3 v1 rules
 
@@ -388,9 +434,10 @@ One per enabled rule in every report:
   (`TaskRunner.cs`).
 - Macro syntax is substituted by the agent before the shell sees the text, so quoting in
   the script does not help (<https://learn.microsoft.com/en-us/azure/devops/pipelines/security/inputs>).
-- **Detail:** "`$(Build.SourceBranchName)` is expanded into an inline script of step
-  'Build' (job 'compile'); <reason>." Plus "via variable X" and "inside a conditional block
-  at line N" when applicable.
+- **Detail:** built only from typed facts (§2.3), e.g. "`$(Build.SourceBranchName)` is
+  expanded into an inline script of step `steps[bash#0]` (job `compile`): branch name chosen
+  by whoever pushes." Plus "via variable X" and "inside a conditional block at
+  `<file>:<line>`" when applicable.
 - **Key:** `<sink kind>:<name as referenced in the sink>`, using the canonical spelling from
   `untrustedVariables` for sources (`$(build.sourcebranchname)` → `Build.SourceBranchName`) and
   the declared spelling for variables.
@@ -406,7 +453,8 @@ One per enabled rule in every report:
 #### YML002 — Checkout persists credentials (Medium, CICD-SEC-6)
 
 - **Finding:** a `checkout` step with `PersistCredentials: True`.
-- `Expression` → `Unknown` (`DynamicValue`). `Absent` / `False` → no finding.
+- `Expression` → `Unknown` (`DynamicValue`); `Ambiguous` → `Unknown` (`AmbiguousBoolean`):
+  no finding, YML002 `Partial`. `Absent` / `False` → no finding.
 - **Rationale:** "Set to 'true' to leave the OAuth token in the Git config after the initial
   fetch" (<https://learn.microsoft.com/en-us/azure/devops/pipelines/yaml-schema/steps-checkout>).
   Every later step of the job can then read it, including tools and scripts that come from
@@ -491,6 +539,10 @@ evolves with adoscope.
 }
 ```
 
+- `persistCredentials`: `true` when a checkout reached from the entry point persists
+  credentials; `false` only when every checkout is known not to and the entry point is
+  `Evaluated`; otherwise `null` (unknown). The same tri-state applies to every boolean fact.
+
 - `entryPoint` is repository-relative with `/`, case preserved, no leading `/`.
 - `variablesInSinks`: names of variables referenced by `$(...)` in any sink (§6.5) of the
   pipeline, after template resolution. Names only.
@@ -526,7 +578,7 @@ evolves with adoscope.
   "structuralPath": "jobs[compile].steps[Build]",
   "source": "Build.SourceBranchName",
   "via": null,
-  "conditionalLine": null,
+  "conditional": null,
   "key": "InlineScript:Build.SourceBranchName",
   "detail": "...",
   "rationale": "...",
@@ -541,13 +593,22 @@ evolves with adoscope.
 One finding is one thing to fix: a template used by several pipelines yields **one**
 finding at the template location, listing the entry points that reach it.
 
-`location` points at the `$` of the macro occurrence for YML001 (inside block scalars too),
-and at the key of the offending setting for other rules. `source`, `via` and
-`conditionalLine` are rule-specific and `null` when not applicable.
+`location` points at the `$` of the macro occurrence for YML001 (inside literal block
+scalars too) and at the key of the offending setting for other rules. Lines and columns are
+1-based; columns count **UTF-16 code units** (the SARIF default `columnKind`, used by GitHub
+code scanning). In a folded (`>`) or escaped double-quoted scalar, where a source column
+does not map to one character, the location is the start of the scalar. `source`, `via`
+and `conditional` (`{file, line}` of the innermost enclosing `${{ if/elseif/else/each }}` in
+this inclusion context) are rule-specific and `null` when not applicable.
+
+`entryPoints` lists only the entry points through which the source actually reaches the
+sink (a template whose caller A passes an untrusted value and caller B a safe one lists A).
 
 ### 10.2 Fingerprint
 
-`sha256(json ["v1", ruleId, file, structuralPath, key, occurrence])`, hex lowercase.
+`sha256(json ["v1", ruleId, file, structuralPath, key, occurrence])`, hex lowercase. The
+array is serialized as compact UTF-8 JSON without HTML escaping (Go:
+`json.Encoder` with `SetEscapeHTML(false)`, trailing newline removed).
 
 - `file` keeps its case (Git paths are case-sensitive); the fingerprint is **not**
   lowercased as a whole.
@@ -557,17 +618,23 @@ and at the key of the offending setting for other rules. `source`, `via` and
   `stages[<id>].jobs[<id>].steps[<id>]`, where a stage or job `<id>` is its name; a step
   `<id>` is its `name:`, else `<kind>#<i>` with `i` its index among steps of the same kind in
   that list (`script#2`, `task#0`), so inserting a task above a script does not move it. A
-  `${{ if }}` / `${{ each }}` block is an item `if#<n>` / `each#<n>` (n-th block of that list)
-  whose children continue with the same collection name:
+  `${{ if }}` / `${{ elseif }}` / `${{ else }}` / `${{ each }}` block is an item
+  `if#<n>` / `elseif#<n>` / `else#<n>` / `each#<n>` (n-th block **of that kind** in that list,
+  from 0) whose children continue with the same collection name:
   `steps[if#0].steps[details]`. Deployment hooks are named:
-  `jobs[deploy_web].runOnce.deploy.steps[release]`.
-- `occurrence`: 0, or the ordinal among findings with all other fields equal (two
-  identical anonymous steps).
+  `jobs[deploy_web].runOnce.deploy.steps[release]`. A job defined in a job template starts at
+  `jobs[<id>]` and a stage in a stage template at `stages[<id>]`, without the caller's
+  prefix. A step supplied by the caller through a `stepList`/`jobList`/`stageList` parameter
+  keeps the caller's file and the physical path of the binding:
+  `extends.parameters[pre].steps[prep]`.
+- `occurrence`: the same physical occurrence reached through several inclusions is **one**
+  finding (entry points merged). Then findings with equal `(ruleId, file, structuralPath,
+  key)` — the same macro written twice in one sink — are numbered 0, 1, ... in source order.
 - Line, column, revision and any text from the file other than names are never part of it:
   moving code does not create a new finding.
 
-Test cases: line move, step inserted before, two identical anonymous steps, case-only path
-difference, template reached by two entry points.
+Test cases: line move, step inserted before, the same macro twice in one sink, case-only
+path difference, template reached by two entry points, order of entry points irrelevant.
 
 ### 10.3 JSON report
 
@@ -581,14 +648,16 @@ published in `docs/schema/`.
 ### 10.4 Baseline
 
 `--baseline-out` writes `kind: Baseline` with `scope`, `rules` (id, parameters) and findings
-(ruleId, file, key, fingerprint, suppressed) only.
+(ruleId, file, key, fingerprint, entryPoints, suppressed) only.
 
 `--baseline FILE` marks known findings `inBaseline` and reports `New`, `Existing`,
 `Resolved`, `Unverified`. A baseline finding that is gone is **Resolved** only if:
 - the baseline and the run have the same `repository.repositoryId` (when both have one);
   a baseline of another repository is rejected (exit 3);
-- the file of the finding was analyzed in this run, from an entry point that is `Evaluated`
-  for the rule (a narrower scan, a skipped file or a partial entry point proves nothing);
+- **every entry point the baseline recorded for that finding** was analyzed in this run and
+  is `Evaluated`, and the file was reached from it (a narrower scan, a skipped file, a
+  partial entry point, or a template now reached only through a different caller proves
+  nothing);
 - the rule is `Evaluated` and its effective parameters equal those in the baseline.
 
 Otherwise it is **Unverified**. The revision is provenance, not identity: two consecutive
@@ -598,7 +667,8 @@ commits are comparable. `baselineExpires` works as in adoscope.
 
 One rule per rule id, one result per finding, `partialFingerprints["adolint/v1"]`,
 `physicalLocation.artifactLocation.uri` = repository-relative path with
-`uriBaseId: "%SRCROOT%"`, `region.startLine/startColumn`, `baselineState` with a baseline,
+`uriBaseId: "%SRCROOT%"`, `region.startLine/startColumn` with `columnKind:
+"utf16CodeUnits"` on the run, `baselineState` with a baseline,
 `security-severity` on rules (same mapping as adoscope), coverage gaps as warning
 notifications whose messages are reason codes and paths only. Must be accepted by GitHub
 code scanning and by GitHub Advanced Security for Azure DevOps.
@@ -621,16 +691,17 @@ when `NO_COLOR` is set. All file-derived text through the log sanitizer (§2.4).
   research in §7.3, Microsoft documentation examples. All synthetic: no real organization
   names, ids or URLs.
 - **Secrecy canaries:** fixtures put a unique marker in script text, a parameter default,
-  a variable value, a condition and an expression; a test asserts that no marker appears in
-  console, JSON, SARIF, facts or baseline output.
+  a variable value, a condition, an expression, a `displayName` and a syntax error; a test
+  asserts that no marker appears in console, stderr, JSON, SARIF, facts or baseline output,
+  on a run with findings and on a run with diagnostics.
 - **Trust boundary:** symlink and junction (where the OS allows), `../` escape, absolute
   template path, template cycle, every limit, an unreadable file. Each must end in the
   documented reason and status, never a panic and never a read outside the root.
 - **Fuzzing:** `go test -fuzz` on `yamlx` and `model` with the golden inputs as seed corpus;
   invariant: no panic, limits respected.
 - **Exit codes:** one end-to-end test per code (0, 1, 2, 3), on the built binary.
-- **Log sanitizer:** `##vso[`, `##[`, `::`, ANSI and control characters in names and display
-  names.
+- **Log sanitizer:** `##vso[`, `##[`, `::`, ANSI and control characters in names, paths
+  and reason messages.
 - **Determinism:** two runs produce identical JSON and SARIF (minus `generatedAt`).
 - **Docs:** `docs/rules.md` regenerated and compared in a test.
 - Coverage gate: 85% of statements in `internal/`.
@@ -650,11 +721,31 @@ when `NO_COLOR` is set. All file-derived text through the log sanitizer (§2.4).
 
 Stop after each phase for review.
 
-0. **Validation (no product code)** — done 2026-12-08. Name: `adolint` taken, final name
-   open (header). Microsoft documentation and agent/task sources checked: variable list
-   (§7.3), task modes and inputs (§6.5), duplicate keys and case (§6.1), `env:` expansion
-   (§7.3), `persistCredentials` values (§6.2). 20 golden cases in `testdata/cases`. Go
-   1.27.4 installed; `go.mod` pins it in phase 1 (`go 1.27`, `toolchain go1.27.4`).
+0. **Validation (no product code)** — done 2026-12-08, reviewed. Name: `adolint` taken,
+   final name open (header). Microsoft documentation and agent/task sources checked:
+   variable list (§7.3), task modes and inputs (§6.5, independently re-verified), duplicate
+   keys and case (§6.1), `env:` expansion (§7.3), `persistCredentials` values (§6.2). 20
+   golden cases in `testdata/cases`, all valid YAML except the intentionally unsupported
+   one. Go 1.27.4 installed; `go.mod` pins it in phase 1 (`go 1.27`, `toolchain go1.27.4`).
+   **Before phase 1:** final name and Go module path (they appear in the SARIF fingerprint
+   key, the JSON schema and the facts contract).
+   **Before phase 2**, add golden cases (P0 first):
+   - P0: mixed explicit entries (one valid with a finding, one multi-document) → finding
+     kept, rules `Partial`, exit 1; the multi-document one alone → exit 2; in discovery →
+     ignored. Secrecy canaries (§11). One template, two callers with an unsafe and a safe
+     binding (and a job-level override) → only the unsafe entry point listed. Duplicate
+     `script` keys and `Script`/`script` inside `inputs`. `targetType: $(mode)` next to a
+     certain finding; `Bash@99` with `inputs.script` and a control without sink inputs.
+     Variable template with `branch: $[ variables['Build.SourceBranchName'] ]` used as
+     `$(branch)`, plus `$[` in the middle of text. `extends` with a `stepList` parameter
+     carrying a macro step and a `persistCredentials: true` checkout.
+   - P1: job and stage templates (`/templates/...`, `@self`); `if`/`elseif`/`else` with a
+     sink per branch and `each` over two items (modeled once); AzureCLI `scriptArguments`
+     vs `arguments` with `bash` and `pscore`, AzurePowerShell FilePath vs InlineScript,
+     PowerShell without `targetType`, Python without `scriptSource`; checkout `none` alone,
+     `tools` alias with `true`, `'1'`, `'$TRUE'`, `'0'`, `yes`/`on`; the same macro twice in
+     one sink, a folded scalar, a non-BMP character before the macro; a GitHub Actions
+     workflow, a missing template, `!!set`, limits at the boundary.
 1. **Skeleton:** CLI, config, rule registry and validation, engine with statuses, JSON
    report, exit codes, log sanitizer, CI.
 2. **Source + parsing + model:** confined reader, limits, `yamlx`, model with templates in

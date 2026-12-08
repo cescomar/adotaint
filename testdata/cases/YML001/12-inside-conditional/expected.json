@@ -11,7 +11,7 @@
       "file": "azure-pipelines.yml", "line": 8, "column": 27,
       "structuralPath": "steps[if#0].steps[details]",
       "key": "InlineScript:Build.SourceVersionMessage", "source": "Build.SourceVersionMessage",
-      "conditionalLine": 7,
+      "conditional": { "file": "azure-pipelines.yml", "line": 7 },
       "entryPoints": [ "azure-pipelines.yml" ]
     }
   ]

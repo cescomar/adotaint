@@ -8,22 +8,28 @@ Hand-written before any product code (SPEC §13, phase 0). Each case is a direct
   expected.json    what a scan of repo/ must report
 ```
 
-`expected.json`:
+`expected.json` is a **projection** of the JSON report (SPEC §10.3): only the fields below
+are compared; everything else (titles, details, fingerprints, timestamps) is not pinned.
 
 | Field | Meaning |
 |---|---|
 | `description` | What the case pins, in one or two sentences |
 | `args.entryPoints` | Explicit entry points; absent = discovery (SPEC §5.3) |
 | `entryPoints` | Every entry point with `status` (`Evaluated`, `Partial`, `NotEvaluated`) and `reasons` (SPEC reason codes) |
-| `rules` | Status of YML001 and YML002, with `reasons` when not `Evaluated` |
+| `rules` | Status of YML001 and YML002 with `reasons` (sorted, distinct; empty when `Evaluated`) |
 | `findings` | Exact list; order: file, line, column, ruleId |
 
 A finding lists `ruleId`, `severity`, `file`, `line`, `column`, `structuralPath`, `key`,
-`entryPoints` and, when relevant, `via` (variable the source flowed through) and
-`conditionalLine` (line of the enclosing `${{ if }}`). `detail` text is not pinned here.
+`entryPoints` (only those through which the source reaches the sink) and, for YML001,
+`source` (canonical predefined variable), `via` (variable it flowed through, when any) and
+`conditional` (`{file, line}` of the enclosing `${{ if/elseif/else/each }}`, when any).
+Fields not listed for a finding are `null` in the report.
 
-`line`/`column` (1-based) point at the `$` of the `$(...)` occurrence for YML001 and at the
-`persistCredentials` key for YML002.
+`line`/`column` are 1-based, columns in UTF-16 code units, and point at the `$` of the
+`$(...)` occurrence for YML001 and at the `persistCredentials` key for YML002.
+
+Some inputs are intentionally rejected by Azure Pipelines (`_engine/18` anchors); every
+other input is meant to be a valid pipeline or template.
 
 Not representable as static files (created by the test at run time): symlinks and junctions,
 unreadable files, files over the size limits.

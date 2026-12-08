@@ -5,6 +5,6 @@ parameters:
 
 steps:
 - ${{ if eq(parameters.verbose, true) }}:
-  - script: echo "Commit: $(Build.SourceVersionMessage)"
+  - script: echo "Commit= $(Build.SourceVersionMessage)"
     name: details
 - script: echo done
