@@ -1,0 +1,17 @@
+{
+  "description": "Step template in the same repository: discovery classifies templates/build-steps.yml as a template (it is included), the finding is located in the template, structural path relative to the template file.",
+  "entryPoints": [ { "path": "azure-pipelines.yml", "status": "Evaluated", "reasons": [] } ],
+  "rules": {
+    "YML001": { "status": "Evaluated", "reasons": [] },
+    "YML002": { "status": "Evaluated", "reasons": [] }
+  },
+  "findings": [
+    {
+      "ruleId": "YML001", "severity": "High",
+      "file": "templates/build-steps.yml", "line": 2, "column": 28,
+      "structuralPath": "steps[show]",
+      "key": "InlineScript:Build.SourceBranch", "source": "Build.SourceBranch",
+      "entryPoints": [ "azure-pipelines.yml" ]
+    }
+  ]
+}

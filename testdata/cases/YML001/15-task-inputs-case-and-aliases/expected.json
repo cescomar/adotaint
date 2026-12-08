@@ -1,0 +1,24 @@
+{
+  "description": "Task names and input names match case-insensitively (powershell@2, TargetType: INLINE, Script); AzureCLI@2 inlineScript is a sink when scriptLocation is inlineScript.",
+  "entryPoints": [ { "path": "azure-pipelines.yml", "status": "Evaluated", "reasons": [] } ],
+  "rules": {
+    "YML001": { "status": "Evaluated", "reasons": [] },
+    "YML002": { "status": "Evaluated", "reasons": [] }
+  },
+  "findings": [
+    {
+      "ruleId": "YML001", "severity": "High",
+      "file": "azure-pipelines.yml", "line": 11, "column": 54,
+      "structuralPath": "steps[deployInfra]",
+      "key": "InlineScript:Build.SourceBranchName", "source": "Build.SourceBranchName",
+      "entryPoints": [ "azure-pipelines.yml" ]
+    },
+    {
+      "ruleId": "YML001", "severity": "High",
+      "file": "azure-pipelines.yml", "line": 16, "column": 25,
+      "structuralPath": "steps[report]",
+      "key": "InlineScript:Build.RequestedFor", "source": "Build.RequestedFor",
+      "entryPoints": [ "azure-pipelines.yml" ]
+    }
+  ]
+}

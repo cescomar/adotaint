@@ -1,0 +1,10 @@
+trigger:
+- main
+
+steps:
+- task: Bash@3
+  name: build
+  inputs:
+    filePath: scripts/build.sh
+    arguments: --branch $(Build.SourceBranchName)
+    script: echo $(Build.SourceVersionMessage)

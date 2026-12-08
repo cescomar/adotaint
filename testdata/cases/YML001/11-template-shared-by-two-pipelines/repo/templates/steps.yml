@@ -1,0 +1,3 @@
+steps:
+- bash: git diff origin/main...$(System.PullRequest.SourceBranch)
+  name: diff

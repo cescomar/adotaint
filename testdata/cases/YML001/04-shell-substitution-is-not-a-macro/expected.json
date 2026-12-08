@@ -1,0 +1,9 @@
+{
+  "description": "Shell and PowerShell command substitution ($(git ...), $(date ...), $(Get-Date ...)) contains characters a variable name cannot have: not a macro, no finding.",
+  "entryPoints": [ { "path": "azure-pipelines.yml", "status": "Evaluated", "reasons": [] } ],
+  "rules": {
+    "YML001": { "status": "Evaluated", "reasons": [] },
+    "YML002": { "status": "Evaluated", "reasons": [] }
+  },
+  "findings": []
+}

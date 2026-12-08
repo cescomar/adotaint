@@ -1,0 +1,17 @@
+{
+  "description": "Template from another repository is not fetched: the entry point and both rules are Partial, the finding in the local part is still reported.",
+  "entryPoints": [ { "path": "azure-pipelines.yml", "status": "Partial", "reasons": [ "ExternalTemplate" ] } ],
+  "rules": {
+    "YML001": { "status": "Partial", "reasons": [ "ExternalTemplate" ] },
+    "YML002": { "status": "Partial", "reasons": [ "ExternalTemplate" ] }
+  },
+  "findings": [
+    {
+      "ruleId": "YML001", "severity": "High",
+      "file": "azure-pipelines.yml", "line": 13, "column": 14,
+      "structuralPath": "steps[local]",
+      "key": "InlineScript:Build.SourceBranchName", "source": "Build.SourceBranchName",
+      "entryPoints": [ "azure-pipelines.yml" ]
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "description": "Variable lookup is case-insensitive in the agent: a lowercase macro is the same source. The key uses the canonical spelling from untrustedVariables.",
+  "entryPoints": [ { "path": "azure-pipelines.yml", "status": "Evaluated", "reasons": [] } ],
+  "rules": {
+    "YML001": { "status": "Evaluated", "reasons": [] },
+    "YML002": { "status": "Evaluated", "reasons": [] }
+  },
+  "findings": [
+    {
+      "ruleId": "YML001", "severity": "High",
+      "file": "azure-pipelines.yml", "line": 5, "column": 16,
+      "structuralPath": "steps[script#0]",
+      "key": "InlineScript:Build.SourceBranchName", "source": "Build.SourceBranchName",
+      "entryPoints": [ "azure-pipelines.yml" ]
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "description": "A pipeline variable copies the branch name; the script uses the variable. One hop of propagation: finding at the use, key on the name used in the sink.",
+  "entryPoints": [ { "path": "azure-pipelines.yml", "status": "Evaluated", "reasons": [] } ],
+  "rules": {
+    "YML001": { "status": "Evaluated", "reasons": [] },
+    "YML002": { "status": "Evaluated", "reasons": [] }
+  },
+  "findings": [
+    {
+      "ruleId": "YML001", "severity": "High",
+      "file": "azure-pipelines.yml", "line": 8, "column": 32,
+      "structuralPath": "steps[deploy]",
+      "key": "InlineScript:branch", "source": "Build.SourceBranchName", "via": "branch",
+      "entryPoints": [ "azure-pipelines.yml" ]
+    }
+  ]
+}

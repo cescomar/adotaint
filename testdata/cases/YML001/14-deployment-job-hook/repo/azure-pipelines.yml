@@ -1,0 +1,16 @@
+trigger:
+- main
+
+stages:
+- stage: release
+  jobs:
+  - deployment: deploy_web
+    environment: production
+    pool:
+      vmImage: ubuntu-latest
+    strategy:
+      runOnce:
+        deploy:
+          steps:
+          - script: ./release.sh "$(Build.SourceVersionMessage)"
+            name: release

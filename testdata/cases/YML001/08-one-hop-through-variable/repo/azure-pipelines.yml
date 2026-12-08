@@ -1,0 +1,9 @@
+trigger:
+- main
+
+variables:
+  branch: $(Build.SourceBranchName)
+
+steps:
+- script: ./deploy.sh --branch $(branch)
+  name: deploy

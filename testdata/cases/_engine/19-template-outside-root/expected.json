@@ -1,0 +1,17 @@
+{
+  "description": "A template path that leaves the root is rejected before any read (whether or not the file exists): entry point Partial, the rest is still analyzed.",
+  "entryPoints": [ { "path": "azure-pipelines.yml", "status": "Partial", "reasons": [ "PathOutsideRoot" ] } ],
+  "rules": {
+    "YML001": { "status": "Partial", "reasons": [ "PathOutsideRoot" ] },
+    "YML002": { "status": "Partial", "reasons": [ "PathOutsideRoot" ] }
+  },
+  "findings": [
+    {
+      "ruleId": "YML001", "severity": "High",
+      "file": "azure-pipelines.yml", "line": 6, "column": 16,
+      "structuralPath": "steps[build]",
+      "key": "InlineScript:Build.SourceBranchName", "source": "Build.SourceBranchName",
+      "entryPoints": [ "azure-pipelines.yml" ]
+    }
+  ]
+}

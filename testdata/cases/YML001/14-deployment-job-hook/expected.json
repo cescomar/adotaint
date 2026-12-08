@@ -1,0 +1,17 @@
+{
+  "description": "Step inside a deployment job lifecycle hook (strategy.runOnce.deploy): hooks are modeled, the path names the hook.",
+  "entryPoints": [ { "path": "azure-pipelines.yml", "status": "Evaluated", "reasons": [] } ],
+  "rules": {
+    "YML001": { "status": "Evaluated", "reasons": [] },
+    "YML002": { "status": "Evaluated", "reasons": [] }
+  },
+  "findings": [
+    {
+      "ruleId": "YML001", "severity": "High",
+      "file": "azure-pipelines.yml", "line": 15, "column": 35,
+      "structuralPath": "stages[release].jobs[deploy_web].runOnce.deploy.steps[release]",
+      "key": "InlineScript:Build.SourceVersionMessage", "source": "Build.SourceVersionMessage",
+      "entryPoints": [ "azure-pipelines.yml" ]
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+trigger:
+- main
+
+steps:
+- template: ../../outside.yml
+- script: echo $(Build.SourceBranchName)
+  name: build

@@ -1,0 +1,12 @@
+trigger:
+- main
+
+variables:
+- name: rawBranch
+  value: $(Build.SourceBranchName)
+- name: tag
+  value: build-$(rawBranch)
+
+steps:
+- script: docker build -t app:$(tag) .
+  name: image

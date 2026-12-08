@@ -1,0 +1,9 @@
+{
+  "description": "persistCredentials set by a template expression cannot be decided without evaluation: no finding, YML002 Partial.",
+  "entryPoints": [ { "path": "azure-pipelines.yml", "status": "Evaluated", "reasons": [] } ],
+  "rules": {
+    "YML001": { "status": "Evaluated", "reasons": [] },
+    "YML002": { "status": "Partial", "reasons": [ "DynamicValue" ] }
+  },
+  "findings": []
+}

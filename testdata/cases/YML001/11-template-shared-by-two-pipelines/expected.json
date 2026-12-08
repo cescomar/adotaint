@@ -1,0 +1,21 @@
+{
+  "description": "One template reached by two explicit entry points through a legitimate ../ path: one finding (one thing to fix) listing both entry points.",
+  "args": { "entryPoints": [ "pipelines/ci.yml", "pipelines/pr.yml" ] },
+  "entryPoints": [
+    { "path": "pipelines/ci.yml", "status": "Evaluated", "reasons": [] },
+    { "path": "pipelines/pr.yml", "status": "Evaluated", "reasons": [] }
+  ],
+  "rules": {
+    "YML001": { "status": "Evaluated", "reasons": [] },
+    "YML002": { "status": "Evaluated", "reasons": [] }
+  },
+  "findings": [
+    {
+      "ruleId": "YML001", "severity": "High",
+      "file": "templates/steps.yml", "line": 2, "column": 32,
+      "structuralPath": "steps[diff]",
+      "key": "InlineScript:System.PullRequest.SourceBranch", "source": "System.PullRequest.SourceBranch",
+      "entryPoints": [ "pipelines/ci.yml", "pipelines/pr.yml" ]
+    }
+  ]
+}

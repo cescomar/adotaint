@@ -1,0 +1,9 @@
+{
+  "description": "Untrusted values mapped through env: and read as environment variables: the remediation pattern, no finding.",
+  "entryPoints": [ { "path": "azure-pipelines.yml", "status": "Evaluated", "reasons": [] } ],
+  "rules": {
+    "YML001": { "status": "Evaluated", "reasons": [] },
+    "YML002": { "status": "Evaluated", "reasons": [] }
+  },
+  "findings": []
+}

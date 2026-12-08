@@ -1,0 +1,9 @@
+trigger:
+- main
+
+pool:
+  vmImage: ubuntu-latest
+
+steps:
+- bash: echo "Building $(Build.SourceBranchName)"
+  displayName: Build

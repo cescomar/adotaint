@@ -1,0 +1,10 @@
+parameters:
+- name: verbose
+  type: boolean
+  default: false
+
+steps:
+- ${{ if eq(parameters.verbose, true) }}:
+  - script: echo "Commit: $(Build.SourceVersionMessage)"
+    name: details
+- script: echo done

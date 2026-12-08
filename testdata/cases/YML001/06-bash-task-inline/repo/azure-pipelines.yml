@@ -1,0 +1,10 @@
+trigger:
+- main
+
+steps:
+- task: Bash@3
+  name: tagRelease
+  inputs:
+    targetType: inline
+    script: |
+      git tag "release-$(Build.SourceBranchName)"

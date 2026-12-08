@@ -1,0 +1,13 @@
+# Build output
+/dist/
+/adolint
+/adolint.exe
+*.test
+*.out
+coverage.*
+# Reports from real repositories must never be committed.
+report*.json
+facts*.json
+baseline*.json
+*.sarif
+!testdata/**

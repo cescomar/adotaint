@@ -1,0 +1,17 @@
+{
+  "description": "Commit message inside a literal block scalar: the location is the line of the macro inside the block, not the line of the script key.",
+  "entryPoints": [ { "path": "azure-pipelines.yml", "status": "Evaluated", "reasons": [] } ],
+  "rules": {
+    "YML001": { "status": "Evaluated", "reasons": [] },
+    "YML002": { "status": "Evaluated", "reasons": [] }
+  },
+  "findings": [
+    {
+      "ruleId": "YML001", "severity": "High",
+      "file": "azure-pipelines.yml", "line": 11, "column": 26,
+      "structuralPath": "jobs[notify].steps[announce]",
+      "key": "InlineScript:Build.SourceVersionMessage", "source": "Build.SourceVersionMessage",
+      "entryPoints": [ "azure-pipelines.yml" ]
+    }
+  ]
+}

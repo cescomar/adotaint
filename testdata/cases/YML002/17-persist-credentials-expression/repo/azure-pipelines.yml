@@ -1,0 +1,8 @@
+parameters:
+- name: persist
+  type: boolean
+  default: false
+
+steps:
+- checkout: self
+  persistCredentials: ${{ parameters.persist }}

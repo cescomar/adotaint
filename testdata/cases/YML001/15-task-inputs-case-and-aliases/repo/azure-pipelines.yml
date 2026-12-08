@@ -1,0 +1,16 @@
+trigger:
+- main
+
+steps:
+- task: AzureCLI@2
+  name: deployInfra
+  inputs:
+    azureSubscription: sandbox-connection
+    scriptType: bash
+    scriptLocation: inlineScript
+    inlineScript: az deployment group create --name "$(Build.SourceBranchName)" --template-file main.bicep
+- task: powershell@2
+  name: report
+  inputs:
+    TargetType: INLINE
+    Script: Write-Host "$(Build.RequestedFor)"

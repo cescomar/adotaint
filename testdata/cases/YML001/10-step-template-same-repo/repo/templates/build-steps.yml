@@ -1,0 +1,3 @@
+steps:
+- pwsh: Write-Host "Branch $(Build.SourceBranch)"
+  name: show

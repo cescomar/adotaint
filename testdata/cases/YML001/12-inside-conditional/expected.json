@@ -1,0 +1,18 @@
+{
+  "description": "Step inside ${{ if }}: expressions are not evaluated, every branch is kept, the finding records the enclosing conditional.",
+  "entryPoints": [ { "path": "azure-pipelines.yml", "status": "Evaluated", "reasons": [] } ],
+  "rules": {
+    "YML001": { "status": "Evaluated", "reasons": [] },
+    "YML002": { "status": "Evaluated", "reasons": [] }
+  },
+  "findings": [
+    {
+      "ruleId": "YML001", "severity": "High",
+      "file": "azure-pipelines.yml", "line": 8, "column": 27,
+      "structuralPath": "steps[if#0].steps[details]",
+      "key": "InlineScript:Build.SourceVersionMessage", "source": "Build.SourceVersionMessage",
+      "conditionalLine": 7,
+      "entryPoints": [ "azure-pipelines.yml" ]
+    }
+  ]
+}

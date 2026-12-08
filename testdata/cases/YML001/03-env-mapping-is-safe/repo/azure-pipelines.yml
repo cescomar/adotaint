@@ -1,0 +1,10 @@
+trigger:
+- main
+
+steps:
+- bash: echo "Building $SOURCE_BRANCH"
+  env:
+    SOURCE_BRANCH: $(Build.SourceBranchName)
+- pwsh: Write-Host "Commit: $env:COMMIT_MESSAGE"
+  env:
+    COMMIT_MESSAGE: $(Build.SourceVersionMessage)

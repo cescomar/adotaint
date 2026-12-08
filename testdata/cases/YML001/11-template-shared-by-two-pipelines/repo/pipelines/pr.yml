@@ -1,0 +1,4 @@
+trigger: none
+
+steps:
+- template: ../templates/steps.yml

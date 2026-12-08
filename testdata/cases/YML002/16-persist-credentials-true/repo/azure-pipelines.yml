@@ -1,0 +1,15 @@
+trigger:
+- main
+
+resources:
+  repositories:
+  - repository: tools
+    type: git
+    name: platform/tools
+
+steps:
+- checkout: self
+  persistCredentials: true
+- checkout: tools
+  persistCredentials: false
+- checkout: none

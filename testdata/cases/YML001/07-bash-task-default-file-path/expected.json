@@ -1,0 +1,17 @@
+{
+  "description": "Bash@3 without targetType runs in filePath mode (task.json default): the script input is ignored by the task, so it is not a sink; arguments are written into a generated script and parsed by bash, so they are a High sink.",
+  "entryPoints": [ { "path": "azure-pipelines.yml", "status": "Evaluated", "reasons": [] } ],
+  "rules": {
+    "YML001": { "status": "Evaluated", "reasons": [] },
+    "YML002": { "status": "Evaluated", "reasons": [] }
+  },
+  "findings": [
+    {
+      "ruleId": "YML001", "severity": "High",
+      "file": "azure-pipelines.yml", "line": 9, "column": 25,
+      "structuralPath": "steps[build]",
+      "key": "Arguments:Build.SourceBranchName", "source": "Build.SourceBranchName",
+      "entryPoints": [ "azure-pipelines.yml" ]
+    }
+  ]
+}

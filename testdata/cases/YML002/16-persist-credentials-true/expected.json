@@ -1,0 +1,17 @@
+{
+  "description": "persistCredentials true on checkout self is a finding; false on another repository and checkout none are not.",
+  "entryPoints": [ { "path": "azure-pipelines.yml", "status": "Evaluated", "reasons": [] } ],
+  "rules": {
+    "YML001": { "status": "Evaluated", "reasons": [] },
+    "YML002": { "status": "Evaluated", "reasons": [] }
+  },
+  "findings": [
+    {
+      "ruleId": "YML002", "severity": "Medium",
+      "file": "azure-pipelines.yml", "line": 12, "column": 3,
+      "structuralPath": "steps[checkout#0]",
+      "key": "checkout:self",
+      "entryPoints": [ "azure-pipelines.yml" ]
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+.defaults: &defaults
+  pool:
+    vmImage: ubuntu-latest
+
+jobs:
+- job: build
+  <<: *defaults
+  steps:
+  - script: echo $(Build.SourceBranchName)

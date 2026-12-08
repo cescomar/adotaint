@@ -1,0 +1,8 @@
+trigger:
+- main
+
+steps:
+- bash: |
+    sha=$(git rev-parse --short HEAD)
+    echo "$(date -u +%Y%m%d)-$sha"
+- pwsh: Write-Host "Started at $(Get-Date -Format o)"

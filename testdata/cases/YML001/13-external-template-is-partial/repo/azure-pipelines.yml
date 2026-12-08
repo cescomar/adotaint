@@ -1,0 +1,14 @@
+trigger:
+- main
+
+resources:
+  repositories:
+  - repository: shared
+    type: git
+    name: platform/pipeline-templates
+    ref: refs/tags/v1.2.0
+
+steps:
+- template: steps/scan.yml@shared
+- bash: echo $(Build.SourceBranchName)
+  name: local

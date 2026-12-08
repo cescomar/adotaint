@@ -1,0 +1,9 @@
+{
+  "description": "Templates that include each other: the cycle is detected on the inclusion stack, expansion stops, entry point and rules Partial. Discovery classifies a.yml and b.yml as templates.",
+  "entryPoints": [ { "path": "azure-pipelines.yml", "status": "Partial", "reasons": [ "TemplateCycle" ] } ],
+  "rules": {
+    "YML001": { "status": "Partial", "reasons": [ "TemplateCycle" ] },
+    "YML002": { "status": "Partial", "reasons": [ "TemplateCycle" ] }
+  },
+  "findings": []
+}

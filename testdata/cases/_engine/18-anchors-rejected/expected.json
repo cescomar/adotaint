@@ -1,0 +1,9 @@
+{
+  "description": "Anchors, aliases and merge keys are not supported by Azure Pipelines: a discovered pipeline using them is rejected whole, never partially analyzed. It is the only entry point, so nothing was modeled and the rules are NotEvaluated (exit 2), not clean.",
+  "entryPoints": [ { "path": "azure-pipelines.yml", "status": "NotEvaluated", "reasons": [ "UnsupportedYaml" ] } ],
+  "rules": {
+    "YML001": { "status": "NotEvaluated", "reasons": [ "UnsupportedYaml" ] },
+    "YML002": { "status": "NotEvaluated", "reasons": [ "UnsupportedYaml" ] }
+  },
+  "findings": []
+}
