@@ -135,7 +135,8 @@ func TestDiscoverReportsRefusedNames(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("Windows cannot create these names")
 	}
-	for _, name := range []string{"con.yml", "trailing.yml."} {
+	// "trailing.yml." would not be a YAML file at all; a refused directory keeps the extension.
+	for _, name := range []string{"con.yml", "trailing./x.yml"} {
 		dir := t.TempDir()
 		write(t, dir, "azure-pipelines.yml", "steps: []\n")
 		write(t, dir, name, "steps: []\n")
