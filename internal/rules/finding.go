@@ -1,0 +1,52 @@
+package rules
+
+// Location is a 1-based position in a repository file; columns count UTF-16 code units
+// (SPEC §10.1).
+type Location struct {
+	File   string `json:"file"`
+	Line   int    `json:"line"`
+	Column int    `json:"column"`
+}
+
+// Position is a file and line, for context such as the enclosing conditional block.
+type Position struct {
+	File string `json:"file"`
+	Line int    `json:"line"`
+}
+
+// Finding is one thing to fix. Rules set what they observed (entry points, location, path,
+// key, source/via/conditional, detail, the physical offset and, when weaker than the rule, a
+// severity); the engine fills the rule metadata, the occurrence and the fingerprint.
+type Finding struct {
+	RuleID         string    `json:"ruleId"`
+	Title          string    `json:"title"`
+	Category       string    `json:"category"`
+	Severity       Severity  `json:"severity"`
+	Standards      []string  `json:"standards"`
+	EntryPoints    []string  `json:"entryPoints"`
+	Location       Location  `json:"location"`
+	StructuralPath string    `json:"structuralPath"`
+	Source         *string   `json:"source"`
+	Via            *string   `json:"via"`
+	Conditional    *Position `json:"conditional"` // innermost ${{ if/elseif/else/each }} in this inclusion context
+	Key            string    `json:"key"`
+	Occurrence     int       `json:"occurrence"`
+	// SourceOffset is the byte offset of the observed reference in Location.File. It
+	// identifies the physical occurrence when the displayed position cannot (two macros in one
+	// folded scalar share the scalar's start). Internal: never exported or hashed.
+	SourceOffset      int     `json:"-"`
+	Detail            string  `json:"detail"`
+	Rationale         string  `json:"rationale"`
+	Remediation       string  `json:"remediation"`
+	Fingerprint       string  `json:"fingerprint"`
+	Suppressed        bool    `json:"suppressed"`
+	SuppressionReason *string `json:"suppressionReason"`
+	InBaseline        bool    `json:"inBaseline"`
+}
+
+// Output is what a rule's test returns: findings and the reason codes of what it could not
+// decide. Panics are recovered by the engine. Defined here so rules never import the engine.
+type Output struct {
+	Findings []Finding
+	Unknowns []string
+}

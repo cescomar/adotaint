@@ -1,14 +1,14 @@
-# adolint — Build Specification for AI Coding Agents
+# adotaint — Build Specification for AI Coding Agents
 
-> **Working name, not final.** Phase 0 found `adolint` already taken by an unrelated Go
-> linter for Azure Pipelines YAML (<https://github.com/danielsada/go-ado-pipelines-lint>,
-> binary `adolint`, rule ids `ADO###`, created 2026-11-23). The final name must contain
-> neither "Azure" (Microsoft trademark guidelines) nor collide on GitHub, pkg.go.dev, npm,
-> PyPI, crates.io or the Visual Studio Marketplace; renaming is a find/replace.
+> Name chosen 2026-12-08 after availability checks (GitHub user/org and `cescomar/adotaint`,
+> npm, PyPI, crates.io, Homebrew, PowerShell Gallery, Visual Studio Marketplace: no hits).
+> The first working name, `adolint`, is the binary of an unrelated Go linter for Azure
+> Pipelines YAML (<https://github.com/danielsada/go-ado-pipelines-lint>). Go module:
+> `github.com/cescomar/adotaint`.
 
-You are helping build **adolint**, a static security analyzer for **Azure Pipelines YAML**,
+You are helping build **adotaint**, a static security analyzer for **Azure Pipelines YAML**,
 written in Go. It is the companion of [adoscope](https://github.com/cescomar/adoscope), which
-audits the *configuration* of an Azure DevOps organization through the REST API; adolint
+audits the *configuration* of an Azure DevOps organization through the REST API; adotaint
 audits the *code* of the pipelines, offline. Read this whole file before writing code.
 
 ## 1. Goal and target
@@ -25,7 +25,7 @@ Users:
 - adoscope, through the facts file.
 
 Target: the Azure Pipelines YAML schema as accepted by Azure DevOps Services. Repositories
-can live in Azure Repos, GitHub or elsewhere: adolint only reads files on disk.
+can live in Azure Repos, GitHub or elsewhere: adotaint only reads files on disk.
 
 **Non-goals (v1):** network access of any kind; evaluating template expressions; GitHub
 Actions, GitLab CI or other CI formats; classic (designer) pipelines; auto-fix; Azure
@@ -33,7 +33,7 @@ DevOps settings (that is adoscope's job).
 
 ### Related tools (checked 2026-12-08)
 
-- **go-ado-pipelines-lint** (`adolint`, Go, MIT): schema/style linter with strong template
+- **go-ado-pipelines-lint** (binary `adolint`, Go, MIT): schema/style linter with strong template
   expansion (conditional views, budgets, positions mapped back to source), SARIF; one
   security rule (hard-coded secret). No injection, credential or correlation rules. Prior
   art worth reading for template expansion.
@@ -49,8 +49,8 @@ settings through adoscope (§9).
 
 1. **Offline, always.** No network calls, no telemetry, no update checks. Templates from
    other repositories are not fetched: they are reported as unresolved (§6.4).
-2. **The scanned repository is untrusted input.** adolint runs on pull requests, so every
-   byte of the checkout may be written by an attacker. adolint never executes, imports or
+2. **The scanned repository is untrusted input.** adotaint runs on pull requests, so every
+   byte of the checkout may be written by an attacker. adotaint never executes, imports or
    loads code, rules or configuration *from the scanned tree*. Repository inputs (entry
    points, templates) are confined to the root (§5). Operator inputs — the config file and
    the baseline named on the command line — are trusted by the act of naming them and may
@@ -65,10 +65,13 @@ settings through adoscope (§9).
    `displayName` (free text), parser error messages. A name that is dynamic or not a valid
    identifier is replaced by the structural id. The same policy applies to stderr and
    diagnostics.
-4. **Log-safe output.** adolint runs inside Azure Pipelines and GitHub Actions. Any text
+4. **Log-safe output.** adotaint runs inside Azure Pipelines and GitHub Actions. Any text
    taken from the scanned files that reaches stdout/stderr goes through one sanitizer that
-   neutralizes `##vso[`, `##[`, a leading `::`, ANSI escapes and other control characters.
-   A pipeline file must not be able to issue logging commands to the pipeline that lints it.
+   neutralizes `##vso[`, `##[` (anywhere: the agent matches ordinally in the whole line), a
+   `::` after leading Unicode whitespace, ANSI escapes, other control characters, Unicode
+   line/paragraph separators and bidirectional controls. The JSON writer writes every `##` as
+   `#\u0023` (same decoded value), so a JSON report printed to a log is safe too. A pipeline
+   file must not be able to issue logging commands to the pipeline that lints it.
 5. **Never report clean on missing data.** A rule that could not analyze part of its input
    (unsupported YAML, unresolved template, limit exceeded, unreadable file) is `Partial` or
    `NotEvaluated`, never "no findings" (§7.2). Same semantics as adoscope.
@@ -85,7 +88,7 @@ settings through adoscope (§9).
 ## 3. Architecture
 
 ```
-adolint scan
+adotaint scan
    ├── config        → flags + explicit config file, validated against the rule catalog
    ├── source        → confined reader: root, entry points, limits, no links (§5)
    ├── yamlx         → yaml.v3 Node tree, rejects unsupported YAML, keeps line/column (§6.1)
@@ -101,7 +104,7 @@ rules small, testable and unable to leak text the model did not keep.
 ### Folder layout
 
 ```
-cmd/adolint/            main package: flag parsing, exit codes (the only place that exits)
+cmd/adotaint/            main package: flag parsing, exit codes (the only place that exits)
 internal/source/        confined file access, limits
 internal/yamlx/         parsing, unsupported-feature detection, positions
 internal/model/         pipeline model, template resolution, expression blocks
@@ -118,21 +121,21 @@ SPEC.md README.md CHANGELOG.md SECURITY.md LICENSE (MIT)
 ## 4. Command line
 
 ```
-adolint scan [--root DIR] [ENTRY ...]
+adotaint scan [--root DIR] [ENTRY ...]
              [--config FILE] [--format console|json|sarif] [--output FILE]
              [--sarif FILE] [--json FILE] [--facts FILE]
              [--baseline FILE] [--baseline-out FILE]
              [--fail-on Critical|High|Medium|Low|Info|None] [--allow-incomplete-coverage]
              [--repository-id ID] [--project-id ID] [--revision SHA]
-adolint rules            # list rules with severity and parameters
-adolint version
+adotaint rules            # list rules with severity and parameters
+adotaint version
 ```
 
 - `--root` defaults to the current directory. `ENTRY` paths are relative to the root.
 - Multiple outputs in one run are allowed (`--sarif`, `--json`, `--facts` together with the
   console).
 - `--repository-id`, `--project-id`, `--revision` identify the repository for the facts file
-  and the baseline (§9, §10.3). When absent and adolint runs in Azure Pipelines on an Azure
+  and the baseline (§9, §10.3). When absent and adotaint runs in Azure Pipelines on an Azure
   Repos Git repository (`BUILD_REPOSITORY_PROVIDER=TfsGit`), they default to
   `BUILD_REPOSITORY_ID`, `SYSTEM_TEAMPROJECTID` and `BUILD_SOURCEVERSION`. They are recorded,
   never trusted for anything but labeling.
@@ -154,7 +157,7 @@ clean: every rule is `NotEvaluated` with `NoEntryPoints` (exit 2).
 
 ### 5.1 Root and confinement
 
-- The root is resolved once to an absolute, cleaned path. Every **repository input** adolint
+- The root is resolved once to an absolute, cleaned path. Every **repository input** adotaint
   reads must be a **regular file inside the root**. Rejected (reason `PathOutsideRoot` or `LinkNotFollowed`):
   any path whose cleaned form leaves the root; any symlink, junction or reparse point in the
   file or in any directory between the root and the file (checked with `Lstat` per
@@ -319,8 +322,8 @@ offline, still confined: each mapped directory is its own root).
 
 ### 6.5 Sinks (where text becomes code)
 
-A sink is a value whose text an interpreter parses. Defaults (a rule parameter, extendable
-via config). Sources: `task.json` of each task in `microsoft/azure-pipelines-tasks` (latest
+A sink is a value whose text an interpreter parses. The table is built in (v1); extending it
+from the config waits for a real need. Sources: `task.json` of each task in `microsoft/azure-pipelines-tasks` (latest
 majors on 2026-12-08; there is no Bash@4, PowerShell@3, CmdLine@3, PythonScript@1 or
 AzurePowerShell@6) and the task code.
 
@@ -368,13 +371,17 @@ type Rule struct {
     Remediation string
     Parameters  map[string]any    // defaults, overridable via config; typed and validated
     Validate    func(params) []string
-    Test        func(m *model.Run, params) Output   // findings + unknowns; never I/O
+    Test        func(m *model.Run, params) rules.Output   // findings + reason codes; never I/O
 }
 ```
 
 Same contract as adoscope checks: invalid or duplicate rules fail at startup (a test
-enforces it); a rule emits `Finding`s and `Unknown{Reason}`; a rule that panics is `Error`
-(recovered), other rules continue.
+enforces it); a rule returns `rules.Output{Findings, Unknowns}` (defined in the rules package,
+so rules never import the engine); a rule that panics is `Error` (recovered), other rules
+continue. Error and status messages are fixed text plus reason codes: nothing a rule or a
+file produced is echoed. A rule parameter that must not be empty is rejected by config
+validation (an empty `untrustedVariables` would find nothing and read as clean: disable the
+rule instead).
 
 ### 7.2 Rule status
 
@@ -388,7 +395,7 @@ Two levels, kept separate:
 1. `Disabled` — disabled by config (reported, not counted for exit 2).
 2. `Error` — the rule panicked or emitted an invalid finding.
 3. `NotEvaluated` — no entry point was modeled at all (`NoEntryPoints`, or every entry
-   point `NotEvaluated`), or a required parameter is empty.
+   point `NotEvaluated`).
 4. `Partial` — at least one entry point is not `Evaluated`, or a run-level gap exists
    (`DiscoveryIncomplete`), or the rule emitted an `Unknown`. Findings found elsewhere are
    still reported.
@@ -516,7 +523,7 @@ evolves with adoscope.
 
 ```json
 {
-  "tool": "adolint",
+  "tool": "adotaint",
   "kind": "PipelineFacts",
   "schemaVersion": 1,
   "version": "0.1.0",
@@ -580,6 +587,7 @@ evolves with adoscope.
   "via": null,
   "conditional": null,
   "key": "InlineScript:Build.SourceBranchName",
+  "occurrence": 0,
   "detail": "...",
   "rationale": "...",
   "remediation": "...",
@@ -627,9 +635,13 @@ array is serialized as compact UTF-8 JSON without HTML escaping (Go:
   prefix. A step supplied by the caller through a `stepList`/`jobList`/`stageList` parameter
   keeps the caller's file and the physical path of the binding:
   `extends.parameters[pre].steps[prep]`.
-- `occurrence`: the same physical occurrence reached through several inclusions is **one**
-  finding (entry points merged). Then findings with equal `(ruleId, file, structuralPath,
-  key)` — the same macro written twice in one sink — are numbered 0, 1, ... in source order.
+- `occurrence`: the same **physical** occurrence — identified internally by file and byte
+  offset of the reference, because two macros in one folded scalar share the displayed
+  position — reached through several inclusion contexts is **one** finding: entry points
+  united, the worst context's severity and detail, and `source`, `via`, `conditional` kept
+  only when every context agrees (one unconditional caller makes the finding unconditional).
+  The result never depends on input order. Then findings with equal `(ruleId, file,
+  structuralPath, key)` are numbered 0, 1, ... in source order.
 - Line, column, revision and any text from the file other than names are never part of it:
   moving code does not create a new finding.
 
@@ -640,10 +652,11 @@ path difference, template reached by two entry points, order of entry points irr
 
 `tool`, `schemaVersion`, `version`, `generatedAt`, `scope`
 (`root` as a label only — never an absolute path, which leaks user names —,
-`repository` as in §9, `entryPoints`, `entryPointSource`), `entryPoints` with coverage status
-and reasons, `rules` (id, effective parameters, severity, status, message), `suppressions`
-with state, `findings`, `baseline` summary when `--baseline` is used. A JSON Schema is
-published in `docs/schema/`.
+`repository` as in §9, `entryPointSource`), `entryPoints` with coverage status and reasons
+(the one canonical list), `rules` (id, effective parameters, severity, status, reasons,
+message), `findings`. Set-like lists (reasons, entry points of a finding) are sorted and
+distinct. Phase 3 adds `suppressions` with state, the `baseline` summary when `--baseline` is
+used, and the published JSON Schema in `docs/schema/`.
 
 ### 10.4 Baseline
 
@@ -665,7 +678,7 @@ commits are comparable. `baselineExpires` works as in adoscope.
 
 ### 10.5 SARIF 2.1.0
 
-One rule per rule id, one result per finding, `partialFingerprints["adolint/v1"]`,
+One rule per rule id, one result per finding, `partialFingerprints["adotaint/v1"]`,
 `physicalLocation.artifactLocation.uri` = repository-relative path with
 `uriBaseId: "%SRCROOT%"`, `region.startLine/startColumn` with `columnKind:
 "utf16CodeUnits"` on the run, `baselineState` with a baseline,
@@ -721,14 +734,12 @@ when `NO_COLOR` is set. All file-derived text through the log sanitizer (§2.4).
 
 Stop after each phase for review.
 
-0. **Validation (no product code)** — done 2026-12-08, reviewed. Name: `adolint` taken,
-   final name open (header). Microsoft documentation and agent/task sources checked:
+0. **Validation (no product code)** — done 2026-12-08, reviewed. Name: `adotaint`
+   (header). Microsoft documentation and agent/task sources checked:
    variable list (§7.3), task modes and inputs (§6.5, independently re-verified), duplicate
    keys and case (§6.1), `env:` expansion (§7.3), `persistCredentials` values (§6.2). 20
    golden cases in `testdata/cases`, all valid YAML except the intentionally unsupported
    one. Go 1.27.4 installed; `go.mod` pins it in phase 1 (`go 1.27`, `toolchain go1.27.4`).
-   **Before phase 1:** final name and Go module path (they appear in the SARIF fingerprint
-   key, the JSON schema and the facts contract).
    **Before phase 2**, add golden cases (P0 first):
    - P0: mixed explicit entries (one valid with a finding, one multi-document) → finding
      kept, rules `Partial`, exit 1; the multi-document one alone → exit 2; in discovery →
@@ -746,10 +757,22 @@ Stop after each phase for review.
      `tools` alias with `true`, `'1'`, `'$TRUE'`, `'0'`, `yes`/`on`; the same macro twice in
      one sink, a folded scalar, a non-BMP character before the macro; a GitHub Actions
      workflow, a missing template, `!!set`, limits at the boundary.
-1. **Skeleton:** CLI, config, rule registry and validation, engine with statuses, JSON
-   report, exit codes, log sanitizer, CI.
-2. **Source + parsing + model:** confined reader, limits, `yamlx`, model with templates in
-   the same repository, conditionals, parameter binding. Canary, trust-boundary and fuzz tests.
+   - Also from the phase 1 review: two macros in one folded scalar reached from two entry
+     points (two findings, two entry points each); the same template with callers in
+     reversed order (identical output); a non-BMP character before a macro (UTF-16 column).
+   - One shared path check for explicit entry points (CLI and config) before any I/O: a path
+     that is absolute or leaves the root after cleaning is exit 3; an internal `..` that
+     stays inside the root is accepted. Drives, UNC, alternate data streams, device names and
+     reparse points are covered by the confined reader (§5.1). Paths that are not valid UTF-8
+     are rejected before they reach JSON.
+1. **Skeleton** — done 2026-12-08, reviewed: rule catalog and its validation (`adotaint rules`, generated
+   `docs/rules.md`), strict config, engine (rule status aggregation, finding completion,
+   occurrence and fingerprint, exit code), JSON report, log sanitizer, reason-code catalog
+   checked against the golden corpus, CI. The `scan` command is wired in phase 2, when there
+   is a model to scan: phase 1 ships no command that reports on a repository.
+2. **Source + parsing + model + `scan`:** confined reader, limits, discovery, `yamlx`, model
+   with templates in the same repository, conditionals, parameter binding; golden test
+   harness; end-to-end exit code tests on the binary. Canary, trust-boundary and fuzz tests.
 3. **YML001, YML002 + SARIF + console + baseline + suppressions.** Release v0.1.0.
 4. **Facts file**, then the adoscope side (§9) in the adoscope repository. `--repository
    alias=DIR`.

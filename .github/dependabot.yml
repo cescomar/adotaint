@@ -1,0 +1,11 @@
+version: 2
+updates:
+  # Keeps SHA-pinned actions and Go modules current; each update is a reviewable pull request.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: gomod
+    directory: /
+    schedule:
+      interval: weekly
