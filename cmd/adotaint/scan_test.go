@@ -14,26 +14,39 @@ import (
 
 // TestCanariesNeverReachOutput scans files whose script text, parameter defaults, variable
 // values, conditions, expressions, display names, template paths and syntax errors carry
-// markers: no marker may appear in the JSON report or in stderr (SPEC §2.3), and no CI
-// logging command either (SPEC §2.4).
+// markers: no marker may appear in the console, JSON, SARIF or baseline output or in stderr
+// (SPEC §2.3), and no CI logging command either (SPEC §2.4).
 func TestCanariesNeverReachOutput(t *testing.T) {
 	root := filepath.Join("..", "..", "testdata", "canary", "repo")
 	for _, args := range [][]string{
 		{"scan", "--root", root, "azure-pipelines.yml", "broken.yml"}, // findings and diagnostics
 		{"scan", "--root", root}, // discovery
 	} {
+		dir := t.TempDir()
+		files := [][2]string{{"--json", "r.json"}, {"--sarif", "r.sarif"}, {"--baseline-out", "b.json"}}
+		for _, f := range files {
+			args = append(args, f[0], filepath.Join(dir, f[1]))
+		}
 		var stdout, stderr bytes.Buffer
 		code := run(args, &stdout, &stderr)
 		if code == 3 {
 			t.Fatalf("%v: %s", args, stderr.String())
 		}
+		outputs := []string{stdout.String(), stderr.String()}
+		for _, f := range files {
+			data, err := os.ReadFile(filepath.Join(dir, f[1]))
+			if err != nil {
+				t.Fatal(err)
+			}
+			outputs = append(outputs, string(data))
+		}
 		var report struct {
 			Findings []json.RawMessage `json:"findings"`
 		}
-		if err := json.Unmarshal(stdout.Bytes(), &report); err != nil || len(report.Findings) == 0 {
+		if err := json.Unmarshal([]byte(outputs[2]), &report); err != nil || len(report.Findings) == 0 {
 			t.Fatalf("%v: want findings in a valid report: %v", args, err)
 		}
-		for _, out := range []string{stdout.String(), stderr.String()} {
+		for _, out := range outputs {
 			if strings.Contains(out, "CANARY") || strings.Contains(out, "##vso[") {
 				t.Fatalf("%v: output leaks file content:\n%s", args, out)
 			}
@@ -63,7 +76,7 @@ func TestScanFlagsAfterEntriesAndJSONFile(t *testing.T) {
 	out := filepath.Join(t.TempDir(), "report.json")
 	var stdout, stderr bytes.Buffer
 	code := run([]string{"scan", "--root", root, "azure-pipelines.yml", "--json", out, "--fail-on", "Critical"}, &stdout, &stderr)
-	if code != 0 || stdout.Len() != 0 {
+	if code != 0 || !strings.Contains(stdout.String(), "Exit 0:") {
 		t.Fatalf("exit %d, stdout %q, stderr %q", code, stdout.String(), stderr.String())
 	}
 	data, err := os.ReadFile(out)

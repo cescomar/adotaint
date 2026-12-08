@@ -1,0 +1,166 @@
+package report
+
+import (
+	"fmt"
+	"io"
+	"slices"
+	"strings"
+
+	"github.com/cescomar/adotaint/internal/engine"
+	"github.com/cescomar/adotaint/internal/rules"
+)
+
+// ConsoleOptions are what the console needs beyond the report.
+type ConsoleOptions struct {
+	Color  bool           // ANSI colors: only on a terminal, never with NO_COLOR (the caller decides)
+	FailOn rules.Severity // 0 means None
+	Exit   int            // the exit code the run ends with, explained on the summary line
+}
+
+var severityColor = map[rules.Severity]string{rules.Critical: "35", rules.High: "31", rules.Medium: "33", rules.Low: "36", rules.Info: "37"}
+
+// WriteConsole writes the human-readable report (SPEC §10.6): open findings grouped by
+// severity (highest first) and rule, one line each, with the fix once per rule; then coverage
+// gaps, suppressions to review, and a summary with the exit reason. Every line goes through
+// LogSafe before colors are added, so nothing from a file can break a CI log.
+func WriteConsole(w io.Writer, r Report, o ConsoleOptions) error {
+	r = normalized(r)
+	var b strings.Builder
+	line := func(color, format string, args ...any) {
+		text := LogSafe(fmt.Sprintf(format, args...))
+		if o.Color && color != "" {
+			text = "\x1b[" + color + "m" + text + "\x1b[0m"
+		}
+		b.WriteString(text + "\n")
+	}
+
+	evaluated := 0
+	for _, ep := range r.EntryPoints {
+		if ep.Status == engine.CoverageEvaluated {
+			evaluated++
+		}
+	}
+	line("", "adotaint %s - %s: %d entry point(s) (%s), %d fully evaluated", r.Version, r.Scope.Root, len(r.EntryPoints), r.Scope.EntryPointSource, evaluated)
+
+	counts := map[rules.Severity]int{}
+	suppressed := 0
+	for _, sev := range []rules.Severity{rules.Critical, rules.High, rules.Medium, rules.Low, rules.Info} {
+		var group []rules.Finding
+		for _, f := range r.Findings {
+			switch {
+			case f.Severity != sev:
+			case f.Suppressed:
+				suppressed++
+			default:
+				group = append(group, f)
+			}
+		}
+		counts[sev] = len(group)
+		if len(group) == 0 {
+			continue
+		}
+		line("", "")
+		line(severityColor[sev], "%s (%d)", sev, len(group))
+		// By rule, in source order within a rule.
+		slices.SortStableFunc(group, func(a, b rules.Finding) int { return strings.Compare(a.RuleID, b.RuleID) })
+		for start := 0; start < len(group); {
+			end := start
+			for end < len(group) && group[end].RuleID == group[start].RuleID {
+				end++
+			}
+			first := group[start]
+			line(severityColor[sev], "  [%s] %s (%d)", first.RuleID, first.Title, end-start)
+			for _, f := range group[start:end] {
+				known := ""
+				if f.InBaseline {
+					known = " (baseline)"
+				}
+				line("", "    %s:%d:%d%s: %s", f.Location.File, f.Location.Line, f.Location.Column, known, f.Detail)
+			}
+			line("", "    Fix: %s", first.Remediation)
+			start = end
+		}
+	}
+
+	var gaps []string
+	for _, ep := range r.EntryPoints {
+		if ep.Status != engine.CoverageEvaluated {
+			gaps = append(gaps, fmt.Sprintf("  entry point %s: %s (%s)", ep.Path, ep.Status, strings.Join(ep.Reasons, ", ")))
+		}
+	}
+	evaluatedRules, enabled := 0, 0
+	for _, rule := range r.Rules {
+		switch rule.Status {
+		case engine.StatusDisabled:
+			continue
+		case engine.StatusEvaluated:
+			evaluatedRules++
+		default:
+			gaps = append(gaps, fmt.Sprintf("  [%s] %s: %s", rule.ID, rule.Status, rule.Message))
+		}
+		enabled++
+	}
+	if len(gaps) > 0 {
+		line("", "")
+		line("33", "Coverage gaps (%d)", len(gaps))
+		for _, g := range gaps {
+			line("", "%s", g)
+		}
+	}
+
+	var stale []SuppressionState
+	for _, s := range r.Suppressions {
+		if s.State != SuppressionActive {
+			stale = append(stale, s)
+		}
+	}
+	if len(stale) > 0 {
+		line("", "")
+		line("33", "Suppressions to review (%d): Expired ones are reported again, Unmatched ones match nothing", len(stale))
+		for _, s := range stale {
+			line("", "  [%s] %s (valid through %s): %s - %s", s.Rule, s.State, s.Expires, s.Fingerprint, s.Reason)
+		}
+	}
+
+	var parts []string
+	for _, sev := range []rules.Severity{rules.Critical, rules.High, rules.Medium, rules.Low, rules.Info} {
+		parts = append(parts, fmt.Sprintf("%s: %d", sev, counts[sev]))
+	}
+	summary := strings.Join(parts, ", ") + fmt.Sprintf(" | suppressed: %d", suppressed)
+	if bl := r.Baseline; bl != nil {
+		summary += fmt.Sprintf(" | new: %d, in baseline: %d, resolved: %d, gone but unverified: %d", bl.New, bl.Existing, bl.Resolved, bl.Unverified)
+		if bl.Expires != nil {
+			state := "valid through"
+			if bl.Expired {
+				state = "expired"
+			}
+			summary += fmt.Sprintf(", baseline %s %s", state, *bl.Expires)
+		}
+	}
+	summary += fmt.Sprintf(" | rules: %d/%d fully evaluated", evaluatedRules, enabled)
+	line("", "")
+	line("", "Summary - %s", summary)
+	line(exitColor(o.Exit), "Exit %d: %s", o.Exit, exitReason(o))
+	_, err := io.WriteString(w, b.String())
+	return err
+}
+
+func exitReason(o ConsoleOptions) string {
+	switch o.Exit {
+	case engine.ExitFindings:
+		return fmt.Sprintf("open findings at or above %s (--fail-on)", o.FailOn)
+	case engine.ExitIncomplete:
+		return "a rule could not be fully evaluated (see coverage gaps; --allow-incomplete-coverage accepts this)"
+	}
+	return "nothing fails the run (no open finding at or above --fail-on, no coverage gap that counts)"
+}
+
+func exitColor(code int) string {
+	switch code {
+	case engine.ExitFindings:
+		return "31"
+	case engine.ExitIncomplete:
+		return "33"
+	}
+	return "32"
+}

@@ -4,20 +4,95 @@ Offline static security analyzer for **Azure Pipelines YAML**. Companion of
 [adoscope](https://github.com/cescomar/adoscope): adoscope audits the configuration of an
 Azure DevOps organization, adotaint audits the code of its pipelines.
 
-**Status: phase 2. No release yet.** `scan` works end to end and reports YML001 and YML002
-as JSON; SARIF, the console report, baselines and suppressions arrive in phase 3. The design
-is in [SPEC.md](SPEC.md), the rule catalog in [docs/rules.md](docs/rules.md), the test corpus
-in [testdata/cases](testdata/cases).
+It reads a repository checkout, expands templates from the same repository with every
+conditional branch, and reports:
+
+| Rule | Severity | What |
+|---|---|---|
+| [YML001](docs/rules.md#yml001) | High | An untrusted predefined variable (branch name, commit message, author, PR source branch) expanded with `$(...)` into an inline script or shell-parsed arguments: command injection by whoever can push a branch or write a commit message |
+| [YML002](docs/rules.md#yml002) | Medium | A `checkout` with `persistCredentials: true`: the job token stays in `.git/config` for every later step |
+
+What it cannot analyze (a template in another repository, a dynamic structure, an unknown task
+version) is reported as a coverage gap, never as clean. No network access, no execution, and
+no script text, values or expressions from your files in any output.
+
+The design is in [SPEC.md](SPEC.md), the rule catalog in [docs/rules.md](docs/rules.md), the
+JSON report schema in [docs/schema](docs/schema/report.schema.json).
+
+## Install
+
+Download an archive from the [releases](https://github.com/cescomar/adotaint/releases), or:
 
 ```
-go run ./cmd/adotaint scan --root path/to/repo              # discover pipelines, JSON on stdout
-go run ./cmd/adotaint scan --root repo azure-pipelines.yml   # explicit entry points
-go run ./cmd/adotaint scan --json report.json --fail-on Medium
-go run ./cmd/adotaint rules --config my.yml                 # validate a config, show its effect
+go install github.com/cescomar/adotaint/cmd/adotaint@latest
 ```
 
-Exit codes: 0 ok, 1 findings at or above `--fail-on` (default High), 2 incomplete coverage
-(a rule could not analyze everything; never reported as clean), 3 error.
+## Usage
+
+```
+adotaint scan                                   # discover pipelines under the current directory
+adotaint scan --root repo azure-pipelines.yml   # explicit entry points
+adotaint scan --sarif adotaint.sarif --json adotaint.json   # console plus files
+adotaint scan --format sarif --output adotaint.sarif        # only SARIF
+adotaint scan --fail-on Medium
+adotaint rules --config adotaint.yml            # validate a config, show its effect
+```
+
+Exit codes: 0 ok, 1 an open finding at or above `--fail-on` (default High), 2 incomplete
+coverage (a rule could not analyze everything; `--allow-incomplete-coverage` accepts it),
+3 error. A real finding always wins over a coverage gap.
+
+## Adopting it on an existing repository
+
+1. Write a baseline of today's findings: `adotaint scan --baseline-out adotaint-baseline.json`.
+2. In CI, `adotaint scan --baseline adotaint-baseline.json`: known findings are reported but
+   do not fail the run; new ones do. A finding that disappears counts as **resolved** only if
+   the run could have seen it (same rule parameters, the same entry points fully analyzed);
+   otherwise it is **unverified**.
+3. Accept a reviewed finding with a suppression that expires, in a config file passed with
+   `--config` (never read from the scanned tree, so a pull request cannot silence itself):
+
+```yaml
+suppressions:
+  - rule: YML001
+    fingerprint: <from the JSON or SARIF report>
+    reason: Value validated in the script before use
+    expires: 2027-03-31
+baselineExpires: 2027-06-30   # after this day the baseline accepts nothing
+```
+
+## In Azure Pipelines
+
+Take the config and baseline from a trusted place (the target branch or a template
+repository), not from the pull request being scanned.
+
+```yaml
+steps:
+- script: |
+    curl -sSfL -o adotaint.tar.gz https://github.com/cescomar/adotaint/releases/download/v0.1.0/adotaint_v0.1.0_linux_amd64.tar.gz
+    echo "<sha256 from checksums.txt>  adotaint.tar.gz" | sha256sum -c -
+    tar -xzf adotaint.tar.gz --strip-components=1 adotaint_v0.1.0_linux_amd64/adotaint
+    mkdir -p "$(Build.ArtifactStagingDirectory)/sarif"
+    ./adotaint scan --sarif "$(Build.ArtifactStagingDirectory)/sarif/adotaint.sarif"
+  displayName: adotaint
+# With GitHub Advanced Security for Azure DevOps, publish the results as code scanning alerts:
+- task: AdvancedSecurity-Publish@1
+  condition: always()
+  inputs:
+    SarifsInputDirectory: $(Build.ArtifactStagingDirectory)/sarif
+    Category: adotaint
+```
+
+On GitHub, upload the SARIF file with `github/codeql-action/upload-sarif`.
+
+## Verifying a release
+
+Each release ships `checksums.txt`, a CycloneDX SBOM and a build provenance attestation.
+
+```sh
+sha256sum -c checksums.txt --ignore-missing   # macOS: shasum -a 256 -c checksums.txt --ignore-missing
+gh attestation verify adotaint_v0.1.0_linux_amd64.tar.gz --repo cescomar/adotaint
+```
 
 ## License
 

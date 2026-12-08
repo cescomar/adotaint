@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"runtime"
 	"time"
 
 	"github.com/cescomar/adotaint/internal/config"
@@ -17,14 +18,19 @@ import (
 	"github.com/cescomar/adotaint/internal/source"
 )
 
-const scanUsage = "Usage: adotaint scan [--root DIR] [ENTRY ...] [--config FILE] [--json FILE] [--fail-on SEVERITY] [--allow-incomplete-coverage] [--repository-id ID] [--project-id ID] [--revision SHA]"
+const scanUsage = "Usage: adotaint scan [--root DIR] [ENTRY ...] [--config FILE] [--format console|json|sarif] [--output FILE] [--json FILE] [--sarif FILE] [--baseline FILE] [--baseline-out FILE] [--fail-on SEVERITY] [--allow-incomplete-coverage] [--repository-id ID] [--project-id ID] [--revision SHA]"
 
 func runScan(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("scan", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	root := fs.String("root", ".", "repository checkout to scan")
 	configPath := fs.String("config", "", "config file (never read from the scanned tree unless named here)")
-	jsonPath := fs.String("json", "", "write the JSON report to this file instead of stdout")
+	format := fs.String("format", "console", "report format on stdout (or --output): console, json or sarif")
+	outputPath := fs.String("output", "", "write the --format report to this file instead of stdout")
+	jsonPath := fs.String("json", "", "also write the JSON report to this file")
+	sarifPath := fs.String("sarif", "", "also write a SARIF 2.1.0 report to this file")
+	baselinePath := fs.String("baseline", "", "baseline file (from --baseline-out): known findings do not fail the run")
+	baselineOut := fs.String("baseline-out", "", "write the findings of this run as a baseline file")
 	failOn := fs.String("fail-on", "High", "lowest severity that fails the run: Critical, High, Medium, Low, Info or None")
 	allowIncomplete := fs.Bool("allow-incomplete-coverage", false, "do not exit 2 when a rule is Partial, NotEvaluated or Error")
 	repositoryID := fs.String("repository-id", "", "Azure Repos repository id (label for reports)")
@@ -56,8 +62,32 @@ func runScan(args []string, stdout, stderr io.Writer) int {
 			return fail(stderr, "%s", err)
 		}
 	}
-	if set["json"] && *jsonPath == "" {
-		return fail(stderr, "adotaint scan: --json needs a file")
+	for _, name := range []string{"output", "json", "sarif", "baseline", "baseline-out"} {
+		if set[name] && fs.Lookup(name).Value.String() == "" {
+			return fail(stderr, "adotaint scan: --%s needs a file", name)
+		}
+	}
+	writeFormat, ok := map[string]func(io.Writer, report.Report) error{
+		"json":  report.WriteJSON,
+		"sarif": report.WriteSARIF,
+		"console": func(w io.Writer, r report.Report) error {
+			return report.WriteConsole(w, r, report.ConsoleOptions{Color: *outputPath == "" && colorTerminal(stdout), FailOn: threshold, Exit: exitCode(r, threshold, *allowIncomplete)})
+		},
+	}[*format]
+	if !ok {
+		return fail(stderr, "adotaint scan: invalid --format %q (expected console, json or sarif)", *format)
+	}
+	var baseline *report.Baseline
+	if *baselinePath != "" {
+		data, err := os.ReadFile(*baselinePath)
+		if err == nil {
+			var b report.Baseline
+			b, err = report.ReadBaseline(data)
+			baseline = &b
+		}
+		if err != nil {
+			return fail(stderr, "adotaint scan: baseline %q: %s", *baselinePath, err)
+		}
 	}
 	if len(entries) == 0 {
 		entries = cfg.EntryPoints
@@ -103,19 +133,84 @@ func runScan(args []string, stdout, stderr io.Writer) int {
 		})
 	}
 
-	var buf bytes.Buffer
-	if err := report.WriteJSON(&buf, rep); err != nil {
-		return fail(stderr, "adotaint scan: %s", err)
+	today := report.Today()
+	report.Suppress(&rep, cfg.Suppressions, today)
+	if baseline != nil {
+		sum, err := report.ApplyBaseline(&rep, *baseline, cfg.BaselineExpires, today)
+		if err != nil {
+			return fail(stderr, "adotaint scan: baseline %q: %s", *baselinePath, err)
+		}
+		switch {
+		case sum.Expired:
+			fmt.Fprintln(stderr, report.LogSafe(fmt.Sprintf("adotaint scan: warning: the baseline expired on %s (baselineExpires): the findings it accepted count as new again. Review them, then write a new baseline with --baseline-out.", *sum.Expires)))
+		case cfg.BaselineExpires != nil && cfg.BaselineExpires.Sub(today) <= 14*24*time.Hour:
+			fmt.Fprintln(stderr, report.LogSafe(fmt.Sprintf("adotaint scan: warning: the baseline expires on %s (baselineExpires): after that its findings count as new.", *sum.Expires)))
+		}
 	}
-	if *jsonPath != "" {
-		err = os.WriteFile(*jsonPath, buf.Bytes(), 0o644)
-	} else {
-		_, err = stdout.Write(buf.Bytes())
+	for _, s := range rep.Suppressions {
+		if s.State != report.SuppressionExpired {
+			continue
+		}
+		for _, f := range rep.Findings {
+			if f.RuleID == s.Rule && f.Fingerprint == s.Fingerprint && !f.Suppressed {
+				fmt.Fprintln(stderr, report.LogSafe(fmt.Sprintf("adotaint scan: warning: suppression of %s %s expired on %s: its finding is reported again.", s.Rule, s.Fingerprint, s.Expires)))
+			}
+		}
 	}
-	if err != nil {
-		return fail(stderr, "adotaint scan: cannot write the report: %s", err)
+
+	outputs := []struct {
+		path  string
+		write func(io.Writer, report.Report) error
+	}{
+		{*jsonPath, report.WriteJSON},
+		{*sarifPath, report.WriteSARIF},
+		{*baselineOut, func(w io.Writer, r report.Report) error { return report.WriteBaseline(w, report.NewBaseline(r)) }},
+		{*outputPath, writeFormat},
 	}
-	return engine.ExitCode(res.Findings, res.Rules, threshold, *allowIncomplete)
+	for _, o := range outputs {
+		if o.path == "" {
+			continue
+		}
+		var buf bytes.Buffer
+		err := o.write(&buf, rep)
+		if err == nil {
+			err = os.WriteFile(o.path, buf.Bytes(), 0o644)
+		}
+		if err != nil {
+			return fail(stderr, "adotaint scan: cannot write %q: %s", o.path, err)
+		}
+	}
+	if *outputPath == "" {
+		if err := writeFormat(stdout, rep); err != nil {
+			return fail(stderr, "adotaint scan: cannot write the report: %s", err)
+		}
+	}
+	return exitCode(rep, threshold, *allowIncomplete)
+}
+
+// exitCode of a finished report: suppressions and the baseline are applied (SPEC §4).
+func exitCode(r report.Report, threshold rules.Severity, allowIncomplete bool) int {
+	results := make([]engine.RuleResult, len(r.Rules))
+	for i, rule := range r.Rules {
+		results[i] = engine.RuleResult{ID: rule.ID, Status: rule.Status}
+	}
+	return engine.ExitCode(r.Findings, results, threshold, allowIncomplete)
+}
+
+// colorTerminal: ANSI colors only on a terminal, never with NO_COLOR (https://no-color.org).
+func colorTerminal(w io.Writer) bool {
+	if v, set := os.LookupEnv("NO_COLOR"); set && v != "" {
+		return false
+	}
+	if runtime.GOOS == "windows" {
+		return false // ponytail: legacy consoles print raw escapes; enable VT mode if colors are wanted there
+	}
+	f, ok := w.(*os.File)
+	if !ok {
+		return false
+	}
+	info, err := f.Stat()
+	return err == nil && info.Mode()&os.ModeCharDevice != 0
 }
 
 // parseInterleaved accepts flags before and after entry points; after `--` everything is an

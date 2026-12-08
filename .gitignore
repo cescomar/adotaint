@@ -11,3 +11,4 @@ facts*.json
 baseline*.json
 *.sarif
 !testdata/**
+!docs/schema/*.json

@@ -97,7 +97,7 @@ func TestGoldenCases(t *testing.T) {
 			if err := json.Unmarshal(data, &want); err != nil {
 				t.Fatal(err)
 			}
-			args := []string{"scan", "--root", filepath.Join(dir, "repo")}
+			args := []string{"scan", "--format", "json", "--root", filepath.Join(dir, "repo")}
 			if want.Args != nil {
 				args = append(args, want.Args.EntryPoints...)
 			}
@@ -110,6 +110,7 @@ func TestGoldenCases(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &got); err != nil {
 				t.Fatalf("report is not JSON: %v\n%s", err, stdout.String())
 			}
+			validateReport(t, stdout.Bytes())
 			if want.ExitCode != nil && code != *want.ExitCode {
 				t.Errorf("exit code %d, want %d", code, *want.ExitCode)
 			}

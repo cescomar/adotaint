@@ -5,8 +5,24 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-08
+
+First release.
+
 ### Added
 
+- Reports: console (default; grouped by severity and rule, coverage gaps, suppressions to
+  review, summary with the exit reason; colors only on a terminal and never with `NO_COLOR`),
+  JSON (`--format json`, `--json FILE`, schema in `docs/schema/report.schema.json`) and SARIF
+  2.1.0 (`--format sarif`, `--sarif FILE`) for GitHub code scanning and GitHub Advanced
+  Security for Azure DevOps. `--output FILE` writes the `--format` report to a file.
+- Baselines: `--baseline-out` writes one, `--baseline` accepts its findings as known debt.
+  A finding that disappears is Resolved only when the run could have seen it, otherwise
+  Unverified; a baseline of another repository is an error; `baselineExpires` ends it.
+- Suppressions by fingerprint in the config, with a reason and an expiry date; each is
+  reported as Active, Expired or Unmatched.
+- Release pipeline: archives for Linux, macOS and Windows on amd64 and arm64, checksums, a
+  CycloneDX SBOM and build provenance attestations; OpenSSF Scorecard.
 - Build specification (`SPEC.md`) and hand-written golden test corpus (`testdata/cases`).
 - Rule catalog for YML001 and YML002 (metadata, parameters, validation), `adotaint rules`
   (text, JSON, Markdown) and generated `docs/rules.md`.

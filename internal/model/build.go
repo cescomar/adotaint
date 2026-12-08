@@ -206,7 +206,7 @@ func (b *Builder) model(run *Run, entry string) {
 	e.useFile(f)
 	e.stack = []string{entry}
 	e.pipeline(f)
-	cov := EntryCoverage{Path: entry, Status: Evaluated}
+	cov := EntryCoverage{Path: entry, Status: Evaluated, Files: e.files}
 	for r := range e.reasons {
 		cov.Reasons = append(cov.Reasons, r)
 	}

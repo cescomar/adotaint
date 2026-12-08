@@ -111,8 +111,8 @@ internal/model/         pipeline model, template resolution, expression blocks
 internal/rules/         one file per rule (yml001.go ...), registry
 internal/engine/        runner, status, coverage
 internal/config/        config file, flags, validation
-internal/baseline/      baseline read/write and comparison
-internal/report/        console, json, sarif, facts; log sanitizer
+internal/report/        console, json, sarif, baseline, suppressions, facts; log sanitizer
+docs/schema/            JSON Schema of the report (checked against every golden case)
 testdata/cases/<RULE>/<case>/   input tree + expected.json (golden)
 docs/rules.md           generated from rule metadata (a test fails when stale)
 SPEC.md README.md CHANGELOG.md SECURITY.md LICENSE (MIT)
@@ -123,7 +123,7 @@ SPEC.md README.md CHANGELOG.md SECURITY.md LICENSE (MIT)
 ```
 adotaint scan [--root DIR] [ENTRY ...]
              [--config FILE] [--format console|json|sarif] [--output FILE]
-             [--sarif FILE] [--json FILE] [--facts FILE]
+             [--sarif FILE] [--json FILE] [--facts FILE]   # --facts: phase 4
              [--baseline FILE] [--baseline-out FILE]
              [--fail-on Critical|High|Medium|Low|Info|None] [--allow-incomplete-coverage]
              [--repository-id ID] [--project-id ID] [--revision SHA]
@@ -132,9 +132,10 @@ adotaint version
 ```
 
 - `--root` defaults to the current directory. `ENTRY` paths are relative to the root.
-- Multiple outputs in one run are allowed (`--sarif`, `--json`, `--facts` together with the
-  console). Until the console report exists (phase 3), the JSON report goes to stdout when
-  `--json` is not given. Flags may come before or after the entry points.
+- Multiple outputs in one run are allowed: `--format` (default `console`) goes to stdout, or
+  to `--output FILE`; `--json`, `--sarif`, `--baseline-out` (and `--facts`) write files in
+  the same run. An empty file argument, an unknown format, an unreadable or malformed
+  baseline are exit 3. Flags may come before or after the entry points; `--` ends them.
 - `--repository-id`, `--project-id`, `--revision` identify the repository for the facts file
   and the baseline (§9, §10.3). When absent and adotaint runs in Azure Pipelines on an Azure
   Repos Git repository (`BUILD_REPOSITORY_PROVIDER=TfsGit`), they default to
@@ -536,8 +537,10 @@ limits:
 
 - Unknown keys, rule ids and parameter names are errors (exit 3): a typo must not silently
   fall back to defaults. Parameter types follow the default; `Validate` checks meaning.
-- Severities use exact spelling. Suppressions need `fingerprint`, `reason`, `expires`; they
-  are reported as `Active`, `Expired` or `Unmatched`.
+- Severities use exact spelling. Suppressions need `rule`, `fingerprint`, `reason`,
+  `expires`; one matches the findings with that rule and fingerprint and is valid through its
+  expiry day (UTC). Each is reported as `Active` (matched), `Expired` (its findings count
+  again; a warning on stderr) or `Unmatched` (nothing to suppress: fixed, or a wrong entry).
 - CLI flags override config values. Recommended CI usage: the config file comes from a
   trusted location (the target branch or the pipeline's own template repository), not from
   the pull request's head.
@@ -683,14 +686,17 @@ path difference, template reached by two entry points, order of entry points irr
 (`root` as a label only — never an absolute path, which leaks user names —,
 `repository` as in §9, `entryPointSource`), `entryPoints` with coverage status and reasons
 (the one canonical list), `rules` (id, effective parameters, severity, status, reasons,
-message), `findings`. Set-like lists (reasons, entry points of a finding) are sorted and
-distinct. Phase 3 adds `suppressions` with state, the `baseline` summary when `--baseline` is
-used, and the published JSON Schema in `docs/schema/`.
+message), `findings`, `suppressions` (rule, fingerprint, reason, expires, state, in config
+order) and `baseline` (`new`, `existing`, `resolved`, `unverified`, `expires`, `expired`;
+`null` without `--baseline`). Set-like lists (reasons, entry points of a finding) are sorted
+and distinct. Schema: `docs/schema/report.schema.json`, checked against every golden case.
 
 ### 10.4 Baseline
 
 `--baseline-out` writes `kind: Baseline` with `scope`, `rules` (id, parameters) and findings
-(ruleId, file, key, fingerprint, entryPoints, suppressed) only.
+(ruleId, file, key, fingerprint, entryPoints, suppressed) only. `--baseline` accepts only
+such a file (tool, kind, schemaVersion and every finding's fields are checked; anything else
+is exit 3).
 
 `--baseline FILE` marks known findings `inBaseline` and reports `New`, `Existing`,
 `Resolved`, `Unverified`. A baseline finding that is gone is **Resolved** only if:
@@ -703,23 +709,33 @@ used, and the published JSON Schema in `docs/schema/`.
 - the rule is `Evaluated` and its effective parameters equal those in the baseline.
 
 Otherwise it is **Unverified**. The revision is provenance, not identity: two consecutive
-commits are comparable. `baselineExpires` works as in adoscope.
+commits are comparable. Findings that were suppressed in the baseline are not accepted debt
+(they come back when their suppression ends). `New + Existing` are the open (unsuppressed)
+findings. `baselineExpires` works as in adoscope: valid through that day, then nothing is
+accepted (every finding is new again) and stderr says so; within 14 days stderr warns.
 
 ### 10.5 SARIF 2.1.0
 
 One rule per rule id, one result per finding, `partialFingerprints["adotaint/v1"]`,
 `physicalLocation.artifactLocation.uri` = repository-relative path with
 `uriBaseId: "%SRCROOT%"`, `region.startLine/startColumn` with `columnKind:
-"utf16CodeUnits"` on the run, `baselineState` with a baseline,
-`security-severity` on rules (same mapping as adoscope), coverage gaps as warning
-notifications whose messages are reason codes and paths only. Must be accepted by GitHub
-code scanning and by GitHub Advanced Security for Azure DevOps.
+"utf16CodeUnits"` on the run, `baselineState` (`new`/`unchanged`) with a baseline, a
+suppressed finding as `suppressions: [{kind: external, status: accepted, justification}]`,
+`security-severity` and level from the effective severity (same mapping as adoscope:
+Critical 9.5, High 8.0, Medium 5.5, Low 3.0, Info 1.0; High and above `error`, Medium
+`warning`, else `note`), disabled rules with `enabled: false`, coverage gaps (rules and entry
+points not Evaluated) as warning notifications whose messages are reason codes and paths
+only, a rule in Error as an error notification with `executionSuccessful: false`. Must be
+accepted by GitHub code scanning and by GitHub Advanced Security for Azure DevOps
+(`AdvancedSecurity-Publish@1`).
 
 ### 10.6 Console
 
-Grouped by severity then rule; one line per finding `file:line: detail`; coverage gaps;
-suppression states; summary line with counts and exit reason. Colors only on a TTY and never
-when `NO_COLOR` is set. All file-derived text through the log sanitizer (§2.4).
+Grouped by severity then rule; one line per open finding `file:line:column: detail`
+(`(baseline)` when known), the fix once per rule; coverage gaps; suppressions to review;
+summary line with counts and the exit reason. Suppressed findings are counted, not listed.
+Colors only on a terminal, never when `NO_COLOR` is set, and not on Windows (legacy consoles
+print raw escapes). All lines through the log sanitizer (§2.4) before colors are added.
 
 ## 11. Testing
 
@@ -805,7 +821,9 @@ Stop after each phase for review.
    model, so `scan` never reports a rule as evaluated without running it. Golden harness (31
    cases, end to end), exit codes on the built binary, canaries, trust-boundary, limit and
    fuzz tests.
-3. **SARIF + console + baseline + suppressions.** Release v0.1.0.
+3. **SARIF + console + baseline + suppressions** — done 2026-12-08: reports, baseline and
+   suppressions end to end, JSON Schema, release workflow (archives, checksums, SBOM,
+   provenance), Scorecard. Release v0.1.0 when tagged.
 4. **Facts file**, then the adoscope side (§9) in the adoscope repository. `--repository
    alias=DIR`.
 5. **Backlog rules** (§7.4), one at a time, each with fixtures first.

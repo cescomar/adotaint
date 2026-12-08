@@ -50,17 +50,22 @@ type Report struct {
 	EntryPoints   []engine.EntryPoint `json:"entryPoints"`
 	Rules         []RuleEntry         `json:"rules"`
 	Findings      []rules.Finding     `json:"findings"`
+	Suppressions  []SuppressionState  `json:"suppressions"`
+	Baseline      *BaselineSummary    `json:"baseline"` // null without --baseline
 }
 
-// WriteJSON writes the report deterministically: entry points, rules and findings sorted,
-// set-like lists (reasons, entry points of a finding) sorted and distinct, empty lists as []
-// (never null), time in UTC seconds. The caller's report is not modified.
+// WriteJSON writes the report deterministically (see normalized).
 //
 // The JSON may be printed to a CI log, where '##vso[' or '##[' inside a string would still be
 // a logging command (the agent matches anywhere in the line): every '##' is written as
 // '#\u0023', which decodes to the same value. JSON never puts '::' at the start of a line,
 // and encoding/json already escapes control characters and U+2028/U+2029.
-func WriteJSON(w io.Writer, r Report) error {
+func WriteJSON(w io.Writer, r Report) error { return encode(w, normalized(r)) }
+
+// normalized is the order every output uses: entry points, rules and findings sorted,
+// set-like lists (reasons, entry points of a finding) sorted and distinct, empty lists as []
+// (never null), time in UTC seconds. The caller's report is not modified.
+func normalized(r Report) Report {
 	r.GeneratedAt = r.GeneratedAt.UTC().Truncate(time.Second)
 	r.EntryPoints = slices.Clone(r.EntryPoints)
 	for i := range r.EntryPoints {
@@ -81,13 +86,18 @@ func WriteJSON(w io.Writer, r Report) error {
 		r.Findings[i].EntryPoints = sortedSet(r.Findings[i].EntryPoints)
 	}
 	engine.SortFindings(r.Findings)
-	r.EntryPoints, r.Rules, r.Findings = nonNil(r.EntryPoints), nonNil(r.Rules), nonNil(r.Findings)
+	r.EntryPoints, r.Rules, r.Findings, r.Suppressions = nonNil(r.EntryPoints), nonNil(r.Rules), nonNil(r.Findings), nonNil(r.Suppressions)
+	return r
+}
 
+// encode writes indented JSON without HTML escaping, with every '##' written as '#\u0023'
+// so that no string can be a CI logging command when the file is printed (SPEC §2.4).
+func encode(w io.Writer, v any) error {
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)
 	enc.SetEscapeHTML(false)
 	enc.SetIndent("", "  ")
-	if err := enc.Encode(r); err != nil {
+	if err := enc.Encode(v); err != nil {
 		return err
 	}
 	_, err := w.Write(bytes.ReplaceAll(buf.Bytes(), []byte("##"), []byte(`#\u0023`)))

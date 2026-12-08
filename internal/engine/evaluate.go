@@ -25,7 +25,7 @@ type Result struct {
 func Evaluate(run *model.Run, catalog []rules.Rule, settings func(rules.Rule) RuleSettings) Result {
 	res := Result{}
 	for _, c := range run.Entries {
-		res.EntryPoints = append(res.EntryPoints, EntryPoint{Path: c.Path, Status: Coverage(c.Status), Reasons: c.Reasons})
+		res.EntryPoints = append(res.EntryPoints, EntryPoint{Path: c.Path, Status: Coverage(c.Status), Reasons: c.Reasons, Files: c.Files})
 	}
 	for _, r := range catalog {
 		s := settings(r)

@@ -34,11 +34,12 @@ const (
 	ReasonDiscoveryIncomplete    = "DiscoveryIncomplete"
 )
 
-// EntryCoverage is the coverage of one entry point.
+// EntryCoverage is the coverage of one entry point and the files it reached.
 type EntryCoverage struct {
 	Path    string
 	Status  string
 	Reasons []string
+	Files   map[string]bool
 }
 
 // Run is the model of one scan.

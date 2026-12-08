@@ -1,0 +1,137 @@
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+)
+
+const unsafePipeline = "steps:\n- bash: echo $(Build.SourceBranchName)\n"
+
+func writeFile(t *testing.T, path, content string) string {
+	t.Helper()
+	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+// scanJSON runs scan with --format json and returns the exit code, the report and stderr.
+func scanJSON(t *testing.T, args ...string) (int, map[string]any, string) {
+	t.Helper()
+	var stdout, stderr bytes.Buffer
+	code := run(append([]string{"scan", "--format", "json"}, args...), &stdout, &stderr)
+	var rep map[string]any
+	if code != 3 {
+		if err := json.Unmarshal(stdout.Bytes(), &rep); err != nil {
+			t.Fatalf("%v: %v\n%s", args, err, stdout.String())
+		}
+		validateReport(t, stdout.Bytes())
+	}
+	return code, rep, stderr.String()
+}
+
+func TestBaselineEndToEnd(t *testing.T) {
+	root, dir := t.TempDir(), t.TempDir()
+	writeFile(t, filepath.Join(root, "azure-pipelines.yml"), unsafePipeline)
+	writeFile(t, filepath.Join(root, "b.yml"), "steps:\n- bash: echo safe\n")
+	baseline := filepath.Join(dir, "baseline.json")
+
+	if code, _, stderr := scanJSON(t, "--root", root, "--repository-id", "repo-a", "--baseline-out", baseline); code != 1 {
+		t.Fatalf("first run: exit %d %s", code, stderr)
+	}
+	code, rep, _ := scanJSON(t, "--root", root, "--repository-id", "repo-a", "--baseline", baseline)
+	summary := rep["baseline"].(map[string]any)
+	if code != 0 || summary["existing"] != 1.0 || summary["new"] != 0.0 || !rep["findings"].([]any)[0].(map[string]any)["inBaseline"].(bool) {
+		t.Fatalf("known finding failed the run: exit %d %v", code, summary)
+	}
+	if code, _, _ := scanJSON(t, "--root", root, "--repository-id", "repo-b", "--baseline", baseline); code != 3 {
+		t.Errorf("baseline of another repository: exit %d", code)
+	}
+
+	// Gone, but only b.yml was scanned: not proof of a fix.
+	_, rep, _ = scanJSON(t, "--root", root, "--baseline", baseline, "b.yml")
+	if s := rep["baseline"].(map[string]any); s["unverified"] != 1.0 || s["resolved"] != 0.0 {
+		t.Errorf("narrower scan counted as resolved: %v", s)
+	}
+	writeFile(t, filepath.Join(root, "azure-pipelines.yml"), "steps:\n- bash: echo \"$BUILD_SOURCEBRANCHNAME\"\n")
+	_, rep, _ = scanJSON(t, "--root", root, "--baseline", baseline)
+	if s := rep["baseline"].(map[string]any); s["resolved"] != 1.0 || s["unverified"] != 0.0 {
+		t.Errorf("fixed finding not resolved: %v", s)
+	}
+
+	writeFile(t, filepath.Join(dir, "broken.json"), `{"tool":"adotaint","kind":"Baseline","schemaVersion":1,"findings":[{"ruleId":"YML001"}]}`)
+	if code, _, _ := scanJSON(t, "--root", root, "--baseline", filepath.Join(dir, "broken.json")); code != 3 {
+		t.Errorf("malformed baseline: exit %d", code)
+	}
+}
+
+func TestSuppressionsEndToEnd(t *testing.T) {
+	root, dir := t.TempDir(), t.TempDir()
+	writeFile(t, filepath.Join(root, "azure-pipelines.yml"), unsafePipeline)
+	_, rep, _ := scanJSON(t, "--root", root)
+	fp := rep["findings"].([]any)[0].(map[string]any)["fingerprint"].(string)
+
+	for expires, want := range map[string]struct {
+		code  int
+		state string
+	}{"2999-12-31": {0, "Active"}, "2000-01-01": {1, "Expired"}} {
+		cfg := writeFile(t, filepath.Join(dir, "c.yml"), "suppressions:\n- rule: YML001\n  fingerprint: "+fp+"\n  reason: reviewed\n  expires: "+expires+"\n")
+		code, rep, stderr := scanJSON(t, "--root", root, "--config", cfg)
+		state := rep["suppressions"].([]any)[0].(map[string]any)["state"]
+		if code != want.code || state != want.state {
+			t.Errorf("expires %s: exit %d state %v, want %d %s", expires, code, state, want.code, want.state)
+		}
+		if want.state == "Expired" && !strings.Contains(stderr, "expired on 2000-01-01") {
+			t.Errorf("no warning for an expired suppression: %q", stderr)
+		}
+	}
+
+	// An expired entry next to its renewal: the finding stays suppressed, so no warning.
+	entry := "- rule: YML001\n  fingerprint: " + fp + "\n  reason: reviewed\n  expires: "
+	cfg := writeFile(t, filepath.Join(dir, "c.yml"), "suppressions:\n"+entry+"2000-01-01\n"+entry+"2999-12-31\n")
+	if code, _, stderr := scanJSON(t, "--root", root, "--config", cfg); code != 0 || strings.Contains(stderr, "reported again") {
+		t.Errorf("renewed suppression: exit %d, stderr %q", code, stderr)
+	}
+}
+
+func TestOutputFormats(t *testing.T) {
+	root := filepath.Join("..", "..", "testdata", "cases", "YML001", "01-bash-source-branch-name", "repo")
+	dir := t.TempDir()
+	runs := make([][3]string, 2)
+	for i := range runs {
+		var stdout, stderr bytes.Buffer
+		js, sarif := filepath.Join(dir, "r.json"), filepath.Join(dir, "r.sarif")
+		if code := run([]string{"scan", "--root", root, "--json", js, "--sarif", sarif}, &stdout, &stderr); code != 1 {
+			t.Fatalf("exit %d: %s", code, stderr.String())
+		}
+		j, _ := os.ReadFile(js)
+		s, _ := os.ReadFile(sarif)
+		runs[i] = [3]string{stdout.String(), string(j), string(s)}
+	}
+	generated := regexp.MustCompile(`"generatedAt": "[^"]*"`)
+	for i, name := range []string{"console", "json", "sarif"} {
+		a, b := generated.ReplaceAllString(runs[0][i], ""), generated.ReplaceAllString(runs[1][i], "")
+		if a != b {
+			t.Errorf("%s differs between two runs", name)
+		}
+	}
+	if !strings.Contains(runs[0][0], "azure-pipelines.yml:8:24:") || !strings.Contains(runs[0][2], `"adotaint/v1"`) {
+		t.Errorf("console or SARIF content:\n%s\n%s", runs[0][0], runs[0][2])
+	}
+
+	out := filepath.Join(dir, "out.sarif")
+	var stdout, stderr bytes.Buffer
+	if code := run([]string{"scan", "--root", root, "--format", "sarif", "--output", out}, &stdout, &stderr); code != 1 || stdout.Len() != 0 {
+		t.Errorf("--output: exit %d, stdout %q", code, stdout.String())
+	}
+	for _, args := range [][]string{{"--format", "html"}, {"--output="}, {"--sarif="}, {"--baseline", filepath.Join(dir, "missing.json")}} {
+		if code := run(append([]string{"scan", "--root", root}, args...), &stdout, &stderr); code != 3 {
+			t.Errorf("%v: exit %d", args, code)
+		}
+	}
+}

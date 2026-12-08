@@ -17,11 +17,13 @@ const (
 	CoverageNotEvaluated Coverage = "NotEvaluated"
 )
 
-// EntryPoint is one pipeline definition file and its coverage.
+// EntryPoint is one pipeline definition file and its coverage. Files are the repository files
+// it reached (internal: a baseline finding is proven gone only where it could have been seen).
 type EntryPoint struct {
-	Path    string   `json:"path"`
-	Status  Coverage `json:"status"`
-	Reasons []string `json:"reasons"`
+	Path    string          `json:"path"`
+	Status  Coverage        `json:"status"`
+	Reasons []string        `json:"reasons"`
+	Files   map[string]bool `json:"-"`
 }
 
 // Status of a rule in a report.

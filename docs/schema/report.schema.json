@@ -1,0 +1,140 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/cescomar/adotaint/blob/main/docs/schema/report.schema.json",
+  "title": "adotaint JSON report, schemaVersion 1",
+  "description": "Written by `adotaint scan --format json` or `--json FILE` (SPEC.md §10). Lists are never null; set-like lists are sorted and distinct.",
+  "type": "object",
+  "required": ["tool", "schemaVersion", "version", "generatedAt", "scope", "entryPoints", "rules", "findings", "suppressions", "baseline"],
+  "additionalProperties": false,
+  "properties": {
+    "tool": { "enum": ["adotaint"] },
+    "schemaVersion": { "enum": [1] },
+    "version": { "type": "string" },
+    "generatedAt": { "type": "string", "format": "date-time" },
+    "scope": {
+      "type": "object",
+      "required": ["root", "repository", "entryPointSource"],
+      "additionalProperties": false,
+      "properties": {
+        "root": { "type": "string", "description": "Directory name only, never an absolute path." },
+        "repository": {
+          "type": "object",
+          "required": ["provider", "projectId", "repositoryId", "revision"],
+          "additionalProperties": false,
+          "properties": {
+            "provider": { "type": ["string", "null"] },
+            "projectId": { "type": ["string", "null"] },
+            "repositoryId": { "type": ["string", "null"] },
+            "revision": { "type": ["string", "null"] }
+          }
+        },
+        "entryPointSource": { "enum": ["Explicit", "Discovered"] }
+      }
+    },
+    "entryPoints": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["path", "status", "reasons"],
+        "additionalProperties": false,
+        "properties": {
+          "path": { "type": "string" },
+          "status": { "enum": ["Evaluated", "Partial", "NotEvaluated"] },
+          "reasons": { "$ref": "#/$defs/strings" }
+        }
+      }
+    },
+    "rules": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "severity", "parameters", "status", "reasons", "message"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string" },
+          "severity": { "$ref": "#/$defs/severity" },
+          "parameters": { "type": "object" },
+          "status": { "enum": ["Evaluated", "Partial", "NotEvaluated", "Error", "Disabled"] },
+          "reasons": { "$ref": "#/$defs/strings" },
+          "message": { "type": "string" }
+        }
+      }
+    },
+    "findings": { "type": "array", "items": { "$ref": "#/$defs/finding" } },
+    "suppressions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["rule", "fingerprint", "reason", "expires", "state"],
+        "additionalProperties": false,
+        "properties": {
+          "rule": { "type": "string" },
+          "fingerprint": { "type": "string" },
+          "reason": { "type": "string" },
+          "expires": { "type": "string", "format": "date" },
+          "state": { "enum": ["Active", "Expired", "Unmatched"] }
+        }
+      }
+    },
+    "baseline": {
+      "description": "Null unless --baseline is used.",
+      "type": ["object", "null"],
+      "required": ["new", "existing", "resolved", "unverified", "expires", "expired"],
+      "additionalProperties": false,
+      "properties": {
+        "new": { "type": "integer" },
+        "existing": { "type": "integer" },
+        "resolved": { "type": "integer" },
+        "unverified": { "type": "integer" },
+        "expires": { "type": ["string", "null"], "format": "date" },
+        "expired": { "type": "boolean" }
+      }
+    }
+  },
+  "$defs": {
+    "strings": { "type": "array", "items": { "type": "string" } },
+    "severity": { "enum": ["Critical", "High", "Medium", "Low", "Info"] },
+    "position": {
+      "type": "object",
+      "required": ["file", "line"],
+      "additionalProperties": false,
+      "properties": { "file": { "type": "string" }, "line": { "type": "integer" } }
+    },
+    "finding": {
+      "type": "object",
+      "required": ["ruleId", "title", "category", "severity", "standards", "entryPoints", "location", "structuralPath", "source", "via", "conditional", "key", "occurrence", "detail", "rationale", "remediation", "fingerprint", "suppressed", "suppressionReason", "inBaseline"],
+      "additionalProperties": false,
+      "properties": {
+        "ruleId": { "type": "string" },
+        "title": { "type": "string" },
+        "category": { "type": "string" },
+        "severity": { "$ref": "#/$defs/severity" },
+        "standards": { "$ref": "#/$defs/strings" },
+        "entryPoints": { "$ref": "#/$defs/strings" },
+        "location": {
+          "type": "object",
+          "required": ["file", "line", "column"],
+          "additionalProperties": false,
+          "properties": {
+            "file": { "type": "string" },
+            "line": { "type": "integer" },
+            "column": { "type": "integer", "description": "1-based, in UTF-16 code units." }
+          }
+        },
+        "structuralPath": { "type": "string" },
+        "source": { "type": ["string", "null"] },
+        "via": { "type": ["string", "null"] },
+        "conditional": { "anyOf": [{ "$ref": "#/$defs/position" }, { "type": "null" }] },
+        "key": { "type": "string" },
+        "occurrence": { "type": "integer" },
+        "detail": { "type": "string" },
+        "rationale": { "type": "string" },
+        "remediation": { "type": "string" },
+        "fingerprint": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "suppressed": { "type": "boolean" },
+        "suppressionReason": { "type": ["string", "null"] },
+        "inBaseline": { "type": "boolean" }
+      }
+    }
+  }
+}
