@@ -1,0 +1,13 @@
+parameters:
+- name: pre
+  type: stepList
+  default: []
+- name: extra
+  type: stepList
+  default: []
+
+steps:
+- template: inner.yml
+  parameters:
+    pre: ${{ parameters.pre }}
+    extra: ${{ parameters.extra }}

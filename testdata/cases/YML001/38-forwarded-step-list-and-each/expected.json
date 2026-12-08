@@ -1,0 +1,26 @@
+{
+  "description": "Step lists forwarded through a second template (pre: ${{ parameters.pre }}) and inserted with ${{ each s in parameters.extra }} / - ${{ s }}: both reach the steps, located at the caller's bindings; the each block is the conditional of the inserted step.",
+  "exitCode": 1,
+  "entryPoints": [ { "path": "a.yml", "status": "Evaluated", "reasons": [] } ],
+  "rules": {
+    "YML001": { "status": "Evaluated", "reasons": [] },
+    "YML002": { "status": "Evaluated", "reasons": [] }
+  },
+  "findings": [
+    {
+      "ruleId": "YML001", "severity": "High",
+      "file": "a.yml", "line": 8, "column": 18,
+      "structuralPath": "steps[template#0].parameters[pre].steps[prep]",
+      "key": "InlineScript:Build.SourceBranchName", "source": "Build.SourceBranchName",
+      "entryPoints": [ "a.yml" ]
+    },
+    {
+      "ruleId": "YML001", "severity": "High",
+      "file": "a.yml", "line": 11, "column": 25,
+      "structuralPath": "steps[template#0].parameters[extra].steps[more]",
+      "key": "InlineScript:Build.SourceVersionMessage", "source": "Build.SourceVersionMessage",
+      "conditional": { "file": "templates/inner.yml", "line": 11 },
+      "entryPoints": [ "a.yml" ]
+    }
+  ]
+}

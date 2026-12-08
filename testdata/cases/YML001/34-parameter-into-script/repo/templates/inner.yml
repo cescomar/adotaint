@@ -1,0 +1,7 @@
+parameters:
+- name: cmd
+  type: string
+
+steps:
+- script: ${{ parameters.cmd }}
+  name: run

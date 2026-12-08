@@ -18,7 +18,10 @@ versions follow [Semantic Versioning](https://semver.org/).
   from the same repository with every conditional branch, resolves variables per scope and
   inclusion context, and reports YML001 (untrusted predefined variables expanded into
   inline scripts or shell-parsed arguments, through task modes and defaults, with one hop of
-  variable propagation) and YML002 (checkout with persistCredentials) as JSON.
+  variable propagation) and YML002 (checkout with persistCredentials) as JSON. Conditional
+  keys inside steps and task inputs, template parameters and compile-time variables inserted
+  into scripts, forwarded step lists, `each` over step lists and fully qualified task names
+  are followed; what cannot be followed makes the rule Partial.
 - Confined reading: paths cleaned and checked before any I/O, no links or junctions, exact
   file-name case, size, node, file, inclusion and nesting limits; anything not analyzed makes
   the affected rules Partial or NotEvaluated, never clean.

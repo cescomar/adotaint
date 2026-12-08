@@ -1,0 +1,18 @@
+{
+  "description": "AzureCLI@2 scriptArguments are a sink for every scriptType; only the severity depends on it. With a dynamic scriptType the finding is kept at the worst severity (High) and YML001 is Partial (DynamicValue).",
+  "exitCode": 1,
+  "entryPoints": [ { "path": "azure-pipelines.yml", "status": "Evaluated", "reasons": [] } ],
+  "rules": {
+    "YML001": { "status": "Partial", "reasons": [ "DynamicValue" ] },
+    "YML002": { "status": "Evaluated", "reasons": [] }
+  },
+  "findings": [
+    {
+      "ruleId": "YML001", "severity": "High",
+      "file": "azure-pipelines.yml", "line": 15, "column": 30,
+      "structuralPath": "steps[deploy]",
+      "key": "Arguments:Build.SourceBranchName", "source": "Build.SourceBranchName",
+      "entryPoints": [ "azure-pipelines.yml" ]
+    }
+  ]
+}

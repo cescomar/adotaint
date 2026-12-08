@@ -1,0 +1,18 @@
+{
+  "description": "A comment on the block scalar's indicator line contains a macro: it is not part of the value and must not be taken as the location of the real macro.",
+  "exitCode": 1,
+  "entryPoints": [ { "path": "azure-pipelines.yml", "status": "Evaluated", "reasons": [] } ],
+  "rules": {
+    "YML001": { "status": "Evaluated", "reasons": [] },
+    "YML002": { "status": "Evaluated", "reasons": [] }
+  },
+  "findings": [
+    {
+      "ruleId": "YML001", "severity": "High",
+      "file": "azure-pipelines.yml", "line": 7, "column": 10,
+      "structuralPath": "steps[body]",
+      "key": "InlineScript:Build.SourceBranchName", "source": "Build.SourceBranchName",
+      "entryPoints": [ "azure-pipelines.yml" ]
+    }
+  ]
+}

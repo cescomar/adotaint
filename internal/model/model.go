@@ -6,6 +6,7 @@
 package model
 
 import (
+	"regexp"
 	"strings"
 
 	"go.yaml.in/yaml/v3"
@@ -31,7 +32,6 @@ const (
 	ReasonLimitFileCount         = "LimitFileCount"
 	ReasonLimitInclusions        = "LimitInclusions"
 	ReasonDiscoveryIncomplete    = "DiscoveryIncomplete"
-	ReasonNoEntryPoints          = "NoEntryPoints"
 )
 
 // EntryCoverage is the coverage of one entry point.
@@ -61,22 +61,86 @@ type Conditional struct {
 	Line int
 }
 
+// Binding is a value passed to a template parameter (or a parameter's default): where it
+// physically lives, and the parameters visible where it was written.
+type Binding struct {
+	File   *yamlx.File
+	Node   *yaml.Node
+	Path   string // structural path of the value in File
+	Params map[string]*Binding
+}
+
+// maxForwarding bounds chains of `${{ parameters.x }}` forwarded from template to template.
+const maxForwarding = 16
+
+var parameterRef = regexp.MustCompile(`^\$\{\{\s*parameters\.([A-Za-z0-9_]+)\s*\}\}$`)
+
+// Resolve follows a binding whose value is exactly `${{ parameters.y }}` to the caller's
+// binding of y, as compile-time expansion does. It returns nil when the chain ends unbound.
+func Resolve(b *Binding) *Binding {
+	for i := 0; b != nil && i < maxForwarding; i++ {
+		v, ok := yamlx.Scalar(b.Node)
+		m := parameterRef.FindStringSubmatch(strings.TrimSpace(v))
+		if !ok || m == nil {
+			return b
+		}
+		b = b.Params[m[1]]
+	}
+	return nil
+}
+
+// Input is a task input: every value it can take (one per conditional branch).
+type Input struct {
+	Values []yamlx.Entry
+}
+
 // Step is one step as reached from one entry point.
 type Step struct {
 	File        *yamlx.File
 	Node        *yaml.Node
-	Path        string                // structural path in File (SPEC §10.2)
-	Kind        string                // script, bash, pwsh, powershell, checkout, task, download, ...
-	Value       *yaml.Node            // the shorthand value: script text, checkout target, task name
-	Task        string                // task name without version, for task steps
-	TaskMajor   int                   // -1 when the version is not a number
-	Inputs      map[string]*yaml.Node // lowercase input name -> last value
+	Entries     []yamlx.Entry     // the step's keys, conditional branches flattened
+	Path        string            // structural path in File (SPEC §10.2)
+	Kind        string            // script, bash, pwsh, powershell, checkout, task, download, ...
+	Value       *yaml.Node        // the shorthand value: script text, checkout target, task name
+	Task        string            // task name without version, for task steps
+	TaskMajor   int               // -1 when the version is not a number
+	Inputs      map[string]*Input // lowercase input name
 	Conditional *Conditional
 	Scope       *Scope
+	Params      map[string]*Binding // template parameters visible to the step
 }
 
-// Input returns a task input by name, case-insensitively.
-func (s *Step) Input(name string) *yaml.Node { return s.Inputs[strings.ToLower(name)] }
+// Input returns a task input by name, case-insensitively, or nil.
+func (s *Step) Input(name string) *Input { return s.Inputs[strings.ToLower(name)] }
+
+// All returns every value a step key can take: each conditional branch, plus the last
+// unconditional definition (a repeated key keeps its last value, SPEC §6.1).
+func (s *Step) All(key string) []yamlx.Entry {
+	var out []yamlx.Entry
+	last := -1
+	for _, e := range s.Entries {
+		if e.Key.Value != key {
+			continue
+		}
+		if e.Cond == nil {
+			if last >= 0 {
+				out[last] = e
+				continue
+			}
+			last = len(out)
+		}
+		out = append(out, e)
+	}
+	return out
+}
+
+// ConditionalOf returns the condition of an entry if it has one, else the step's.
+func (s *Step) ConditionalOf(e yamlx.Entry) *Conditional {
+	if e.Cond != nil {
+		return &Conditional{File: s.File.Path, Line: e.Cond.Line}
+	}
+	return s.Conditional
+}
 
 // Variable is a variable definition visible in a scope.
 type Variable struct {

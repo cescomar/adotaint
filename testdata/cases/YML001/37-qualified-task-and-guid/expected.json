@@ -1,0 +1,18 @@
+{
+  "description": "A task referenced by its fully qualified name (publisher.extension.contribution.TaskName@N) is the same task; a task referenced by GUID with an input named like a sink cannot be identified and makes YML001 Partial.",
+  "exitCode": 1,
+  "entryPoints": [ { "path": "azure-pipelines.yml", "status": "Evaluated", "reasons": [] } ],
+  "rules": {
+    "YML001": { "status": "Partial", "reasons": [ "UnknownTaskVersion" ] },
+    "YML002": { "status": "Evaluated", "reasons": [] }
+  },
+  "findings": [
+    {
+      "ruleId": "YML001", "severity": "High",
+      "file": "azure-pipelines.yml", "line": 8, "column": 18,
+      "structuralPath": "steps[qualified]",
+      "key": "InlineScript:Build.SourceBranchName", "source": "Build.SourceBranchName",
+      "entryPoints": [ "azure-pipelines.yml" ]
+    }
+  ]
+}

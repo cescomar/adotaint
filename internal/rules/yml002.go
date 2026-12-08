@@ -33,40 +33,38 @@ func testYML002(run *model.Run, _ map[string]any) Output {
 			if step.Kind != "checkout" {
 				continue
 			}
-			value, key := yamlx.Get(step.Node, "persistCredentials")
-			if value == nil {
-				continue
+			for _, entry := range step.All("persistCredentials") {
+				text, ok := yamlx.Scalar(entry.Value)
+				lower := strings.ToLower(strings.TrimSpace(text))
+				switch {
+				case !ok || yamlx.IsExpression(text):
+					out.Unknowns = append(out.Unknowns, "DynamicValue")
+					continue
+				case lower == "false" || lower == "0" || lower == "":
+					continue
+				case lower != "true" && lower != "1" && lower != "$true":
+					out.Unknowns = append(out.Unknowns, "AmbiguousBoolean")
+					continue
+				}
+				target := "dynamic"
+				if t, ok := yamlx.Scalar(step.Value); ok && checkoutTarget.MatchString(t) {
+					target = t
+				}
+				pos := step.File.PositionOf(entry.Key)
+				f := Finding{
+					EntryPoints:    []string{ctx.Entry},
+					Location:       Location{File: step.File.Path, Line: pos.Line, Column: pos.Column},
+					SourceOffset:   pos.Offset,
+					StructuralPath: step.Path,
+					Key:            "checkout:" + target,
+					Detail:         fmt.Sprintf("Step %s checks out %s with persistCredentials: true; the job token stays in the Git configuration for the rest of the job.", step.Path, target),
+				}
+				if c := step.ConditionalOf(entry); c != nil {
+					f.Conditional = &Position{File: c.File, Line: c.Line}
+					f.Detail += fmt.Sprintf(" The step is inside a conditional block at %s:%d.", c.File, c.Line)
+				}
+				out.Findings = append(out.Findings, f)
 			}
-			text, ok := yamlx.Scalar(value)
-			lower := strings.ToLower(strings.TrimSpace(text))
-			switch {
-			case !ok || yamlx.IsExpression(text):
-				out.Unknowns = append(out.Unknowns, "DynamicValue")
-				continue
-			case lower == "false" || lower == "0" || lower == "":
-				continue
-			case lower != "true" && lower != "1" && lower != "$true":
-				out.Unknowns = append(out.Unknowns, "AmbiguousBoolean")
-				continue
-			}
-			target := "dynamic"
-			if t, ok := yamlx.Scalar(step.Value); ok && checkoutTarget.MatchString(t) {
-				target = t
-			}
-			pos := step.File.PositionOf(key)
-			f := Finding{
-				EntryPoints:    []string{ctx.Entry},
-				Location:       Location{File: step.File.Path, Line: pos.Line, Column: pos.Column},
-				SourceOffset:   pos.Offset,
-				StructuralPath: step.Path,
-				Key:            "checkout:" + target,
-				Detail:         fmt.Sprintf("Step %s checks out %s with persistCredentials: true; the job token stays in the Git configuration for the rest of the job.", step.Path, target),
-			}
-			if c := step.Conditional; c != nil {
-				f.Conditional = &Position{File: c.File, Line: c.Line}
-				f.Detail += fmt.Sprintf(" The step is inside a conditional block at %s:%d.", c.File, c.Line)
-			}
-			out.Findings = append(out.Findings, f)
 		}
 	}
 	return out

@@ -1,0 +1,8 @@
+parameters:
+- name: cmd
+  type: string
+
+steps:
+- template: inner.yml
+  parameters:
+    cmd: ${{ parameters.cmd }}

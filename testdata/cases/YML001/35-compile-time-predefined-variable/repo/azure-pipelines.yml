@@ -1,0 +1,6 @@
+trigger:
+- main
+
+steps:
+- script: echo ${{ variables['Build.SourceBranchName'] }}
+  name: compile

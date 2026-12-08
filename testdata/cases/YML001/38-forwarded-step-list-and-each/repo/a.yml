@@ -1,0 +1,12 @@
+trigger:
+- main
+
+steps:
+- template: templates/outer.yml
+  parameters:
+    pre:
+    - bash: echo $(Build.SourceBranchName)
+      name: prep
+    extra:
+    - pwsh: Write-Host "$(Build.SourceVersionMessage)"
+      name: more

@@ -1,2 +1,3 @@
 * text=auto eol=lf
 *.png binary
+testdata/cases/_engine/32-bom-crlf/repo/** -text

@@ -1,0 +1,12 @@
+trigger:
+- main
+
+steps:
+- task: contoso.cmdline-extension.cmdline-task.CmdLine@2
+  name: qualified
+  inputs:
+    script: echo $(Build.SourceBranchName)
+- task: d9bafed4-0b18-4f58-968d-86655b4d2ce9@2
+  name: byguid
+  inputs:
+    script: echo $(Build.SourceBranchName)

@@ -1,0 +1,27 @@
+{
+  "description": "${{ if }} keys inside a mapping (task inputs, checkout options) are expanded with every branch: the conditional persistCredentials and the conditional inline script are reported, each with the line of its condition.",
+  "exitCode": 1,
+  "entryPoints": [ { "path": "azure-pipelines.yml", "status": "Evaluated", "reasons": [] } ],
+  "rules": {
+    "YML001": { "status": "Evaluated", "reasons": [] },
+    "YML002": { "status": "Evaluated", "reasons": [] }
+  },
+  "findings": [
+    {
+      "ruleId": "YML002", "severity": "Medium",
+      "file": "azure-pipelines.yml", "line": 9, "column": 5,
+      "structuralPath": "steps[checkout#0]",
+      "key": "checkout:self",
+      "conditional": { "file": "azure-pipelines.yml", "line": 8 },
+      "entryPoints": [ "azure-pipelines.yml" ]
+    },
+    {
+      "ruleId": "YML001", "severity": "High",
+      "file": "azure-pipelines.yml", "line": 15, "column": 20,
+      "structuralPath": "steps[report]",
+      "key": "InlineScript:Build.SourceVersionMessage", "source": "Build.SourceVersionMessage",
+      "conditional": { "file": "azure-pipelines.yml", "line": 13 },
+      "entryPoints": [ "azure-pipelines.yml" ]
+    }
+  ]
+}

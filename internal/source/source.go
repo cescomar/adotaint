@@ -191,7 +191,8 @@ func (r *Root) Discover(exclude []string) (files []string, incomplete bool) {
 		}
 		rel = filepath.ToSlash(rel)
 		if _, reason := Clean(rel); reason != "" {
-			return nil // a name Azure Pipelines could not reference either
+			incomplete = true // a name Azure Pipelines can reference on Linux, but this reader refuses
+			return nil
 		}
 		files = append(files, rel)
 		return nil

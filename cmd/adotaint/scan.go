@@ -65,7 +65,7 @@ func runScan(args []string, stdout, stderr io.Writer) int {
 
 	src, err := source.Open(*root, cfg.Limits.BytesPerFile, cfg.Limits.TotalBytes)
 	if err != nil {
-		return fail(stderr, "adotaint scan: cannot open the root: %s", err)
+		return fail(stderr, "adotaint scan: cannot open the root %q (missing, not a directory or unreadable)", *root)
 	}
 	b := model.NewBuilder(src, model.Limits{
 		FilesPerEntryPoint:      cfg.Limits.FilesPerEntryPoint,
@@ -118,19 +118,23 @@ func runScan(args []string, stdout, stderr io.Writer) int {
 	return engine.ExitCode(res.Findings, res.Rules, threshold, *allowIncomplete)
 }
 
-// parseInterleaved accepts flags before and after entry points.
+// parseInterleaved accepts flags before and after entry points; after `--` everything is an
+// entry point.
 func parseInterleaved(fs *flag.FlagSet, args []string) ([]string, error) {
 	var positional []string
 	for {
 		if err := fs.Parse(args); err != nil {
 			return nil, err
 		}
-		args = fs.Args()
-		if len(args) == 0 {
+		rest := fs.Args()
+		if consumed := len(args) - len(rest); consumed > 0 && args[consumed-1] == "--" {
+			return append(positional, rest...), nil
+		}
+		if len(rest) == 0 {
 			return positional, nil
 		}
-		positional = append(positional, args[0])
-		args = args[1:]
+		positional = append(positional, rest[0])
+		args = rest[1:]
 	}
 }
 

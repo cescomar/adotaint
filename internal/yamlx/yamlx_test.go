@@ -1,8 +1,11 @@
 package yamlx
 
 import (
+	"bytes"
+	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"go.yaml.in/yaml/v3"
@@ -75,10 +78,8 @@ func TestMacrosPositions(t *testing.T) {
 	}
 	check(0, []want{{"Build.SourceBranch", 2, 16, -1}, {"x", 2, 38, -1}})
 	check(1, []want{{"Build.SourceBranchName", 5, 7, -1}})
-	check(2, []want{{"A", 6, 15, -1}, {"A", 6, 22, -1}}) // 🚀 counts 2 UTF-16 units, é one
-	v, _ := Get(steps.Content[3], "script")
-	start := f.PositionOf(v)
-	check(3, []want{{"B", 7, start.Column, start.Offset + 1}})
+	check(2, []want{{"A", 6, 15, -1}, {"A", 6, 22, -1}})                           // 🚀 counts 2 UTF-16 units, é one
+	check(3, []want{{"B", 7, 11, strings.Index(src, `"esc`) + 1 + len("esc\t ")}}) // escapes: scalar start, offset by index in value
 	check(4, []want{{"C", 8, 18, -1}})
 }
 
@@ -115,10 +116,29 @@ func FuzzParse(f *testing.F) {
 	})
 }
 
+// checkPositions: every reference is inside the file; an exact one points at its own text,
+// after the scalar's start (and after the indicator line of a block scalar), in order.
 func checkPositions(t *testing.T, f *File, n *yaml.Node) {
-	for _, r := range f.Macros(n) {
-		if r.Offset < 0 || r.Offset > len(f.Data) || r.Line < 1 || r.Column < 1 {
-			t.Fatalf("reference outside the file: %+v", r)
+	if n.Kind == yaml.ScalarNode {
+		start := f.offset(n.Line, n.Column)
+		if n.Style&(yaml.LiteralStyle|yaml.FoldedStyle) != 0 && n.Line < len(f.lineStarts) {
+			start = f.lineStarts[n.Line]
+		}
+		for kind, refs := range map[string][]Ref{"$(%s)": f.Macros(n), "${{%s}}": f.Expressions(n)} {
+			last := -1
+			for _, r := range refs {
+				if r.Offset < 0 || r.Offset > len(f.Data) || r.Line < 1 || r.Column < 1 {
+					t.Fatalf("reference outside the file: %+v", r)
+				}
+				if !r.Exact {
+					continue
+				}
+				text := fmt.Sprintf(kind, r.Name)
+				if r.Offset < start || r.Offset <= last || !bytes.HasPrefix(f.Data[r.Offset:], []byte(text)) {
+					t.Fatalf("exact reference %+v does not point at %q after the scalar start %d", r, text, start)
+				}
+				last = r.Offset
+			}
 		}
 	}
 	for _, c := range n.Content {

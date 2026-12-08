@@ -22,19 +22,16 @@ type expander struct {
 	conds      []*Conditional
 }
 
-// binding is a value passed to a template parameter: where it physically lives.
-type binding struct {
-	file   *yamlx.File
-	node   *yaml.Node
-	path   string              // structural path of the binding in file
-	params map[string]*binding // the parameters visible where the binding was written
-}
-
 // frame is what a list is expanded with.
 type frame struct {
 	file   *yamlx.File
-	params map[string]*binding
+	params map[string]*Binding
+	loops  map[string]*Binding // ${{ each x in parameters.list }}: x -> the bound list
 	scope  *Scope
+}
+
+func (fr frame) with(file *yamlx.File, params map[string]*Binding) frame {
+	return frame{file: file, params: params, loops: fr.loops, scope: fr.scope}
 }
 
 func (e *expander) gap(reason string) { e.reasons[reason] = true }
@@ -46,10 +43,12 @@ func (e *expander) useFile(f *yamlx.File) {
 	}
 }
 
-// pipeline models the entry file: variables, then extends or stages/jobs/steps.
+// pipeline models the entry file: parameters (their defaults: values chosen at queue time
+// are not known), variables, then extends or stages/jobs/steps.
 func (e *expander) pipeline(f *yamlx.File) {
 	scope := newScope(nil)
 	fr := frame{file: f, scope: scope}
+	fr.params = e.bind(fr, f, nil, "")
 	if vars, _ := yamlx.Get(f.Root, "variables"); vars != nil {
 		e.variables(fr, vars, scope)
 	}
@@ -125,18 +124,18 @@ func (e *expander) include(fr frame, ref string, args *yaml.Node, argsPath strin
 	expand(frame{file: tf, scope: fr.scope, params: e.bind(fr, tf, args, argsPath)}, tf.Root)
 }
 
-// bind maps the template's declared parameters to the caller's arguments, or to defaults.
-func (e *expander) bind(caller frame, tf *yamlx.File, args *yaml.Node, argsPath string) map[string]*binding {
-	out := map[string]*binding{}
+// bind maps a file's declared parameters to the caller's arguments, or to their defaults.
+func (e *expander) bind(caller frame, tf *yamlx.File, args *yaml.Node, argsPath string) map[string]*Binding {
+	out := map[string]*Binding{}
 	decl, _ := yamlx.Get(tf.Root, "parameters")
 	if decl == nil {
 		return out
 	}
 	declare := func(name string, def *yaml.Node, defPath string) {
 		if arg, _ := yamlx.Get(args, name); arg != nil {
-			out[name] = &binding{file: caller.file, node: arg, path: argsPath + ".parameters[" + name + "]", params: caller.params}
+			out[name] = &Binding{File: caller.file, Node: arg, Path: argsPath + ".parameters[" + name + "]", Params: caller.params}
 		} else if def != nil {
-			out[name] = &binding{file: tf, node: def, path: defPath, params: nil}
+			out[name] = &Binding{File: tf, Node: def, Path: defPath}
 		}
 	}
 	switch decl.Kind {
@@ -161,8 +160,9 @@ func firstValue(m *yaml.Node, key string) *yaml.Node {
 }
 
 var (
-	paramInsertion = regexp.MustCompile(`^\$\{\{\s*parameters\.([A-Za-z0-9_]+)\s*\}\}$`)
+	insertion      = regexp.MustCompile(`^\$\{\{\s*(?:parameters\.)?([A-Za-z0-9_]+)\s*\}\}$`)
 	conditionalKey = regexp.MustCompile(`^\$\{\{\s*(if|elseif|else|each)\b`)
+	eachOverParam  = regexp.MustCompile(`^\$\{\{\s*each\s+([A-Za-z0-9_]+)\s+in\s+parameters\.([A-Za-z0-9_]+)\s*\}\}$`)
 	identifier     = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 )
 
@@ -182,7 +182,7 @@ func (e *expander) list(fr frame, seq *yaml.Node, kind, prefix string) {
 	for _, item := range seq.Content {
 		switch {
 		case item.Kind == yaml.ScalarNode:
-			e.insertParameter(fr, item, kind)
+			e.insert(fr, item, kind)
 		case item.Kind != yaml.MappingNode:
 			e.gap(ReasonDynamicStructure)
 		case len(item.Content) == 2 && strings.HasPrefix(item.Content[0].Value, "${{"):
@@ -192,9 +192,18 @@ func (e *expander) list(fr frame, seq *yaml.Node, kind, prefix string) {
 				e.gap(ReasonDynamicStructure) // ${{ insert }} or another construct in a list
 				continue
 			}
+			inner := fr
+			if loop := eachOverParam.FindStringSubmatch(key.Value); loop != nil {
+				// The body is modeled once, with the loop variable bound to the whole list.
+				inner.loops = map[string]*Binding{}
+				for k, v := range fr.loops {
+					inner.loops[k] = v
+				}
+				inner.loops[loop[1]] = Resolve(fr.params[loop[2]])
+			}
 			itemPath := prefix + kind + "[" + next(m[1]) + "]"
 			e.conds = append(e.conds, &Conditional{File: fr.file.Path, Line: key.Line})
-			e.list(fr, item.Content[1], kind, itemPath+".")
+			e.list(inner, item.Content[1], kind, itemPath+".")
 			e.conds = e.conds[:len(e.conds)-1]
 		default:
 			if ref, _ := yamlx.Get(item, "template"); ref != nil {
@@ -226,21 +235,27 @@ func (e *expander) list(fr frame, seq *yaml.Node, kind, prefix string) {
 	}
 }
 
-// insertParameter handles `- ${{ parameters.x }}` in a list: the caller's stepList, jobList
-// or stageList is expanded where it physically lives, with the caller's parameters.
-func (e *expander) insertParameter(fr frame, item *yaml.Node, kind string) {
-	m := paramInsertion.FindStringSubmatch(item.Value)
+// insert handles `- ${{ parameters.x }}` (a stepList, jobList or stageList, possibly
+// forwarded through several templates) and `- ${{ x }}` for the variable of an enclosing
+// `${{ each x in parameters.list }}`: the bound list is expanded where it physically lives.
+func (e *expander) insert(fr frame, item *yaml.Node, kind string) {
+	m := insertion.FindStringSubmatch(item.Value)
 	if m == nil {
 		e.gap(ReasonDynamicStructure)
 		return
 	}
-	b := fr.params[m[1]]
+	var b *Binding
+	if strings.Contains(item.Value, "parameters.") {
+		b = Resolve(fr.params[m[1]])
+	} else if loop, ok := fr.loops[m[1]]; ok {
+		b = loop
+	}
 	switch {
 	case b == nil:
 		e.gap(ReasonDynamicStructure)
-	case b.node.Kind == yaml.SequenceNode:
-		e.list(frame{file: b.file, params: b.params, scope: fr.scope}, b.node, kind, b.path+".")
-	case b.node.Kind == yaml.ScalarNode && b.node.Tag == "!!null":
+	case b.Node.Kind == yaml.SequenceNode:
+		e.list(fr.with(b.File, b.Params), b.Node, kind, b.Path+".")
+	case b.Node.Kind == yaml.ScalarNode && b.Node.Tag == "!!null":
 	default:
 		e.gap(ReasonDynamicStructure)
 	}
@@ -260,7 +275,9 @@ func (e *expander) stage(fr frame, item *yaml.Node, prefix string, next func(str
 		e.variables(fr, vars, scope)
 	}
 	if jobs, _ := yamlx.Get(item, "jobs"); jobs != nil {
-		e.list(frame{file: fr.file, params: fr.params, scope: scope}, jobs, "jobs", path+".")
+		inner := fr
+		inner.scope = scope
+		e.list(inner, jobs, "jobs", path+".")
 	}
 }
 
@@ -276,7 +293,8 @@ func (e *expander) job(fr frame, item *yaml.Node, prefix string, next func(strin
 	if vars, _ := yamlx.Get(item, "variables"); vars != nil {
 		e.variables(fr, vars, scope)
 	}
-	jf := frame{file: fr.file, params: fr.params, scope: scope}
+	jf := fr
+	jf.scope = scope
 	if steps, _ := yamlx.Get(item, "steps"); steps != nil {
 		e.list(jf, steps, "steps", path+".")
 	}
@@ -308,10 +326,14 @@ func (e *expander) job(fr frame, item *yaml.Node, prefix string, next func(strin
 var stepKinds = []string{"script", "bash", "pwsh", "powershell", "checkout", "task", "download", "downloadBuild", "getPackage", "publish", "reviewApp"}
 
 func (e *expander) step(fr frame, item *yaml.Node, prefix string, next func(string) string) {
-	s := &Step{File: fr.file, Node: item, Scope: fr.scope, TaskMajor: -1}
+	entries, dynamic := yamlx.Entries(item)
+	if dynamic {
+		e.gap(ReasonDynamicStructure)
+	}
+	s := &Step{File: fr.file, Node: item, Entries: entries, Scope: fr.scope, Params: fr.params, TaskMajor: -1}
 	for _, k := range stepKinds {
-		if v, _ := yamlx.Get(item, k); v != nil {
-			s.Kind, s.Value = k, v
+		if all := s.All(k); len(all) > 0 {
+			s.Kind, s.Value = k, all[len(all)-1].Value
 			break
 		}
 	}
@@ -331,14 +353,28 @@ func (e *expander) step(fr frame, item *yaml.Node, prefix string, next func(stri
 				s.TaskMajor = major
 			}
 		}
-		s.Inputs = map[string]*yaml.Node{}
-		if inputs, _ := yamlx.Get(item, "inputs"); inputs != nil && inputs.Kind == yaml.MappingNode {
-			for i := 0; i+1 < len(inputs.Content); i += 2 {
-				name := strings.ToLower(inputs.Content[i].Value)
-				if _, dup := s.Inputs[name]; dup {
-					e.gap(ReasonDuplicateKey) // Script and script are the same input
+		s.Inputs = map[string]*Input{}
+		for _, in := range s.All("inputs") {
+			pairs, dynamic := yamlx.Entries(in.Value)
+			if dynamic {
+				e.gap(ReasonDynamicStructure)
+			}
+			unconditional := map[string]int{} // input -> index of its unconditional value
+			for _, p := range pairs {
+				name := strings.ToLower(p.Key.Value)
+				if s.Inputs[name] == nil {
+					s.Inputs[name] = &Input{}
 				}
-				s.Inputs[name] = inputs.Content[i+1]
+				in := s.Inputs[name]
+				if p.Cond == nil {
+					if i, dup := unconditional[name]; dup {
+						e.gap(ReasonDuplicateKey) // Script and script are the same input
+						in.Values[i] = p          // the last value is used
+						continue
+					}
+					unconditional[name] = len(in.Values)
+				}
+				in.Values = append(in.Values, p)
 			}
 		}
 	}
@@ -350,13 +386,12 @@ func (e *expander) step(fr frame, item *yaml.Node, prefix string, next func(stri
 func (e *expander) variables(fr frame, n *yaml.Node, scope *Scope) {
 	switch n.Kind {
 	case yaml.MappingNode:
-		for i := 0; i+1 < len(n.Content); i += 2 {
-			key, value := n.Content[i], n.Content[i+1]
-			if strings.HasPrefix(key.Value, "${{") {
-				e.variables(fr, value, scope)
-				continue
-			}
-			scope.set(&Variable{Name: key.Value, File: fr.file, Value: scalarOrNil(value)})
+		pairs, dynamic := yamlx.Entries(n)
+		if dynamic {
+			e.gap(ReasonDynamicStructure)
+		}
+		for _, p := range pairs {
+			scope.set(&Variable{Name: p.Key.Value, File: fr.file, Value: scalarOrNil(p.Value)})
 		}
 	case yaml.SequenceNode:
 		for _, item := range n.Content {

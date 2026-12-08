@@ -1,0 +1,18 @@
+{
+  "description": "A macro passed as a string parameter, forwarded through a second template, and inserted into a script with ${{ parameters.cmd }}: compile-time expansion puts it in the script. The finding is located at the caller's binding, where the macro physically is.",
+  "exitCode": 1,
+  "entryPoints": [ { "path": "a.yml", "status": "Evaluated", "reasons": [] } ],
+  "rules": {
+    "YML001": { "status": "Evaluated", "reasons": [] },
+    "YML002": { "status": "Evaluated", "reasons": [] }
+  },
+  "findings": [
+    {
+      "ruleId": "YML001", "severity": "High",
+      "file": "a.yml", "line": 7, "column": 15,
+      "structuralPath": "steps[template#0].parameters[cmd]",
+      "key": "InlineScript:Build.SourceVersionMessage", "source": "Build.SourceVersionMessage",
+      "entryPoints": [ "a.yml" ]
+    }
+  ]
+}

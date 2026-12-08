@@ -292,8 +292,27 @@ each the references of its value), `Parameters` (name, type, whether `values:` i
   `<file>:<line>`") so the reader can judge reachability. This over-approximates; it never
   hides a step.
 - `${{ each }}`: the body is modeled **once**; the loop variable is an unknown reference, and
-  a reference to it is never promoted to a known source.
+  a reference to it is never promoted to a known source. Exception: `${{ each s in
+  parameters.list }}` with `- ${{ s }}` as the body inserts the caller's bound list (its
+  steps keep the caller's positions); the `each` key is their conditional.
 - `${{ insert }}`: the inserted mapping is merged at that point.
+- Expression keys **inside a mapping** (a step, `inputs:`, checkout options) are flattened
+  the same way: every branch's entries are kept, each with its condition. Any other key that
+  is an expression (a computed key) is `DynamicStructure`. A repeated key keeps its last
+  unconditional value (`Script` and `script` are the same input), plus every conditional one.
+- Template expressions **inside a sink value** are replaced before the job runs, and what
+  they insert is then macro-expanded:
+  - `${{ parameters.X }}` follows the binding chain through forwarding templates (at most 16
+    hops). A scalar binding is scanned for macros, and a finding is located at the binding
+    (the caller's file and path, where the text physically is). A non-scalar binding or one
+    that is itself built from an expression is `Unknown` (`DynamicValue`). A parameter with no
+    binding (an entry-point parameter without default) gives nothing here: its value is chosen
+    at queue time (backlog YML003).
+  - `${{ variables.X }}` / `${{ variables['X'] }}`: a pipeline variable is safe when its value is
+    a literal and `DynamicValue` when it is an expression; a name in `untrustedVariables`
+    (predefined values such as `Build.SourceBranchName` are available at compile time) is a
+    finding located at the expression.
+  - Any other expression (functions, operators) is `Unknown` (`DynamicValue`).
 - Compile-time references to `parameters.X` of an entry point resolve to the parameter
   declaration (type, `values:`), not to a value. References to `parameters.X` inside a
   template resolve through **this inclusion's** caller binding when the caller passes a
@@ -312,7 +331,7 @@ each the references of its value), `Parameters` (name, type, whether `values:` i
 | `template: path.yml@alias` (other alias) | **not fetched**: node kept as `ExternalTemplate{alias, path}`, entry point `Partial` with `ExternalTemplate` |
 | path containing `${{`, `$(` or `$[` | `UnresolvedTemplatePath`, entry point `Partial` (runtime paths are never expanded) |
 | local file missing / unreadable | `TemplateNotFound` / `Unreadable`, entry point `Partial` |
-| `- ${{ parameters.x }}` with no list bound, `${{ insert }}` in a list, a template of another kind (a jobs template used as steps), an item that is neither a step, a job nor a stage | `DynamicStructure`, entry point `Partial`: the structure is not guessed |
+| `- ${{ parameters.x }}` with no list bound (a binding forwarded as `${{ parameters.y }}` is followed), `${{ insert }}` in a list, a template of another kind (a jobs template used as steps), an item that is neither a step, a job nor a stage | `DynamicStructure`, entry point `Partial`: the structure is not guessed |
 | `extends: template: ...` | resolved as above; the extended template becomes the body |
 
 Template kinds: stage, job, step and variable templates; parameters of type `stepList`,
@@ -347,12 +366,15 @@ AzurePowerShell@6) and the task code.
   defaults): a `script` input on `Bash@3` without `targetType` is never run and is **not** a
   sink (golden case `YML001/07`).
 - A mode input (`targetType`, `scriptSource`, `scriptLocation`, `scriptType`, `ScriptType`)
-  whose value is an expression or macro: the rule emits `Unknown` (`DynamicValue`) and **no**
-  finding for the fields whose sink status depends on the mode; sinks independent of the
-  mode are still reported.
-- Task names and input names match case-insensitively; aliases are resolved. A task major
-  version not in the table is `Unknown` (`UnknownTaskVersion`) when it has inputs named like a
-  known sink.
+  whose value is an expression or macro, or differs between conditional branches: the rule
+  emits `Unknown` (`DynamicValue`) and **no** finding for the fields whose sink status
+  depends on the mode; sinks independent of the mode are still reported. AzureCLI
+  `scriptArguments` is a sink for every `scriptType`: with a dynamic `scriptType` the finding
+  is kept at the worst severity (High) and the rule also emits `DynamicValue`.
+- Task names and input names match case-insensitively; aliases are resolved. A fully
+  qualified name (`publisher.extension.contribution.TaskName@N`) is matched on its last
+  segment. A task referenced by GUID, or a major version not in the table, is `Unknown`
+  (`UnknownTaskVersion`) when it has inputs named like a known sink.
 - Values of `env:` are **not** sinks.
 - Backlog sinks (not v1): `PowerShellOnTargetMachines@3` `InlineScript` (default mode
   `Inline`), `SSH@0` `inline`/`commands`, `ServiceFabricPowerShell@1` `Inline`, `AzureCLI@1`,
@@ -411,7 +433,10 @@ reasons, then a count); JSON keeps them all.
 
 #### YML001 — Untrusted predefined variable expanded into a script (High, CICD-SEC-4)
 
-- **Source:** a `MacroRef` whose name (case-insensitive) is in `untrustedVariables`.
+- **Source:** a `MacroRef` whose name (case-insensitive) is in `untrustedVariables`, also
+  when the pipeline defines a variable with the same name: whether such a definition can
+  override the predefined value is unverified, and a silent false negative is worse than a
+  false positive (golden case `YML001/40`).
   Default list (verified on
   <https://learn.microsoft.com/en-us/azure/devops/pipelines/build/variables> and in the agent
   source, 2026-12-08), each with its reason:

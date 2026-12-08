@@ -1,0 +1,8 @@
+trigger:
+- main
+
+steps:
+- script: |  # trap $(Build.SourceBranch)
+    echo start
+    echo $(Build.SourceBranchName)
+  name: body

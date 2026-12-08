@@ -1,0 +1,2 @@
+﻿{steps: [{script: "echo $(Build.SourceBranch)"}, {script: echo $(Build.SourceVersionMessage)}]}
+# second line

@@ -1,0 +1,12 @@
+parameters:
+- name: pre
+  type: stepList
+  default: []
+- name: extra
+  type: stepList
+  default: []
+
+steps:
+- ${{ parameters.pre }}
+- ${{ each s in parameters.extra }}:
+  - ${{ s }}

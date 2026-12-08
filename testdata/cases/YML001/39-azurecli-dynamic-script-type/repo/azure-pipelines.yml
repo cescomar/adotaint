@@ -1,0 +1,15 @@
+trigger:
+- main
+
+variables:
+  shell: pscore
+
+steps:
+- task: AzureCLI@2
+  name: deploy
+  inputs:
+    azureSubscription: sandbox-connection
+    scriptType: $(shell)
+    scriptLocation: scriptPath
+    scriptPath: deploy.ps1
+    scriptArguments: -Branch $(Build.SourceBranchName)

@@ -1,0 +1,15 @@
+parameters:
+- name: verbose
+  type: boolean
+  default: false
+
+steps:
+- checkout: self
+  ${{ if eq(parameters.verbose, true) }}:
+    persistCredentials: true
+- task: Bash@3
+  name: report
+  inputs:
+    ${{ if eq(parameters.verbose, true) }}:
+      targetType: inline
+      script: echo $(Build.SourceVersionMessage)

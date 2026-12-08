@@ -122,6 +122,46 @@ func Get(m *yaml.Node, key string) (value, keyNode *yaml.Node) {
 	return value, keyNode
 }
 
+// Entry is a key/value pair of a mapping. Cond is the innermost ${{ if/elseif/else/each }}
+// key that contains the pair, nil when the pair is unconditional.
+type Entry struct {
+	Key, Value, Cond *yaml.Node
+}
+
+var expressionKey = regexp.MustCompile(`^\$\{\{\s*(if|elseif|else|each|insert)\b`)
+
+// Entries flattens a mapping: pairs under ${{ if }}, ${{ elseif }}, ${{ else }}, ${{ each }}
+// and ${{ insert }} keys are returned with every branch (expressions are not evaluated,
+// SPEC §6.3). dynamic is true when a key is another expression (a computed key), which
+// cannot be modeled.
+func Entries(m *yaml.Node) (entries []Entry, dynamic bool) {
+	var walk func(m, cond *yaml.Node)
+	walk = func(m, cond *yaml.Node) {
+		if m == nil || m.Kind != yaml.MappingNode {
+			return
+		}
+		for i := 0; i+1 < len(m.Content); i += 2 {
+			k, v := m.Content[i], m.Content[i+1]
+			if !strings.HasPrefix(strings.TrimSpace(k.Value), "${{") {
+				entries = append(entries, Entry{Key: k, Value: v, Cond: cond})
+				continue
+			}
+			kind := expressionKey.FindStringSubmatch(k.Value)
+			if kind == nil || v.Kind != yaml.MappingNode {
+				dynamic = true
+				continue
+			}
+			inner := k
+			if kind[1] == "insert" {
+				inner = cond
+			}
+			walk(v, inner)
+		}
+	}
+	walk(m, nil)
+	return entries, dynamic
+}
+
 // Scalar returns the value of a scalar node, and false for anything else.
 func Scalar(n *yaml.Node) (string, bool) {
 	if n == nil || n.Kind != yaml.ScalarNode {
@@ -145,7 +185,7 @@ func (f *File) offset(line, column int) int {
 		return 0
 	}
 	off := f.lineStarts[line-1]
-	for i := 1; i < column && off < len(f.Data) && f.Data[off] != '\n'; i++ {
+	for i := 1; i < column && off < len(f.Data) && f.Data[off] != '\n' && f.Data[off] != '\r'; i++ {
 		_, size := utf8.DecodeRune(f.Data[off:])
 		off += size
 	}
@@ -166,8 +206,12 @@ func (f *File) position(off int) Position {
 
 func lineStarts(data []byte) []int {
 	starts := []int{0}
+	if bytes.HasPrefix(data, []byte("\xef\xbb\xbf")) {
+		starts[0] = 3 // yaml.v3 columns start after a UTF-8 byte order mark
+	}
 	for i, b := range data {
-		if b == '\n' {
+		// YAML line breaks are \n, \r\n and a lone \r (yaml.v3 counts lines the same way).
+		if b == '\n' || b == '\r' && (i+1 == len(data) || data[i+1] != '\n') {
 			starts = append(starts, i+1)
 		}
 	}
@@ -178,43 +222,65 @@ func lineStarts(data []byte) []int {
 // then ) (SPEC §7.3). Command substitution such as $(git rev-parse HEAD) does not match.
 var macroPattern = regexp.MustCompile(`\$\(([A-Za-z0-9_.]+)\)`)
 
-// Ref is a macro reference with its exact source position.
+// expressionPattern is a template expression ${{ ... }}; Name is its inner text.
+var expressionPattern = regexp.MustCompile(`\$\{\{(.*?)\}\}`)
+
+// Ref is a reference with its source position. Exact is false when the position is the
+// scalar's start because the text could not be located in the source.
 type Ref struct {
-	Name string
+	Name  string
+	Exact bool
 	Position
 }
 
-// Macros returns the $(Name) references of a scalar. Each is located at its own '$' in the
-// source: the literal macro text is searched after the scalar's start, in order. When the
-// source cannot be trusted to contain it literally (a double-quoted scalar with escapes), the
-// position is the scalar's start and the offset start+1+index keeps occurrences distinct.
-func (f *File) Macros(n *yaml.Node) []Ref {
+// Macros returns the $(Name) references of a scalar (see locate for positions).
+func (f *File) Macros(n *yaml.Node) []Ref { return f.locate(n, macroPattern) }
+
+// Expressions returns the ${{ ... }} expressions of a scalar, Name being the inner text.
+// The text is for rule logic only and must never be written to an output.
+func (f *File) Expressions(n *yaml.Node) []Ref { return f.locate(n, expressionPattern) }
+
+// locate finds re in a scalar's value and places each match at its own position in the
+// source: the literal text is searched inside the scalar's source span, in order. A block
+// scalar's span starts on the line after its indicator, so a comment on the indicator line is
+// never matched; plain and quoted scalars cannot contain comments. When the source cannot be
+// trusted to contain the text literally (a double-quoted scalar with escapes, or text not
+// found), the position is the scalar's start and the offset start+1+index-in-value keeps
+// occurrences distinct.
+func (f *File) locate(n *yaml.Node, re *regexp.Regexp) []Ref {
 	value, ok := Scalar(n)
 	if !ok {
 		return nil
 	}
-	matches := macroPattern.FindAllStringSubmatchIndex(value, -1)
+	matches := re.FindAllStringSubmatchIndex(value, -1)
 	if len(matches) == 0 {
 		return nil
 	}
 	start := f.offset(n.Line, n.Column)
-	end := len(f.Data)
-	exact := true
-	if n.Style&yaml.DoubleQuotedStyle != 0 {
+	from, end, exact := start, len(f.Data), true
+	switch {
+	case n.Style&(yaml.LiteralStyle|yaml.FoldedStyle) != 0:
+		if n.Line < len(f.lineStarts) {
+			from = f.lineStarts[n.Line]
+		} else {
+			exact = false
+		}
+	case n.Style&yaml.DoubleQuotedStyle != 0:
 		end, exact = doubleQuotedEnd(f.Data, start)
 	}
 	refs := make([]Ref, 0, len(matches))
-	cursor := start
-	for i, m := range matches {
+	cursor := from
+	for _, m := range matches {
 		text := value[m[0]:m[1]]
 		ref := Ref{Name: value[m[2]:m[3]]}
 		if at := bytes.Index(f.Data[cursor:end], []byte(text)); exact && at >= 0 {
+			ref.Exact = true
 			ref.Position = f.position(cursor + at)
 			cursor += at + len(text)
 		} else {
 			exact = false
 			ref.Position = f.position(start)
-			ref.Offset = start + 1 + i
+			ref.Offset = min(start+1+m[0], len(f.Data)) // a key, not a location: stays in the file
 		}
 		refs = append(refs, ref)
 	}

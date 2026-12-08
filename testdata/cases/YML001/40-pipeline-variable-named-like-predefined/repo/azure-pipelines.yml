@@ -1,0 +1,8 @@
+trigger:
+- main
+
+variables:
+  Build.SourceBranchName: release
+
+steps:
+- script: echo $(Build.SourceBranchName)

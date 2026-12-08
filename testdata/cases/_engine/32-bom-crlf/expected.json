@@ -1,0 +1,25 @@
+{
+  "description": "UTF-8 byte order mark and CRLF line endings (kept by .gitattributes): columns on line 1 do not count the BOM, and the double-quoted scalar is still located exactly.",
+  "exitCode": 1,
+  "entryPoints": [ { "path": "azure-pipelines.yml", "status": "Evaluated", "reasons": [] } ],
+  "rules": {
+    "YML001": { "status": "Evaluated", "reasons": [] },
+    "YML002": { "status": "Evaluated", "reasons": [] }
+  },
+  "findings": [
+    {
+      "ruleId": "YML001", "severity": "High",
+      "file": "azure-pipelines.yml", "line": 1, "column": 25,
+      "structuralPath": "steps[script#0]",
+      "key": "InlineScript:Build.SourceBranch", "source": "Build.SourceBranch",
+      "entryPoints": [ "azure-pipelines.yml" ]
+    },
+    {
+      "ruleId": "YML001", "severity": "High",
+      "file": "azure-pipelines.yml", "line": 1, "column": 64,
+      "structuralPath": "steps[script#1]",
+      "key": "InlineScript:Build.SourceVersionMessage", "source": "Build.SourceVersionMessage",
+      "entryPoints": [ "azure-pipelines.yml" ]
+    }
+  ]
+}

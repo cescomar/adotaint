@@ -120,12 +120,28 @@ func TestReadUnreadable(t *testing.T) {
 
 func TestDiscover(t *testing.T) {
 	dir := t.TempDir()
-	for _, p := range []string{"azure-pipelines.yml", "b/x.YAML", "node_modules/m.yml", ".git/h.yml", "vendor/v.yml", "README.md", "con.yml"} {
+	for _, p := range []string{"azure-pipelines.yml", "b/x.YAML", "node_modules/m.yml", ".git/h.yml", "vendor/v.yml", "README.md"} {
 		write(t, dir, p, "steps: []\n")
 	}
 	r, _ := Open(dir, 1<<20, 1<<20)
 	files, incomplete := r.Discover([]string{"node_modules", "vendor"})
 	if incomplete || strings.Join(files, ",") != "azure-pipelines.yml,b/x.YAML" {
 		t.Fatalf("Discover = %v %v", files, incomplete)
+	}
+}
+
+// A file Git and Linux accept but this reader refuses must not disappear silently.
+func TestDiscoverReportsRefusedNames(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows cannot create these names")
+	}
+	for _, name := range []string{"con.yml", "trailing.yml."} {
+		dir := t.TempDir()
+		write(t, dir, "azure-pipelines.yml", "steps: []\n")
+		write(t, dir, name, "steps: []\n")
+		r, _ := Open(dir, 1<<20, 1<<20)
+		if files, incomplete := r.Discover(nil); !incomplete || strings.Join(files, ",") != "azure-pipelines.yml" {
+			t.Errorf("%s: files %v, incomplete %v", name, files, incomplete)
+		}
 	}
 }
