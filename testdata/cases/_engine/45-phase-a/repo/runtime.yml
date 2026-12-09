@@ -1,0 +1,14 @@
+trigger: none
+
+variables:
+  branch: $[ replace(variables['Build.SourceBranch'], 'refs/heads/', '') ]
+  isMain: $[ eq(variables['Build.SourceBranch'], 'refs/heads/main') ]
+  fromJob: $[ dependencies.build.outputs['meta.tag'] ]
+
+pool:
+  vmImage: ubuntu-latest
+
+steps:
+- script: docker build -t app:$(branch) .
+- script: echo $(isMain)
+- script: echo $(fromJob)

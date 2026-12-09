@@ -1,0 +1,12 @@
+trigger: none
+
+jobs:
+- deployment: web
+  environment: staging
+  pool:
+    vmImage: ubuntu-latest
+  strategy:
+    CANARY_STRATEGY_NAME ##vso[task.setvariable variable=x]y:
+      deploy:
+        steps:
+        - script: echo $(Build.SourceBranchName)

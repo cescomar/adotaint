@@ -236,19 +236,31 @@ func looksLikePipeline(root *yaml.Node) bool {
 	return found
 }
 
-// templateRefs collects every literal `template:` value in a file (inclusions for discovery).
-func templateRefs(n *yaml.Node) []string {
+// templateRefs collects the literal `template:` values a file includes where Azure Pipelines
+// reads them (SPEC §6.4): a list item (stages, jobs, steps, variables, also inside template
+// parameters) or `extends:`, through `${{ }}` keys. A `template:` key anywhere else (another
+// tool's YAML) includes nothing, so it cannot hide a pipeline from discovery.
+func templateRefs(root *yaml.Node) []string {
 	var refs []string
-	if n.Kind == yaml.MappingNode {
-		for i := 0; i+1 < len(n.Content); i += 2 {
-			if v, ok := yamlx.Scalar(n.Content[i+1]); ok && n.Content[i].Value == "template" {
-				refs = append(refs, v)
+	var walk func(n *yaml.Node, includes bool)
+	walk = func(n *yaml.Node, includes bool) {
+		switch n.Kind {
+		case yaml.SequenceNode:
+			for _, c := range n.Content {
+				walk(c, true)
+			}
+		case yaml.MappingNode:
+			for i := 0; i+1 < len(n.Content); i += 2 {
+				k, v := n.Content[i], n.Content[i+1]
+				if s, ok := yamlx.Scalar(v); ok && includes && k.Value == "template" {
+					refs = append(refs, s)
+					continue
+				}
+				walk(v, k.Value == "extends" || includes && strings.HasPrefix(k.Value, "${{"))
 			}
 		}
 	}
-	for _, c := range n.Content {
-		refs = append(refs, templateRefs(c)...)
-	}
+	walk(root, false)
 	return refs
 }
 

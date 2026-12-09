@@ -1,0 +1,24 @@
+trigger: none
+
+pool: root-selfhosted
+
+stages:
+- stage: build
+  pool:
+    vmImage: ubuntu-latest
+  jobs:
+  - job: compile
+    steps:
+    - checkout: self
+      persistCredentials: true
+- stage: deploy
+  jobs:
+  - deployment: web
+    environment: staging
+    pool: deploy-pool
+    strategy:
+      runOnce:
+        deploy:
+          pool: hook-pool
+          steps:
+          - script: echo deploy

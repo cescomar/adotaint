@@ -8,6 +8,7 @@ import (
 	"io"
 	"maps"
 	"os"
+	"path/filepath"
 	"regexp"
 	"runtime"
 	"slices"
@@ -133,7 +134,7 @@ func runScan(args []string, stdout, stderr io.Writer) int {
 		Scope: report.Scope{
 			Root:             src.Label(),
 			Repositories:     slices.Sorted(maps.Keys(repos)),
-			Repository:       repository(*repositoryID, *projectID, *revision),
+			Repository:       repository(*root, *repositoryID, *projectID, *revision),
 			EntryPointSource: run.Source,
 		},
 		EntryPoints: res.EntryPoints,
@@ -270,10 +271,12 @@ func (r repositoryFlag) Set(v string) error {
 }
 
 // repository labels the scanned repository: flags first, then the Azure Pipelines
-// environment when it describes an Azure Repos Git repository (SPEC §4).
-func repository(repositoryID, projectID, revision string) report.Repository {
+// environment when it describes an Azure Repos Git repository checked out at root (SPEC §4).
+// With several checkouts the BUILD_* variables describe the self or triggering repository and
+// BUILD_REPOSITORY_LOCALPATH their common parent, so another checkout never takes them.
+func repository(root, repositoryID, projectID, revision string) report.Repository {
 	var r report.Repository
-	inAzureRepos := os.Getenv("BUILD_REPOSITORY_PROVIDER") == "TfsGit"
+	inAzureRepos := os.Getenv("BUILD_REPOSITORY_PROVIDER") == "TfsGit" && samePath(root, os.Getenv("BUILD_REPOSITORY_LOCALPATH"))
 	pick := func(flagValue, env string) *string {
 		if flagValue == "" && inAzureRepos {
 			flagValue = os.Getenv(env)
@@ -291,6 +294,23 @@ func repository(repositoryID, projectID, revision string) report.Repository {
 		r.Provider = &p
 	}
 	return r
+}
+
+// samePath reports whether two directory paths name the same place (case-insensitively on
+// Windows); an empty path is never the same.
+func samePath(a, b string) bool {
+	if a == "" || b == "" {
+		return false
+	}
+	a, errA := filepath.Abs(a)
+	b, errB := filepath.Abs(b)
+	if errA != nil || errB != nil {
+		return false
+	}
+	if runtime.GOOS == "windows" {
+		return strings.EqualFold(a, b)
+	}
+	return a == b
 }
 
 func fail(stderr io.Writer, format string, args ...any) int {

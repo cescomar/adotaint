@@ -1,0 +1,260 @@
+{
+  "tool": "adotaint",
+  "kind": "PipelineFacts",
+  "schemaVersion": 1,
+  "repository": {
+    "provider": null,
+    "projectId": null,
+    "repositoryId": null,
+    "revision": null
+  },
+  "entryPointSource": "Discovered",
+  "pipelines": [
+    {
+      "entryPoint": "chain16.yml",
+      "coverage": {
+        "status": "Evaluated",
+        "reasons": []
+      },
+      "triggers": {
+        "ci": "None",
+        "pr": "Default",
+        "schedules": "Absent"
+      },
+      "pools": [
+        {
+          "kind": "Hosted",
+          "name": null,
+          "file": "chain16.yml",
+          "line": 21
+        }
+      ],
+      "environments": [],
+      "persistCredentials": false,
+      "variablesInSinks": [
+        "Build.SourceBranchName",
+        "c1",
+        "c10",
+        "c11",
+        "c12",
+        "c13",
+        "c14",
+        "c15",
+        "c16",
+        "c2",
+        "c3",
+        "c4",
+        "c5",
+        "c6",
+        "c7",
+        "c8",
+        "c9"
+      ],
+      "untrustedSinkFindings": 1,
+      "repositories": []
+    },
+    {
+      "entryPoint": "chain17.yml",
+      "coverage": {
+        "status": "Partial",
+        "reasons": [
+          "PropagationDepth"
+        ]
+      },
+      "triggers": {
+        "ci": "None",
+        "pr": "Default",
+        "schedules": "Absent"
+      },
+      "pools": [
+        {
+          "kind": "Hosted",
+          "name": null,
+          "file": "chain17.yml",
+          "line": 22
+        }
+      ],
+      "environments": [],
+      "persistCredentials": false,
+      "variablesInSinks": [
+        "d1",
+        "d10",
+        "d11",
+        "d12",
+        "d13",
+        "d14",
+        "d15",
+        "d16",
+        "d17",
+        "d2",
+        "d3",
+        "d4",
+        "d5",
+        "d6",
+        "d7",
+        "d8",
+        "d9"
+      ],
+      "untrustedSinkFindings": 0,
+      "repositories": []
+    },
+    {
+      "entryPoint": "pools.yml",
+      "coverage": {
+        "status": "Evaluated",
+        "reasons": []
+      },
+      "triggers": {
+        "ci": "None",
+        "pr": "Default",
+        "schedules": "Absent"
+      },
+      "pools": [
+        {
+          "kind": "Hosted",
+          "name": null,
+          "file": "pools.yml",
+          "line": 7
+        },
+        {
+          "kind": "Named",
+          "name": "hook-pool",
+          "file": "pools.yml",
+          "line": 22
+        }
+      ],
+      "environments": [
+        {
+          "name": "staging",
+          "file": "pools.yml",
+          "line": 17
+        }
+      ],
+      "persistCredentials": true,
+      "variablesInSinks": [],
+      "untrustedSinkFindings": 0,
+      "repositories": []
+    },
+    {
+      "entryPoint": "python.yml",
+      "coverage": {
+        "status": "Evaluated",
+        "reasons": []
+      },
+      "triggers": {
+        "ci": "None",
+        "pr": "Default",
+        "schedules": "Absent"
+      },
+      "pools": [
+        {
+          "kind": "Hosted",
+          "name": null,
+          "file": "python.yml",
+          "line": 3
+        }
+      ],
+      "environments": [],
+      "persistCredentials": false,
+      "variablesInSinks": [
+        "Build.SourceBranchName"
+      ],
+      "untrustedSinkFindings": 1,
+      "repositories": []
+    },
+    {
+      "entryPoint": "release.yml",
+      "coverage": {
+        "status": "Evaluated",
+        "reasons": []
+      },
+      "triggers": {
+        "ci": "None",
+        "pr": "Default",
+        "schedules": "Absent"
+      },
+      "pools": [
+        {
+          "kind": "Hosted",
+          "name": null,
+          "file": "release.yml",
+          "line": 3
+        }
+      ],
+      "environments": [],
+      "persistCredentials": false,
+      "variablesInSinks": [
+        "Build.SourceBranchName"
+      ],
+      "untrustedSinkFindings": 1,
+      "repositories": []
+    },
+    {
+      "entryPoint": "runtime.yml",
+      "coverage": {
+        "status": "Partial",
+        "reasons": [
+          "DynamicValue"
+        ]
+      },
+      "triggers": {
+        "ci": "None",
+        "pr": "Default",
+        "schedules": "Absent"
+      },
+      "pools": [
+        {
+          "kind": "Hosted",
+          "name": null,
+          "file": "runtime.yml",
+          "line": 8
+        }
+      ],
+      "environments": [],
+      "persistCredentials": false,
+      "variablesInSinks": [
+        "Build.SourceBranch",
+        "branch",
+        "fromJob",
+        "isMain"
+      ],
+      "untrustedSinkFindings": 1,
+      "repositories": []
+    },
+    {
+      "entryPoint": "strategy.yml",
+      "coverage": {
+        "status": "Partial",
+        "reasons": [
+          "DynamicStructure"
+        ]
+      },
+      "triggers": {
+        "ci": "None",
+        "pr": "Default",
+        "schedules": "Absent"
+      },
+      "pools": [
+        {
+          "kind": "Hosted",
+          "name": null,
+          "file": "strategy.yml",
+          "line": 6
+        }
+      ],
+      "environments": [
+        {
+          "name": "staging",
+          "file": "strategy.yml",
+          "line": 5
+        }
+      ],
+      "persistCredentials": null,
+      "variablesInSinks": [
+        "Build.SourceVersionMessage"
+      ],
+      "untrustedSinkFindings": 1,
+      "repositories": []
+    }
+  ]
+}

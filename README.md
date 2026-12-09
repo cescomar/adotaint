@@ -44,6 +44,10 @@ Exit codes: 0 ok, 1 an open finding at or above `--fail-on` (default High), 2 in
 coverage (a rule could not analyze everything; `--allow-incomplete-coverage` accepts it),
 3 error. A real finding always wins over a coverage gap.
 
+Facts identify the repository by `--repository-id` (and `--revision`): in Azure Pipelines they
+default to the pipeline's own checkout only. For another repository checked out in the same
+job, pass them explicitly, or adoscope cannot match its pipelines.
+
 ## Adopting it on an existing repository
 
 1. Write a baseline of today's findings: `adotaint scan --baseline-out adotaint-baseline.json`.

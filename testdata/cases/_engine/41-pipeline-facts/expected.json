@@ -1,29 +1,76 @@
 {
-  "description": "Facts for adoscope (facts.json, SPEC §9): triggers, pools (named, hosted by vmImage or by name, expression, a job on the definition's default pool), deployment environments, persistCredentials (true, and unknown from a parameter), variables reaching sinks (directly, through a variable, from a template; env: excluded), repository resources by ref kind. A dynamic Bash@3 mode and a dynamic environment make the release pipeline's facts Partial; a variable chain beyond one hop (YML001 PropagationDepth) makes chain.yml's facts Partial, so its zero findings are not proof.",
+  "description": "Facts for adoscope (facts.json, SPEC §9): triggers, pools (hosted by vmImage or by name, expression, a job on the definition's default pool; the root pool that every stage or job overrides is not listed: no job runs on it), deployment environments, persistCredentials (true, and unknown from a parameter), variables reaching sinks (directly, through a variable, from a template; env: excluded), repository resources by ref kind. A dynamic Bash@3 mode and a dynamic environment make the release pipeline's facts Partial; chain.yml's three-hop chain is a finding (untrustedSinkFindings 1).",
   "exitCode": 1,
   "entryPoints": [
-    { "path": "azure-pipelines.yml", "status": "Evaluated", "reasons": [] },
-    { "path": "chain.yml", "status": "Evaluated", "reasons": [] },
-    { "path": "release.yml", "status": "Evaluated", "reasons": [] }
-  ],
-  "rules": {
-    "YML001": { "status": "Partial", "reasons": [ "DynamicValue", "PropagationDepth" ] },
-    "YML002": { "status": "Partial", "reasons": [ "DynamicValue" ] }
-  },
-  "findings": [
     {
-      "ruleId": "YML002", "severity": "Medium",
-      "file": "azure-pipelines.yml", "line": 40, "column": 7,
-      "structuralPath": "stages[build].jobs[compile].steps[checkout#0]",
-      "key": "checkout:self",
-      "entryPoints": [ "azure-pipelines.yml" ]
+      "path": "azure-pipelines.yml",
+      "reasons": [],
+      "status": "Evaluated"
     },
     {
-      "ruleId": "YML001", "severity": "High",
-      "file": "azure-pipelines.yml", "line": 41, "column": 30,
-      "structuralPath": "stages[build].jobs[compile].steps[script#0]",
-      "key": "InlineScript:Build.SourceBranchName", "source": "Build.SourceBranchName",
-      "entryPoints": [ "azure-pipelines.yml" ]
+      "path": "chain.yml",
+      "reasons": [],
+      "status": "Evaluated"
+    },
+    {
+      "path": "release.yml",
+      "reasons": [],
+      "status": "Evaluated"
     }
-  ]
+  ],
+  "findings": [
+    {
+      "column": 7,
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ],
+      "file": "azure-pipelines.yml",
+      "key": "checkout:self",
+      "line": 40,
+      "ruleId": "YML002",
+      "severity": "Medium",
+      "structuralPath": "stages[build].jobs[compile].steps[checkout#0]"
+    },
+    {
+      "column": 30,
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ],
+      "file": "azure-pipelines.yml",
+      "key": "InlineScript:Build.SourceBranchName",
+      "line": 41,
+      "ruleId": "YML001",
+      "severity": "High",
+      "source": "Build.SourceBranchName",
+      "structuralPath": "stages[build].jobs[compile].steps[script#0]"
+    },
+    {
+      "column": 16,
+      "entryPoints": [
+        "chain.yml"
+      ],
+      "file": "chain.yml",
+      "key": "InlineScript:c",
+      "line": 9,
+      "ruleId": "YML001",
+      "severity": "High",
+      "source": "Build.SourceBranchName",
+      "structuralPath": "steps[script#0]",
+      "via": "c"
+    }
+  ],
+  "rules": {
+    "YML001": {
+      "reasons": [
+        "DynamicValue"
+      ],
+      "status": "Partial"
+    },
+    "YML002": {
+      "reasons": [
+        "DynamicValue"
+      ],
+      "status": "Partial"
+    }
+  }
 }

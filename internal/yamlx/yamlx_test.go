@@ -83,19 +83,33 @@ func TestMacrosPositions(t *testing.T) {
 	check(4, []want{{"C", 8, 18, -1}})
 }
 
-func TestRuntimeVariable(t *testing.T) {
+// Which variables' text reaches a runtime expression's result; the rest is dynamic, never
+// silently safe.
+func TestRuntimeReferences(t *testing.T) {
 	for in, want := range map[string]string{
-		"$[ variables['Build.SourceBranchName'] ]": "Build.SourceBranchName",
-		"$[variables.branch]":                      "branch",
-		"  $[ variables[ 'x.y' ] ]  ":              "x.y",
+		"$[ variables['Build.SourceBranchName'] ]":                         "Build.SourceBranchName",
+		"$[variables.branch]":                                              "branch",
+		"  $[ variables[ 'x.y' ] ]  ":                                      "x.y",
+		"$[ replace(variables['Build.SourceBranch'], 'refs/heads/', '') ]": "Build.SourceBranch",
+		"$[ coalesce(variables.a, format('{0}-x', variables['b'])) ]":      "a,b",
+		"$[ eq(variables['Build.SourceBranch'], 'refs/heads/main') ]":      "",
+		"$[ counter(variables['Build.SourceBranchName'], 0) ]":             "",
+		"$[ dependencies.A.outputs['set.tag'] ]":                           "dynamic",
+		"$[ format('{0}', dependencies.A.outputs['s.v'], variables.x) ]":   "x,dynamic",
+		"$[ iif(true, 'it''s', variables['Build.RequestedFor']) ]":         "Build.RequestedFor",
 	} {
-		if got, ok := RuntimeVariable(in); !ok || got != want {
-			t.Errorf("RuntimeVariable(%q) = %q %v", in, got, ok)
+		refs, ok, dynamic := RuntimeReferences(in)
+		got := strings.Join(refs, ",")
+		if dynamic {
+			got = strings.TrimPrefix(got+",dynamic", ",")
+		}
+		if !ok || got != want {
+			t.Errorf("RuntimeReferences(%q) = %q %v, want %q", in, got, ok, want)
 		}
 	}
-	for _, in := range []string{"build-$[ variables['x'] ]", "$[ coalesce(variables['x'], 'y') ]", "$(x)"} {
-		if _, ok := RuntimeVariable(in); ok {
-			t.Errorf("RuntimeVariable(%q) accepted", in)
+	for _, in := range []string{"build-$[ variables['x'] ]", "$(x)", "plain"} {
+		if _, ok, _ := RuntimeReferences(in); ok {
+			t.Errorf("RuntimeReferences(%q) read as a runtime expression", in)
 		}
 	}
 }

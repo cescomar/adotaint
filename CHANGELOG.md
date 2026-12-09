@@ -3,6 +3,35 @@
 All notable changes to adotaint. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+Expect new YML001 findings and coverage gaps against an existing baseline: they are risks
+v0.1.0 missed.
+
+### Fixed
+
+- A variable whose value is a runtime expression with a function, such as
+  `$[ replace(variables['Build.SourceBranch'], 'refs/heads/', '') ]`, was read as safe and the
+  run as fully evaluated. Text functions now carry the variables they read (a finding);
+  boolean and number functions (`eq`, `counter`, ...) are safe; anything else (an output
+  variable of another job) is `DynamicValue`.
+- A source reached through two or more variables was found and then dropped
+  (`PropagationDepth`); it is now a finding, up to 16 variables.
+- In Azure Pipelines, a checkout scanned with `--root` other than the pipeline's own took the
+  `BUILD_REPOSITORY_ID` and `BUILD_SOURCEVERSION` of the self (or triggering) repository, so
+  adoscope could join its facts to another repository's pipelines. The defaults now apply
+  only when the root is `BUILD_REPOSITORY_LOCALPATH`; pass `--repository-id` and
+  `--revision` for other checkouts.
+- Facts listed a pool of the pipeline, a stage or a deployment job that every job below
+  overrides, so adoscope AGT005 reported a self-hosted pool no job runs on. Only pools jobs
+  run on are listed.
+- A `template:` key of another tool's YAML file hid the pipeline it named from discovery;
+  only inclusions where Azure Pipelines reads them count.
+- An unknown deployment strategy key reached the structural path of findings; it is now
+  `DynamicStructure` and never written.
+- Arguments of PythonScript@0 and of AzureCLI with `scriptType: bash` are passed as argv
+  without a shell; findings no longer call them shell-parsed.
+
 ## [0.1.0] - 2026-12-08
 
 First release.

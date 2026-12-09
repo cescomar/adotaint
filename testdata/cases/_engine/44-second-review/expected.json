@@ -1,64 +1,164 @@
 {
-  "description": "Second review regressions: a root ${{ if }}/${{ else }} choosing stages or jobs (both modeled, with branch paths); conditional strategy and hook steps; a step whose checkout target is self in one branch and none in another still persists; a list variable whose value is chosen by ${{ if }} keeps both values; the shortest route to a source wins over a deeper one; a template function in a variable is DynamicValue; ${{ variables.X }} is read where the variable was declared, not in the job that overrides X; exhaustive if/else pools next to an unrelated conditional leave no default pool; a repeated steps: key keeps its last value; a 16-hop chain ending at an undefined variable is complete (facts).",
+  "description": "Second review regressions: a root ${{ if }}/${{ else }} choosing stages or jobs (both modeled, with branch paths); conditional strategy and hook steps; a step whose checkout target is self in one branch and none in another still persists; a list variable whose value is chosen by ${{ if }} keeps both values; the shortest route to a source wins over a deeper one; a template function in a variable is DynamicValue; ${{ variables.X }} is read where the variable was declared: scopes.yml is a finding through input (the pipeline's src), which the job's benign src must not hide; exhaustive if/else pools next to an unrelated conditional leave no default pool; a repeated steps: key keeps its last value; a 16-hop chain ending at an undefined variable is complete (facts).",
   "exitCode": 1,
   "entryPoints": [
-    { "path": "body-branches.yml", "status": "Evaluated", "reasons": [] },
-    { "path": "chain16.yml", "status": "Evaluated", "reasons": [] },
-    { "path": "checkout-branches.yml", "status": "Evaluated", "reasons": [] },
-    { "path": "hooks.yml", "status": "Evaluated", "reasons": [] },
-    { "path": "pools.yml", "status": "Partial", "reasons": [ "DuplicateKey" ] },
-    { "path": "scopes.yml", "status": "Evaluated", "reasons": [] },
-    { "path": "variables.yml", "status": "Evaluated", "reasons": [] }
+    {
+      "path": "body-branches.yml",
+      "reasons": [],
+      "status": "Evaluated"
+    },
+    {
+      "path": "chain16.yml",
+      "reasons": [],
+      "status": "Evaluated"
+    },
+    {
+      "path": "checkout-branches.yml",
+      "reasons": [],
+      "status": "Evaluated"
+    },
+    {
+      "path": "hooks.yml",
+      "reasons": [],
+      "status": "Evaluated"
+    },
+    {
+      "path": "pools.yml",
+      "reasons": [
+        "DuplicateKey"
+      ],
+      "status": "Partial"
+    },
+    {
+      "path": "scopes.yml",
+      "reasons": [],
+      "status": "Evaluated"
+    },
+    {
+      "path": "variables.yml",
+      "reasons": [],
+      "status": "Evaluated"
+    }
   ],
-  "rules": {
-    "YML001": { "status": "Partial", "reasons": [ "DuplicateKey", "DynamicValue", "PropagationDepth" ] },
-    "YML002": { "status": "Partial", "reasons": [ "DuplicateKey" ] }
-  },
   "findings": [
     {
-      "ruleId": "YML002", "severity": "Medium",
-      "file": "body-branches.yml", "line": 22, "column": 7,
-      "structuralPath": "else#0.jobs[loud].steps[checkout#0]",
+      "column": 7,
+      "conditional": {
+        "file": "body-branches.yml",
+        "line": 16
+      },
+      "entryPoints": [
+        "body-branches.yml"
+      ],
+      "file": "body-branches.yml",
       "key": "checkout:self",
-      "conditional": { "file": "body-branches.yml", "line": 16 },
-      "entryPoints": [ "body-branches.yml" ]
+      "line": 22,
+      "ruleId": "YML002",
+      "severity": "Medium",
+      "structuralPath": "else#0.jobs[loud].steps[checkout#0]"
     },
     {
-      "ruleId": "YML001", "severity": "High",
-      "file": "body-branches.yml", "line": 23, "column": 18,
-      "structuralPath": "else#0.jobs[loud].steps[bash#0]",
-      "key": "InlineScript:Build.SourceBranchName", "source": "Build.SourceBranchName",
-      "conditional": { "file": "body-branches.yml", "line": 16 },
-      "entryPoints": [ "body-branches.yml" ]
+      "column": 18,
+      "conditional": {
+        "file": "body-branches.yml",
+        "line": 16
+      },
+      "entryPoints": [
+        "body-branches.yml"
+      ],
+      "file": "body-branches.yml",
+      "key": "InlineScript:Build.SourceBranchName",
+      "line": 23,
+      "ruleId": "YML001",
+      "severity": "High",
+      "source": "Build.SourceBranchName",
+      "structuralPath": "else#0.jobs[loud].steps[bash#0]"
     },
     {
-      "ruleId": "YML002", "severity": "Medium",
-      "file": "checkout-branches.yml", "line": 13, "column": 3,
-      "structuralPath": "steps[checkout#0]",
+      "column": 3,
+      "entryPoints": [
+        "checkout-branches.yml"
+      ],
+      "file": "checkout-branches.yml",
       "key": "checkout:self",
-      "entryPoints": [ "checkout-branches.yml" ]
+      "line": 13,
+      "ruleId": "YML002",
+      "severity": "Medium",
+      "structuralPath": "steps[checkout#0]"
     },
     {
-      "ruleId": "YML001", "severity": "High",
-      "file": "hooks.yml", "line": 16, "column": 26,
-      "structuralPath": "jobs[web].if#0.runOnce.deploy.if#0.steps[bash#0]",
-      "key": "InlineScript:Build.SourceVersionMessage", "source": "Build.SourceVersionMessage",
-      "conditional": { "file": "hooks.yml", "line": 14 },
-      "entryPoints": [ "hooks.yml" ]
+      "column": 26,
+      "conditional": {
+        "file": "hooks.yml",
+        "line": 14
+      },
+      "entryPoints": [
+        "hooks.yml"
+      ],
+      "file": "hooks.yml",
+      "key": "InlineScript:Build.SourceVersionMessage",
+      "line": 16,
+      "ruleId": "YML001",
+      "severity": "High",
+      "source": "Build.SourceVersionMessage",
+      "structuralPath": "jobs[web].if#0.runOnce.deploy.if#0.steps[bash#0]"
     },
     {
-      "ruleId": "YML001", "severity": "High",
-      "file": "variables.yml", "line": 22, "column": 14,
+      "column": 16,
+      "entryPoints": [
+        "scopes.yml"
+      ],
+      "file": "scopes.yml",
+      "key": "InlineScript:input",
+      "line": 11,
+      "ruleId": "YML001",
+      "severity": "High",
+      "source": "Build.SourceBranchName",
+      "structuralPath": "jobs[j].steps[bash#0]",
+      "via": "input"
+    },
+    {
+      "column": 14,
+      "entryPoints": [
+        "variables.yml"
+      ],
+      "file": "variables.yml",
+      "key": "InlineScript:picked",
+      "line": 22,
+      "ruleId": "YML001",
+      "severity": "High",
+      "source": "Build.RequestedFor",
       "structuralPath": "steps[bash#0]",
-      "key": "InlineScript:picked", "source": "Build.RequestedFor", "via": "picked",
-      "entryPoints": [ "variables.yml" ]
+      "via": "picked"
     },
     {
-      "ruleId": "YML001", "severity": "High",
-      "file": "variables.yml", "line": 23, "column": 14,
+      "column": 14,
+      "entryPoints": [
+        "variables.yml"
+      ],
+      "file": "variables.yml",
+      "key": "InlineScript:mixed",
+      "line": 23,
+      "ruleId": "YML001",
+      "severity": "High",
+      "source": "Build.SourceBranchName",
       "structuralPath": "steps[bash#1]",
-      "key": "InlineScript:mixed", "source": "Build.SourceBranchName", "via": "mixed",
-      "entryPoints": [ "variables.yml" ]
+      "via": "mixed"
     }
-  ]
+  ],
+  "rules": {
+    "YML001": {
+      "reasons": [
+        "DuplicateKey",
+        "DynamicValue"
+      ],
+      "status": "Partial"
+    },
+    "YML002": {
+      "reasons": [
+        "DuplicateKey"
+      ],
+      "status": "Partial"
+    }
+  }
 }

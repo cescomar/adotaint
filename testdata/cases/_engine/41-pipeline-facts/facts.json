@@ -23,12 +23,6 @@
       },
       "pools": [
         {
-          "kind": "Named",
-          "name": "linux-selfhosted",
-          "file": "azure-pipelines.yml",
-          "line": 30
-        },
-        {
           "kind": "Hosted",
           "name": null,
           "file": "azure-pipelines.yml",
@@ -86,10 +80,8 @@
     {
       "entryPoint": "chain.yml",
       "coverage": {
-        "status": "Partial",
-        "reasons": [
-          "PropagationDepth"
-        ]
+        "status": "Evaluated",
+        "reasons": []
       },
       "triggers": {
         "ci": "None",
@@ -112,7 +104,7 @@
         "b",
         "c"
       ],
-      "untrustedSinkFindings": 0,
+      "untrustedSinkFindings": 1,
       "repositories": []
     },
     {

@@ -29,10 +29,13 @@ type frame struct {
 	loops  map[string]*Binding // ${{ each x in parameters.list }}: x -> the bound list
 	scope  *Scope
 	pooled bool // an enclosing pipeline or stage sets `pool:` unconditionally
+	// inherit: `pool:` values of the enclosing pipeline and stages that a job without its own
+	// unconditional pool may run on; recorded only when such a job exists (SPEC §9).
+	inherit []Setting
 }
 
 func (fr frame) with(file *yamlx.File, params map[string]*Binding) frame {
-	return frame{file: file, params: params, loops: fr.loops, scope: fr.scope, pooled: fr.pooled}
+	return frame{file: file, params: params, loops: fr.loops, scope: fr.scope, pooled: fr.pooled, inherit: fr.inherit}
 }
 
 func (e *expander) gap(reason string) { e.reasons[reason] = true }
@@ -52,7 +55,7 @@ func (e *expander) pipeline(f *yamlx.File) {
 	fr.params = e.bind(fr, f, nil, "")
 	e.each(fr, f.Root, "variables", func(_, vars *yaml.Node, seg string) { e.variables(fr, vars, scope, seg != "") })
 	if ext, _ := yamlx.Get(f.Root, "extends"); ext != nil {
-		fr.pooled = e.settings(fr, f.Root, false) // a pool next to extends applies to the template's jobs
+		fr.inherit, fr.pooled = e.settings(fr, f.Root, false) // a pool next to extends applies to the template's jobs
 		e.extends(fr, ext)
 		return
 	}
@@ -62,11 +65,14 @@ func (e *expander) pipeline(f *yamlx.File) {
 // body expands stages, jobs or steps of a pipeline or extends template, in every conditional
 // branch (a branch may choose stages and another jobs). A steps body is one implicit job.
 func (e *expander) body(fr frame, m *yaml.Node, prefix string) {
-	fr.pooled = e.settings(fr, m, false) || fr.pooled
+	fr = fr.enclosing(e.settings(fr, m, false))
 	for _, kind := range []string{"stages", "jobs", "steps"} {
 		e.each(fr, m, kind, func(key, list *yaml.Node, seg string) {
-			if kind == "steps" && !fr.pooled {
-				e.implicitPool(fr, key, PoolDefault)
+			if kind == "steps" { // one implicit job
+				e.ctx.Pools = append(e.ctx.Pools, fr.inherit...)
+				if !fr.pooled {
+					e.implicitPool(fr, key, PoolDefault)
+				}
 			}
 			e.list(fr, list, kind, prefix+seg)
 		})
@@ -145,17 +151,30 @@ func (e *expander) implicitPool(fr frame, key *yaml.Node, kind string) {
 	e.ctx.Pools = append(e.ctx.Pools, Setting{File: fr.file, Key: key, Implicit: kind})
 }
 
-// settings records the `pool:` (and, for a deployment job, `environment:`) of a pipeline,
-// stage, job or deployment hook, in every conditional branch. pooled is true when a pool is
-// set unconditionally, or in every branch of an `${{ if }}` / `${{ elseif }}` / `${{ else }}`
-// chain of the mapping that ends with an else.
-func (e *expander) settings(fr frame, m *yaml.Node, deployment bool) (pooled bool) {
+// enclosing returns the frame for what a pipeline or stage level contains, given the pools
+// that level sets: an unconditional pool replaces the inherited ones, a conditional one adds
+// to them.
+func (fr frame) enclosing(pools []Setting, pooled bool) frame {
+	if pooled {
+		fr.inherit = pools
+	} else {
+		fr.inherit = append(fr.inherit[:len(fr.inherit):len(fr.inherit)], pools...)
+	}
+	fr.pooled = pooled || fr.pooled
+	return fr
+}
+
+// settings returns the `pool:` values of a pipeline, stage, job or deployment hook, in every
+// conditional branch, and records a deployment job's `environment:`. pooled is true when a
+// pool is set unconditionally, or in every branch of an `${{ if }}` / `${{ elseif }}` /
+// `${{ else }}` chain of the mapping that ends with an else.
+func (e *expander) settings(fr frame, m *yaml.Node, deployment bool) (pools []Setting, pooled bool) {
 	entries, _ := yamlx.Entries(m)
 	branches := map[*yaml.Node]bool{}
 	for _, en := range entries {
 		switch {
 		case en.Key.Value == "pool":
-			e.ctx.Pools = append(e.ctx.Pools, Setting{File: fr.file, Key: en.Key, Value: en.Value})
+			pools = append(pools, Setting{File: fr.file, Key: en.Key, Value: en.Value})
 			if en.Cond == nil {
 				pooled = true
 			} else {
@@ -166,7 +185,7 @@ func (e *expander) settings(fr frame, m *yaml.Node, deployment bool) (pooled boo
 		}
 	}
 	if pooled || len(branches) == 0 {
-		return pooled
+		return pools, pooled
 	}
 	all := false // every branch of the current chain so far has a pool
 	for i := 0; i+1 < len(m.Content); i += 2 {
@@ -179,11 +198,11 @@ func (e *expander) settings(fr frame, m *yaml.Node, deployment bool) (pooled boo
 		default: // elseif, else
 			all = all && branches[m.Content[i]]
 			if c[1] == "else" && all {
-				return true
+				return pools, true
 			}
 		}
 	}
-	return false
+	return pools, false
 }
 
 func (e *expander) extends(fr frame, ext *yaml.Node) {
@@ -237,7 +256,7 @@ func (e *expander) include(fr frame, ref string, args *yaml.Node, argsPath strin
 	e.useFile(tf)
 	e.stack = append(e.stack, key)
 	defer func() { e.stack = e.stack[:len(e.stack)-1] }()
-	expand(frame{file: tf, scope: fr.scope, pooled: fr.pooled, params: e.bind(fr, tf, args, argsPath)}, tf.Root)
+	expand(frame{file: tf, scope: fr.scope, pooled: fr.pooled, inherit: fr.inherit, params: e.bind(fr, tf, args, argsPath)}, tf.Root)
 }
 
 // bind maps a file's declared parameters to the caller's arguments, or to their defaults.
@@ -387,15 +406,17 @@ func idOf(item *yaml.Node, key, fallback string) string {
 func (e *expander) stage(fr frame, item *yaml.Node, prefix string, next func(string) string) {
 	path := prefix + "stages[" + idOf(item, "stage", next("stage")) + "]"
 	scope := newScope(fr.scope)
-	pooled := e.settings(fr, item, false)
+	pools, pooled := e.settings(fr, item, false)
 	e.each(fr, item, "variables", func(_, vars *yaml.Node, seg string) { e.variables(fr, vars, scope, seg != "") })
-	inner := fr
+	inner := fr.enclosing(pools, pooled)
 	inner.scope = scope
-	inner.pooled = pooled || fr.pooled
 	e.each(fr, item, "jobs", func(_, jobs *yaml.Node, seg string) { e.list(inner, jobs, "jobs", path+"."+seg) })
 }
 
 var hooks = []string{"preDeploy", "deploy", "routeTraffic", "postRouteTraffic"}
+
+// strategyNames are the deployment strategies of Azure Pipelines.
+var strategyNames = []string{"runOnce", "rolling", "canary"}
 
 func (e *expander) job(fr frame, item *yaml.Node, prefix string, next func(string) string) {
 	key := "job"
@@ -405,13 +426,23 @@ func (e *expander) job(fr frame, item *yaml.Node, prefix string, next func(strin
 	deployment := key == "deployment"
 	path := prefix + "jobs[" + idOf(item, key, next("job")) + "]"
 	scope := newScope(fr.scope)
-	pooled := e.settings(fr, item, deployment) || fr.pooled
+	own, ownPooled := e.settings(fr, item, deployment)
+	pooled := ownPooled || fr.pooled
 	e.each(fr, item, "variables", func(_, vars *yaml.Node, seg string) { e.variables(fr, vars, scope, seg != "") })
 	jf := fr
 	jf.scope = scope
 	jf.pooled = pooled
+	// runsOn records the pools a job or hook runs on: its own, and those it inherits unless
+	// its own is unconditional (a pool declared above but overridden everywhere is not used).
+	runsOn := func(pools []Setting, poolsSet bool, inherited []Setting) {
+		e.ctx.Pools = append(e.ctx.Pools, pools...)
+		if !poolsSet {
+			e.ctx.Pools = append(e.ctx.Pools, inherited...)
+		}
+	}
 	_, jobKey := yamlx.Get(item, key)
 	e.each(fr, item, "steps", func(_, steps *yaml.Node, seg string) {
+		runsOn(own, ownPooled, fr.inherit)
 		if !pooled {
 			e.implicitPool(fr, jobKey, PoolDefault)
 		}
@@ -427,10 +458,13 @@ func (e *expander) job(fr frame, item *yaml.Node, prefix string, next func(strin
 	if mayTargetVMs(item) {
 		implicit = PoolUnknown
 	}
+	// A hook inherits the job's pools, and through them the stage's and pipeline's.
+	jobPools := fr.enclosing(own, ownPooled).inherit
 	hook := func(h, hookKey *yaml.Node, hookPath string) {
-		hookPooled := e.settings(fr, h, false) || pooled
+		hookOwn, hookSet := e.settings(fr, h, false)
 		e.each(fr, h, "steps", func(_, steps *yaml.Node, seg string) {
-			if !hookPooled {
+			runsOn(hookOwn, hookSet, jobPools)
+			if !hookSet && !pooled {
 				e.implicitPool(fr, hookKey, implicit)
 			}
 			e.list(jf, steps, "steps", hookPath+seg)
@@ -442,6 +476,10 @@ func (e *expander) job(fr frame, item *yaml.Node, prefix string, next func(strin
 			e.gap(ReasonDynamicStructure)
 		}
 		for _, st := range strategies {
+			if !slices.Contains(strategyNames, st.Key.Value) {
+				e.gap(ReasonDynamicStructure) // not a deployment strategy: its text never reaches a path
+				continue
+			}
 			base := path + "." + seg + st.Key.Value + "."
 			for _, h := range hooks {
 				e.each(fr, st.Value, h, func(k, v *yaml.Node, hseg string) { hook(v, k, base+hseg+h+".") })

@@ -129,3 +129,24 @@ func TestExitCodesOnBinary(t *testing.T) {
 		}
 	}
 }
+
+// In Azure Pipelines the BUILD_* variables describe the checkout at BUILD_REPOSITORY_LOCALPATH
+// (the self or triggering repository): another checkout scanned in the same job must not take
+// its identity, or adoscope would join its facts to the wrong pipelines.
+func TestRepositoryDefaultsOnlyForTheirCheckout(t *testing.T) {
+	self, other := t.TempDir(), t.TempDir()
+	t.Setenv("BUILD_REPOSITORY_PROVIDER", "TfsGit")
+	t.Setenv("BUILD_REPOSITORY_LOCALPATH", self)
+	t.Setenv("BUILD_REPOSITORY_ID", "self-id")
+	t.Setenv("SYSTEM_TEAMPROJECTID", "project-id")
+	t.Setenv("BUILD_SOURCEVERSION", "self-sha")
+	if r := repository(self, "", "", ""); r.RepositoryID == nil || *r.RepositoryID != "self-id" || r.Revision == nil || r.Provider == nil {
+		t.Errorf("the triggering checkout lost its labels: %+v", r)
+	}
+	if r := repository(other, "", "", ""); r.RepositoryID != nil || r.ProjectID != nil || r.Revision != nil || r.Provider != nil {
+		t.Errorf("another checkout took the triggering repository's labels: %+v", r)
+	}
+	if r := repository(other, "other-id", "", "other-sha"); *r.RepositoryID != "other-id" || *r.Revision != "other-sha" {
+		t.Errorf("flags must label any checkout: %+v", r)
+	}
+}

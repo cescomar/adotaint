@@ -1,0 +1,3 @@
+# Another tool's configuration: its template key includes nothing in Azure Pipelines.
+name: release-notes
+template: release.yml

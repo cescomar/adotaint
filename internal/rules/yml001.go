@@ -92,13 +92,12 @@ func testYML001(run *model.Run, params map[string]any) Output {
 	report := func(entry string, step *model.Step, sk sink, at place, ref yamlx.Ref, name string) {
 		source, via, depth, dynamic := trace(name, step.Scope, untrusted)
 		switch {
-		case depth == 0 && dynamic:
-			out.Unknowns = append(out.Unknowns, "DynamicValue")
-		case depth == 0:
-		case depth > 2:
-			out.Unknowns = append(out.Unknowns, "PropagationDepth")
-		default:
+		case source != "": // a concrete route to a source, however many variables it crosses
 			out.Findings = append(out.Findings, yml001Finding(entry, step, sk, at, ref, source, via))
+		case depth > maxPropagation:
+			out.Unknowns = append(out.Unknowns, "PropagationDepth")
+		case dynamic:
+			out.Unknowns = append(out.Unknowns, "DynamicValue")
 		}
 	}
 	for _, ctx := range run.Contexts {
@@ -225,16 +224,17 @@ type Reference struct {
 	Scope *model.Scope
 }
 
-// VariableReferences returns the variables a definition's value reads: a whole-value runtime
-// expression $[ variables.X ], macros $(X), and compile-time ${{ variables.X }}. dynamic is
-// true when the value holds another template expression (a function, a parameter) whose
-// result is not followed.
+// VariableReferences returns the variables a definition's value reads: those whose text can
+// reach a whole-value runtime expression $[ ... ], macros $(X), and compile-time
+// ${{ variables.X }}. dynamic is true when the value holds an expression whose result is not
+// followed (a template function or parameter, a runtime output variable or unknown function).
 func VariableReferences(v *model.Variable) (refs []Reference, dynamic bool) {
 	if v.Value == nil {
 		return nil, false
 	}
-	if rv, ok := yamlx.RuntimeVariable(v.Value.Value); ok {
-		refs = append(refs, Reference{Name: rv})
+	names, _, dynamic := yamlx.RuntimeReferences(v.Value.Value)
+	for _, n := range names {
+		refs = append(refs, Reference{Name: n})
 	}
 	for _, r := range v.File.Macros(v.Value) {
 		refs = append(refs, Reference{Name: r.Name})
@@ -251,7 +251,10 @@ func VariableReferences(v *model.Variable) (refs []Reference, dynamic bool) {
 
 func yml001Finding(entry string, step *model.Step, sk sink, at place, ref yamlx.Ref, source, via string) Finding {
 	where := "an inline script"
-	if sk.kind == SinkArguments {
+	switch {
+	case sk.argv:
+		where = "the arguments (split into argv, no shell: the value can add or change arguments, not run commands)"
+	case sk.kind == SinkArguments:
 		where = "the shell-parsed arguments"
 	}
 	reason := untrustedReasons[strings.ToLower(source)]

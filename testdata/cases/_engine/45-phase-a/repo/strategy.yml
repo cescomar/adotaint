@@ -1,0 +1,16 @@
+trigger: none
+
+jobs:
+- deployment: web
+  environment: staging
+  pool:
+    vmImage: ubuntu-latest
+  strategy:
+    runOnce:
+      deploy:
+        steps:
+        - script: echo $(Build.SourceVersionMessage)
+    SENTINEL not a strategy:
+      deploy:
+        steps:
+        - script: echo hidden

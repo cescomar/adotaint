@@ -22,6 +22,7 @@ type sink struct {
 	cond     *yaml.Node // ${{ if }} key around the value inside the step, if any
 	kind     string
 	severity Severity
+	argv     bool // arguments split into the program's argv, no shell: they can add or change arguments, not run commands
 }
 
 var taskGUID = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
@@ -38,7 +39,7 @@ func stepSinks(s *model.Step) (sinks []sink, unknowns []string) {
 	switch s.Kind {
 	case "script", "bash", "pwsh", "powershell":
 		for _, e := range s.All(s.Kind) {
-			sinks = append(sinks, sink{e.Value, e.Cond, SinkInlineScript, High})
+			sinks = append(sinks, sink{node: e.Value, cond: e.Cond, kind: SinkInlineScript, severity: High})
 		}
 		return sinks, nil
 	case "task":
@@ -48,7 +49,7 @@ func stepSinks(s *model.Step) (sinks []sink, unknowns []string) {
 	add := func(input string, kind string, sev Severity) {
 		if in := s.Input(input); in != nil {
 			for _, v := range in.Values {
-				sinks = append(sinks, sink{v.Value, v.Cond, kind, sev})
+				sinks = append(sinks, sink{node: v.Value, cond: v.Cond, kind: kind, severity: sev})
 			}
 		}
 	}
@@ -75,6 +76,13 @@ func stepSinks(s *model.Step) (sinks []sink, unknowns []string) {
 		return values[0], true
 	}
 	dynamic := func() { unknowns = append(unknowns, "DynamicValue") }
+	argv := func(input string) {
+		from := len(sinks)
+		add(input, SinkArguments, Medium)
+		for i := from; i < len(sinks); i++ {
+			sinks[i].argv = true
+		}
+	}
 
 	// publisher.extension.contribution.TaskName@N is the same task as TaskName@N.
 	name := strings.ToLower(s.Task)
@@ -123,22 +131,25 @@ func stepSinks(s *model.Step) (sinks []sink, unknowns []string) {
 		} else if m == "inline" {
 			add("script", SinkInlineScript, High)
 		}
-		add("arguments", SinkArguments, Medium) // split into argv in both modes, no shell
+		argv("arguments") // split into argv in both modes, no shell
 	case "azurecli":
 		if m, ok := mode("scriptLocation", "scriptpath"); !ok {
 			dynamic()
 		} else if m == "inlinescript" {
 			add("inlineScript", SinkInlineScript, High)
 		}
-		// Arguments are a sink in every script type; only the severity depends on it.
-		sev := High // ps, pscore: concatenated into PowerShell text; batch: until verified
-		if t, ok := mode("scriptType", ""); !ok {
+		// Arguments are a sink in every script type (scriptArguments, alias arguments).
+		t, ok := mode("scriptType", "")
+		if !ok {
 			dynamic() // worst case reported
-		} else if t == "bash" {
-			sev = Medium // tool.line: argv, no shell
 		}
-		add("scriptArguments", SinkArguments, sev)
-		add("arguments", SinkArguments, sev) // alias
+		if ok && t == "bash" { // tool.line: argv, no shell
+			argv("scriptArguments")
+			argv("arguments")
+			break
+		}
+		add("scriptArguments", SinkArguments, High) // ps, pscore: concatenated into PowerShell text; batch: until verified
+		add("arguments", SinkArguments, High)
 	case "azurepowershell":
 		if m, ok := mode("ScriptType", "filepath"); !ok {
 			dynamic()

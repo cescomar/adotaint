@@ -1,0 +1,36 @@
+{
+  "description": "Two hops (source -> rawBranch -> tag -> script): the chain is followed and reported through tag, the variable the script uses; a concrete route is a finding however many variables it crosses (up to 16).",
+  "entryPoints": [
+    {
+      "path": "azure-pipelines.yml",
+      "reasons": [],
+      "status": "Evaluated"
+    }
+  ],
+  "findings": [
+    {
+      "column": 31,
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ],
+      "file": "azure-pipelines.yml",
+      "key": "InlineScript:tag",
+      "line": 11,
+      "ruleId": "YML001",
+      "severity": "High",
+      "source": "Build.SourceBranchName",
+      "structuralPath": "steps[image]",
+      "via": "tag"
+    }
+  ],
+  "rules": {
+    "YML001": {
+      "reasons": [],
+      "status": "Evaluated"
+    },
+    "YML002": {
+      "reasons": [],
+      "status": "Evaluated"
+    }
+  }
+}

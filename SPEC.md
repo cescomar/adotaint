@@ -139,8 +139,11 @@ adotaint version
   be opened) are exit 3. Flags may come before or after the entry points; `--` ends them.
 - `--repository-id`, `--project-id`, `--revision` identify the repository for the facts file
   and the baseline (§9, §10.3). When absent and adotaint runs in Azure Pipelines on an Azure
-  Repos Git repository (`BUILD_REPOSITORY_PROVIDER=TfsGit`), they default to
-  `BUILD_REPOSITORY_ID`, `SYSTEM_TEAMPROJECTID` and `BUILD_SOURCEVERSION`. They are recorded,
+  Repos Git repository (`BUILD_REPOSITORY_PROVIDER=TfsGit`) **and the root is
+  `BUILD_REPOSITORY_LOCALPATH`**, they default to `BUILD_REPOSITORY_ID`,
+  `SYSTEM_TEAMPROJECTID` and `BUILD_SOURCEVERSION`. With several checkouts those variables
+  describe the self (or triggering) repository and the local path is their common parent, so
+  a checkout scanned with `--root` takes no default: pass the flags for it. They are recorded,
   never trusted for anything but labeling.
 
 ### Exit codes (same contract as `adoscope.ps1`)
@@ -252,7 +255,8 @@ dictionary); boolean-like values are compared lowercase.
 The model is the YAML tree normalized to the canonical pipeline shape:
 `stages[] → jobs[] → steps[]`, where a pipeline with only `jobs` or `steps` gets an implicit
 stage/job. Every model node keeps: `File`, `Line`, `Column`, and a **structural path**
-(§10.2). Job kinds: `job`, `deployment` (with `strategy.*.steps` hooks flattened in order and
+(§10.2). Job kinds: `job`, `deployment` (with the hooks of its `runOnce`, `rolling` or `canary`
+strategy flattened in order, another strategy key being `DynamicStructure`, and
 the `environment` name), `template`. Step kinds: `script`, `bash`, `pwsh`, `powershell`,
 `checkout`, `download`, `downloadBuild`, `getPackage`, `publish`, `reviewApp`, `task`,
 `template`.
@@ -263,9 +267,13 @@ For each step the model keeps typed facts, not text:
 - `Sinks`: for each place where text is interpreted by a shell or interpreter (§6.5), the
   list of **references** found in it, each with its own source position (§10.1):
   `MacroRef{Name}` for `$(Name)`, `TemplateRef{Root, Path}` for `${{ ... }}` (root =
-  `parameters` | `variables`, path = first identifier), `RuntimeRef{Name}` for a `$[ ... ]`
-  that is the **whole** value of a variable (Microsoft: a runtime expression must be the
-  entire right side) referencing `variables['Name']`. `$[` elsewhere is plain text. The
+  `parameters` | `variables`, path = first identifier). A variable whose **whole** value is a
+  runtime expression `$[ ... ]` (Microsoft: it must be the entire right side) references
+  every `variables['Name']` / `variables.Name` it reads, unless its outermost function returns
+  a boolean or a number (`eq`, `contains`, `counter`, ...): text-returning functions
+  (`replace`, `format`, `coalesce`, `iif`, `lower`, ...) carry their arguments' text. Anything
+  else it reads (an output variable of another job, an unknown function) is `DynamicValue`;
+  the expression is never evaluated. `$[` elsewhere is plain text. The
   surrounding text is discarded.
 - `Env`: names of environment variables mapped in `env:`, each with the references of its
   value (data flow into the process environment — the safe pattern).
@@ -354,8 +362,10 @@ budget for the whole run). The scope of every report lists the mapped aliases, n
 directories.
 SARIF locates files of a mapped checkout with `uriBaseId: <alias>`; code scanning UIs may show
 them without a link. Discovery reads the scanned repository only. A file that another file
-includes (literal `template:` paths) is a template, not an entry point, unless the two reach
-each other (an inclusion cycle). A discovered entry point that a fully modeled (`Evaluated`)
+includes is a template, not an entry point, unless the two reach each other (an inclusion
+cycle); an inclusion is a literal `template:` where Azure Pipelines reads one (a list item,
+also inside template parameters, or `extends:`, through `${{ }}` keys), never a `template:`
+key elsewhere (another tool's YAML). A discovered entry point that a fully modeled (`Evaluated`)
 entry point reaches through `@self` from a mapped checkout is dropped as well; a partial
 traversal never proves an entry point redundant.
 
@@ -476,11 +486,12 @@ reasons, then a count); JSON keeps them all.
 - **Recognizer:** `\$\(([A-Za-z0-9_.]+)\)`, as the agent does (`VarUtil.ExpandValues`: text up
   to the first `)`, looked up case-insensitively, left unchanged when unknown, no
   re-expansion). `$(git rev-parse HEAD)` is not a `MacroRef`.
-- **Propagation (one hop):** a pipeline or job variable whose value references a source
-  (`$(source)`, `$[ variables['source'] ]`) is itself a source "via variable X". The agent
-  expands variables recursively at job start, so the chain is real. A variable that
-  references a propagated variable (two hops or more) used in a sink is not followed in v1:
-  the rule emits `Unknown` (`PropagationDepth`) and is `Partial` (golden case `YML001/09`).
+- **Propagation:** a pipeline or job variable whose value references a source (`$(source)`,
+  `$[ variables['source'] ]`, a text function of it) is itself a source "via variable X". The
+  agent expands variables recursively at job start, so the chain is real: it is followed
+  breadth first through every value of each variable, and a source reached within 16
+  variables is a finding (golden case `YML001/09`). A longer chain is not followed: the rule
+  emits `Unknown` (`PropagationDepth`) and is `Partial`.
 - **Sink:** per §6.5; the finding takes the sink's severity. References in `env:` values are
   not findings: `env:` values are expanded the same way but reach the process as data
   (`TaskRunner.cs`).
@@ -609,8 +620,10 @@ incomplete, never as "none".
   `schedules` is `Declared` (a
   non-empty list), `Absent` (no key, or an empty list) or `Unknown`. Triggers overridden in
   the pipeline settings are adoscope's side.
-- `pools`: every `pool:` reached from the entry point (pipeline, a pool next to `extends`,
-  stage, job, deployment hook; every conditional branch and template), deduplicated by kind,
+- `pools`: every `pool:` a job of the entry point runs on (pipeline, a pool next to `extends`,
+  stage, job, deployment hook; every conditional branch and template): a pool of the
+  pipeline, a stage or a deployment job is listed only when a job or hook below it has no
+  unconditional pool of its own (a pool overridden everywhere runs nothing), deduplicated by kind,
   name, file and line. `kind` is `Hosted` (`vmImage` without `name`, or the name `Azure
   Pipelines`; `name` null), `Named` (a pool name: self-hosted or scale-set, or a hosted one
   adoscope can tell), `Agentless` (`pool: server`: no agent), or `Unknown` (an expression, a

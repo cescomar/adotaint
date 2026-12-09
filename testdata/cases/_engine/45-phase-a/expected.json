@@ -1,0 +1,140 @@
+{
+  "description": "Fixes of the joint review: a runtime expression carries the text of the variables it reads (replace: a finding through branch; eq: a boolean, safe; an output variable of another job: DynamicValue); a 16-variable chain to a source is a finding and a 17-variable one is PropagationDepth; another tool's template: key does not hide release.yml from discovery; an unknown deployment strategy is DynamicStructure and its name never reaches an output (SENTINEL); only pools jobs run on are facts (the root and deployment job pools overridden everywhere are not); PythonScript arguments are argv (Medium).",
+  "exitCode": 1,
+  "entryPoints": [
+    {
+      "path": "chain16.yml",
+      "reasons": [],
+      "status": "Evaluated"
+    },
+    {
+      "path": "chain17.yml",
+      "reasons": [],
+      "status": "Evaluated"
+    },
+    {
+      "path": "pools.yml",
+      "reasons": [],
+      "status": "Evaluated"
+    },
+    {
+      "path": "python.yml",
+      "reasons": [],
+      "status": "Evaluated"
+    },
+    {
+      "path": "release.yml",
+      "reasons": [],
+      "status": "Evaluated"
+    },
+    {
+      "path": "runtime.yml",
+      "reasons": [],
+      "status": "Evaluated"
+    },
+    {
+      "path": "strategy.yml",
+      "reasons": [
+        "DynamicStructure"
+      ],
+      "status": "Partial"
+    }
+  ],
+  "findings": [
+    {
+      "column": 16,
+      "entryPoints": [
+        "chain16.yml"
+      ],
+      "file": "chain16.yml",
+      "key": "InlineScript:c1",
+      "line": 25,
+      "ruleId": "YML001",
+      "severity": "High",
+      "source": "Build.SourceBranchName",
+      "structuralPath": "steps[script#0]",
+      "via": "c1"
+    },
+    {
+      "column": 7,
+      "entryPoints": [
+        "pools.yml"
+      ],
+      "file": "pools.yml",
+      "key": "checkout:self",
+      "line": 13,
+      "ruleId": "YML002",
+      "severity": "Medium",
+      "structuralPath": "stages[build].jobs[compile].steps[checkout#0]"
+    },
+    {
+      "column": 25,
+      "entryPoints": [
+        "python.yml"
+      ],
+      "file": "python.yml",
+      "key": "Arguments:Build.SourceBranchName",
+      "line": 11,
+      "ruleId": "YML001",
+      "severity": "Medium",
+      "source": "Build.SourceBranchName",
+      "structuralPath": "steps[task#0]"
+    },
+    {
+      "column": 25,
+      "entryPoints": [
+        "release.yml"
+      ],
+      "file": "release.yml",
+      "key": "InlineScript:Build.SourceBranchName",
+      "line": 7,
+      "ruleId": "YML001",
+      "severity": "High",
+      "source": "Build.SourceBranchName",
+      "structuralPath": "steps[script#0]"
+    },
+    {
+      "column": 31,
+      "entryPoints": [
+        "runtime.yml"
+      ],
+      "file": "runtime.yml",
+      "key": "InlineScript:branch",
+      "line": 12,
+      "ruleId": "YML001",
+      "severity": "High",
+      "source": "Build.SourceBranch",
+      "structuralPath": "steps[script#0]",
+      "via": "branch"
+    },
+    {
+      "column": 24,
+      "entryPoints": [
+        "strategy.yml"
+      ],
+      "file": "strategy.yml",
+      "key": "InlineScript:Build.SourceVersionMessage",
+      "line": 12,
+      "ruleId": "YML001",
+      "severity": "High",
+      "source": "Build.SourceVersionMessage",
+      "structuralPath": "jobs[web].runOnce.deploy.steps[script#0]"
+    }
+  ],
+  "rules": {
+    "YML001": {
+      "reasons": [
+        "DynamicStructure",
+        "DynamicValue",
+        "PropagationDepth"
+      ],
+      "status": "Partial"
+    },
+    "YML002": {
+      "reasons": [
+        "DynamicStructure"
+      ],
+      "status": "Partial"
+    }
+  }
+}

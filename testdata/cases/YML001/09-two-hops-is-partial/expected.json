@@ -1,9 +1,0 @@
-{
-  "description": "Two hops (source -> rawBranch -> tag -> script) exceed v1 propagation: no finding, and YML001 must say it could not follow the chain instead of reading as clean.",
-  "entryPoints": [ { "path": "azure-pipelines.yml", "status": "Evaluated", "reasons": [] } ],
-  "rules": {
-    "YML001": { "status": "Partial", "reasons": [ "PropagationDepth" ] },
-    "YML002": { "status": "Evaluated", "reasons": [] }
-  },
-  "findings": []
-}

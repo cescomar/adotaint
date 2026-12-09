@@ -180,10 +180,8 @@
     {
       "entryPoint": "scopes.yml",
       "coverage": {
-        "status": "Partial",
-        "reasons": [
-          "PropagationDepth"
-        ]
+        "status": "Evaluated",
+        "reasons": []
       },
       "triggers": {
         "ci": "Default",
@@ -205,7 +203,7 @@
         "input",
         "src"
       ],
-      "untrustedSinkFindings": 0,
+      "untrustedSinkFindings": 1,
       "repositories": []
     },
     {

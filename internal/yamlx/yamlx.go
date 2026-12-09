@@ -302,18 +302,45 @@ func doubleQuotedEnd(data []byte, start int) (end int, exact bool) {
 	return len(data), false
 }
 
-// runtimeVariable matches a runtime expression that is the whole value and reads one
-// variable: $[ variables['Name'] ] or $[ variables.Name ] (Microsoft: a runtime expression
-// must be the entire right side of a definition).
-var runtimeVariable = regexp.MustCompile(`^\$\[\s*variables(?:\[\s*'([A-Za-z0-9_.]+)'\s*\]|\.([A-Za-z0-9_]+))\s*\]$`)
+// Runtime expressions $[ ... ] are the whole right side of a variable definition (Microsoft).
+// They are not evaluated: what matters is which variables' text can reach the result.
+var (
+	runtimeRef     = regexp.MustCompile(`variables(?:\[\s*'([A-Za-z0-9_.]+)'\s*\]|\.([A-Za-z0-9_]+))`)
+	runtimeLiteral = regexp.MustCompile(`'(?:[^']|'')*'`)
+	runtimeIdent   = regexp.MustCompile(`[A-Za-z_][A-Za-z0-9_]*`)
+	runtimeCall    = regexp.MustCompile(`^\s*([A-Za-z]+)\s*\(`)
+	// Functions whose result is a boolean or a number: no text of their arguments survives.
+	runtimeNoText = map[string]bool{"and": true, "or": true, "not": true, "xor": true, "eq": true, "ne": true,
+		"gt": true, "ge": true, "lt": true, "le": true, "in": true, "notin": true, "contains": true,
+		"containsvalue": true, "startswith": true, "endswith": true, "length": true, "counter": true}
+	// Functions whose result is (part of) their arguments' text.
+	runtimeText = map[string]bool{"coalesce": true, "format": true, "iif": true, "join": true, "lower": true,
+		"upper": true, "replace": true, "split": true, "trim": true, "converttojson": true}
+)
 
-// RuntimeVariable returns the variable read by a whole-value runtime expression.
-func RuntimeVariable(value string) (string, bool) {
-	m := runtimeVariable.FindStringSubmatch(strings.TrimSpace(value))
-	if m == nil {
-		return "", false
+// RuntimeReferences reads a value that is a whole runtime expression $[ ... ] (ok false
+// otherwise: `$[` inside text is plain text). refs are the variables whose text can reach the
+// result: every variables['X'] / variables.X, unless the outermost function returns a boolean
+// or a number. dynamic is true when the expression reads anything else (an output variable
+// of another job, an unknown function), whose text is not followed.
+func RuntimeReferences(value string) (refs []string, ok, dynamic bool) {
+	v := strings.TrimSpace(value)
+	if !strings.HasPrefix(v, "$[") || !strings.HasSuffix(v, "]") {
+		return nil, false, false
 	}
-	return m[1] + m[2], true
+	body := v[2 : len(v)-1]
+	if m := runtimeCall.FindStringSubmatch(body); m != nil && runtimeNoText[strings.ToLower(m[1])] {
+		return nil, true, false
+	}
+	for _, m := range runtimeRef.FindAllStringSubmatch(body, -1) {
+		refs = append(refs, m[1]+m[2])
+	}
+	rest := runtimeLiteral.ReplaceAllString(runtimeRef.ReplaceAllString(body, ""), "")
+	for _, id := range runtimeIdent.FindAllString(rest, -1) {
+		lower := strings.ToLower(id)
+		dynamic = dynamic || !runtimeText[lower] && !runtimeNoText[lower] && lower != "true" && lower != "false" && lower != "null"
+	}
+	return refs, true, dynamic
 }
 
 // IsExpression reports whether a value contains a template expression, a macro or a runtime
