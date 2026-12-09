@@ -26,13 +26,15 @@
           "kind": "Hosted",
           "name": null,
           "file": "azure-pipelines.yml",
-          "line": 34
+          "line": 34,
+          "persistCredentials": true
         },
         {
           "kind": "Hosted",
           "name": null,
           "file": "azure-pipelines.yml",
-          "line": 47
+          "line": 47,
+          "persistCredentials": false
         }
       ],
       "environments": [
@@ -49,7 +51,14 @@
         "Release.Region",
         "target"
       ],
+      "variablesInCodeSinks": [
+        "Build.SourceBranchName",
+        "Deploy.Env",
+        "Release.Region",
+        "target"
+      ],
       "untrustedSinkFindings": 1,
+      "untrustedCodeSinkFindings": 1,
       "repositories": [
         {
           "alias": "exact",
@@ -93,7 +102,8 @@
           "kind": "Default",
           "name": null,
           "file": "chain.yml",
-          "line": 8
+          "line": 8,
+          "persistCredentials": false
         }
       ],
       "environments": [],
@@ -104,7 +114,14 @@
         "b",
         "c"
       ],
+      "variablesInCodeSinks": [
+        "Build.SourceBranchName",
+        "a",
+        "b",
+        "c"
+      ],
       "untrustedSinkFindings": 1,
+      "untrustedCodeSinkFindings": 1,
       "repositories": []
     },
     {
@@ -125,19 +142,23 @@
           "kind": "Unknown",
           "name": null,
           "file": "templates/release-template.yml",
-          "line": 10
+          "line": 10,
+          "persistCredentials": null
         },
         {
           "kind": "Default",
           "name": null,
           "file": "templates/release-template.yml",
-          "line": 22
+          "line": 22,
+          "persistCredentials": false
         }
       ],
       "environments": [],
       "persistCredentials": null,
       "variablesInSinks": [],
+      "variablesInCodeSinks": [],
       "untrustedSinkFindings": 0,
+      "untrustedCodeSinkFindings": 0,
       "repositories": []
     }
   ]

@@ -26,7 +26,8 @@
           "kind": "Default",
           "name": null,
           "file": "azure-pipelines.yml",
-          "line": 10
+          "line": 10,
+          "persistCredentials": false
         }
       ],
       "environments": [],
@@ -36,7 +37,13 @@
         "Build.SourceBranchName",
         "Build.SourceVersionMessage"
       ],
+      "variablesInCodeSinks": [
+        "Build.RequestedFor",
+        "Build.SourceBranchName",
+        "Build.SourceVersionMessage"
+      ],
       "untrustedSinkFindings": 3,
+      "untrustedCodeSinkFindings": 3,
       "repositories": [
         {
           "alias": "other",

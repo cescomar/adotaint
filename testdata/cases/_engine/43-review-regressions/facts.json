@@ -26,37 +26,43 @@
           "kind": "Named",
           "name": "hookpool",
           "file": "deploy.yml",
-          "line": 7
+          "line": 7,
+          "persistCredentials": false
         },
         {
           "kind": "Unknown",
           "name": null,
           "file": "deploy.yml",
-          "line": 16
+          "line": 16,
+          "persistCredentials": false
         },
         {
           "kind": "Named",
           "name": "poolA",
           "file": "deploy.yml",
-          "line": 21
+          "line": 21,
+          "persistCredentials": false
         },
         {
           "kind": "Named",
           "name": "poolB",
           "file": "deploy.yml",
-          "line": 23
+          "line": 23,
+          "persistCredentials": false
         },
         {
           "kind": "Agentless",
           "name": null,
           "file": "deploy.yml",
-          "line": 27
+          "line": 27,
+          "persistCredentials": false
         },
         {
           "kind": "Unknown",
           "name": null,
           "file": "deploy.yml",
-          "line": 30
+          "line": 30,
+          "persistCredentials": false
         }
       ],
       "environments": [
@@ -73,7 +79,9 @@
       ],
       "persistCredentials": false,
       "variablesInSinks": [],
+      "variablesInCodeSinks": [],
       "untrustedSinkFindings": 0,
+      "untrustedCodeSinkFindings": 0,
       "repositories": []
     },
     {
@@ -92,13 +100,16 @@
           "kind": "Hosted",
           "name": null,
           "file": "extends-pool.yml",
-          "line": 1
+          "line": 1,
+          "persistCredentials": false
         }
       ],
       "environments": [],
       "persistCredentials": false,
       "variablesInSinks": [],
+      "variablesInCodeSinks": [],
       "untrustedSinkFindings": 0,
+      "untrustedCodeSinkFindings": 0,
       "repositories": []
     },
     {
@@ -117,7 +128,8 @@
           "kind": "Named",
           "name": "linux-selfhosted",
           "file": "jobs-conditional.yml",
-          "line": 8
+          "line": 8,
+          "persistCredentials": true
         }
       ],
       "environments": [],
@@ -125,7 +137,11 @@
       "variablesInSinks": [
         "Build.SourceBranchName"
       ],
+      "variablesInCodeSinks": [
+        "Build.SourceBranchName"
+      ],
       "untrustedSinkFindings": 1,
+      "untrustedCodeSinkFindings": 1,
       "repositories": []
     },
     {
@@ -146,7 +162,8 @@
           "kind": "Hosted",
           "name": null,
           "file": "vars.yml",
-          "line": 30
+          "line": 30,
+          "persistCredentials": false
         }
       ],
       "environments": [],
@@ -174,7 +191,31 @@
         "v8",
         "v9"
       ],
+      "variablesInCodeSinks": [
+        "Build.SourceBranchName",
+        "Build.SourceVersionMessage",
+        "input",
+        "payload",
+        "v1",
+        "v10",
+        "v11",
+        "v12",
+        "v13",
+        "v14",
+        "v15",
+        "v16",
+        "v17",
+        "v2",
+        "v3",
+        "v4",
+        "v5",
+        "v6",
+        "v7",
+        "v8",
+        "v9"
+      ],
       "untrustedSinkFindings": 2,
+      "untrustedCodeSinkFindings": 2,
       "repositories": []
     }
   ]

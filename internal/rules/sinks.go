@@ -163,24 +163,29 @@ func stepSinks(s *model.Step) (sinks []sink, unknowns []string) {
 }
 
 // SinkVariables returns the names referenced by $(...) in the sinks of a step, including
-// values passed as template parameters and inserted with ${{ parameters.X }} (SPEC §9), and
-// the reason codes of sinks that could not be decided (as stepSinks). Names only, as written,
-// possibly repeated.
-func SinkVariables(s *model.Step) (names, unknowns []string) {
+// values passed as template parameters and inserted with ${{ parameters.X }} (SPEC §9): code
+// in sinks a shell or interpreter parses, argv in those split into a program's arguments
+// without a shell; and the reason codes of sinks that could not be decided (as stepSinks).
+// Names only, as written, possibly repeated.
+func SinkVariables(s *model.Step) (code, argv, unknowns []string) {
 	sinks, unknowns := stepSinks(s)
 	for _, sk := range sinks {
+		names := &code
+		if sk.argv {
+			names = &argv
+		}
 		for _, ref := range s.File.Macros(sk.node) {
-			names = append(names, ref.Name)
+			*names = append(*names, ref.Name)
 		}
 		for _, expr := range s.File.Expressions(sk.node) {
 			if p := paramExpr.FindStringSubmatch(expr.Name); p != nil {
 				if b := model.Resolve(s.Params[p[1]]); b != nil {
 					for _, ref := range b.File.Macros(b.Node) {
-						names = append(names, ref.Name)
+						*names = append(*names, ref.Name)
 					}
 				}
 			}
 		}
 	}
-	return names, unknowns
+	return code, argv, unknowns
 }

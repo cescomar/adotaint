@@ -5,6 +5,14 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Facts (still schema 1, additions only): `variablesInCodeSinks` and
+  `untrustedCodeSinkFindings` count only sinks a shell or interpreter parses, so adoscope can
+  tell code injection from arguments passed as argv; each pool's `persistCredentials` says
+  whether a job running on that pool persists checkout credentials, instead of the
+  pipeline-wide value alone. Older readers ignore them.
+
 ## [0.2.0] - 2026-12-09
 
 Expect new YML001 findings and coverage gaps against an existing baseline: they are risks

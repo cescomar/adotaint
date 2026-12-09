@@ -1,0 +1,12 @@
+trigger: none
+
+pool: shared-selfhosted
+
+jobs:
+- job: publish
+  steps:
+  - checkout: self
+    persistCredentials: true
+- job: test
+  steps:
+  - checkout: self

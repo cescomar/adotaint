@@ -78,6 +78,7 @@ func mergeContexts(fs []rules.Finding) rules.Finding {
 		if !equalPtr(out.Conditional, f.Conditional) {
 			out.Conditional = nil
 		}
+		out.ArgvOnly = out.ArgvOnly && f.ArgvOnly // a shell or interpreter in any context wins
 	}
 	out.EntryPoints = distinctSorted(entries)
 	return out

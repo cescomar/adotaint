@@ -50,12 +50,13 @@ type Run struct {
 	Contexts []*Context // one per modeled entry point (Evaluated or Partial)
 }
 
-// Context is one entry point and what it runs: steps, and the pools and deployment
-// environments it declares (for the facts file, SPEC §9).
+// Context is one entry point and what it runs: steps, the jobs that run them with their
+// pools, and the pools and deployment environments it declares (for the facts file, SPEC §9).
 type Context struct {
 	Entry        string
 	File         *yamlx.File // the entry file (triggers and resources live there only)
 	Steps        []*Step
+	Jobs         []*Job // jobs and hooks that run on some pool, in model order
 	Pools        []Setting
 	Environments []Setting
 }
@@ -122,6 +123,13 @@ type Step struct {
 	Conditional *Conditional
 	Scope       *Scope
 	Params      map[string]*Binding // template parameters visible to the step
+	Job         *Job                // the job (or deployment hook) that runs the step
+}
+
+// Job is a job, a deployment hook (each runs as a job of its own) or the implicit job of a
+// `steps:` body: the pools it may run on, in every conditional branch.
+type Job struct {
+	Pools []Setting
 }
 
 // Input returns a task input by name, case-insensitively, or nil.

@@ -32,10 +32,11 @@ type frame struct {
 	// inherit: `pool:` values of the enclosing pipeline and stages that a job without its own
 	// unconditional pool may run on; recorded only when such a job exists (SPEC §9).
 	inherit []Setting
+	job     *Job // the job whose steps this frame expands
 }
 
 func (fr frame) with(file *yamlx.File, params map[string]*Binding) frame {
-	return frame{file: file, params: params, loops: fr.loops, scope: fr.scope, pooled: fr.pooled, inherit: fr.inherit}
+	return frame{file: file, params: params, loops: fr.loops, scope: fr.scope, pooled: fr.pooled, inherit: fr.inherit, job: fr.job}
 }
 
 func (e *expander) gap(reason string) { e.reasons[reason] = true }
@@ -66,15 +67,18 @@ func (e *expander) pipeline(f *yamlx.File) {
 // branch (a branch may choose stages and another jobs). A steps body is one implicit job.
 func (e *expander) body(fr frame, m *yaml.Node, prefix string) {
 	fr = fr.enclosing(e.settings(fr, m, false))
+	job := &Job{} // a steps body is one implicit job, whichever branch chooses it
 	for _, kind := range []string{"stages", "jobs", "steps"} {
 		e.each(fr, m, kind, func(key, list *yaml.Node, seg string) {
-			if kind == "steps" { // one implicit job
-				e.ctx.Pools = append(e.ctx.Pools, fr.inherit...)
+			inner := fr
+			if kind == "steps" {
+				e.runOn(job, fr.inherit...)
 				if !fr.pooled {
-					e.implicitPool(fr, key, PoolDefault)
+					e.runOn(job, Setting{File: fr.file, Key: key, Implicit: PoolDefault})
 				}
+				inner.job = job
 			}
-			e.list(fr, list, kind, prefix+seg)
+			e.list(inner, list, kind, prefix+seg)
 		})
 	}
 }
@@ -147,8 +151,13 @@ const (
 	PoolUnknown = "Unknown"
 )
 
-func (e *expander) implicitPool(fr frame, key *yaml.Node, kind string) {
-	e.ctx.Pools = append(e.ctx.Pools, Setting{File: fr.file, Key: key, Implicit: kind})
+// runOn records pools a job may run on, in the job and in the entry point's list.
+func (e *expander) runOn(j *Job, pools ...Setting) {
+	if len(j.Pools) == 0 && len(pools) > 0 {
+		e.ctx.Jobs = append(e.ctx.Jobs, j)
+	}
+	j.Pools = append(j.Pools, pools...)
+	e.ctx.Pools = append(e.ctx.Pools, pools...)
 }
 
 // enclosing returns the frame for what a pipeline or stage level contains, given the pools
@@ -256,7 +265,7 @@ func (e *expander) include(fr frame, ref string, args *yaml.Node, argsPath strin
 	e.useFile(tf)
 	e.stack = append(e.stack, key)
 	defer func() { e.stack = e.stack[:len(e.stack)-1] }()
-	expand(frame{file: tf, scope: fr.scope, pooled: fr.pooled, inherit: fr.inherit, params: e.bind(fr, tf, args, argsPath)}, tf.Root)
+	expand(frame{file: tf, scope: fr.scope, pooled: fr.pooled, inherit: fr.inherit, job: fr.job, params: e.bind(fr, tf, args, argsPath)}, tf.Root)
 }
 
 // bind maps a file's declared parameters to the caller's arguments, or to their defaults.
@@ -434,19 +443,22 @@ func (e *expander) job(fr frame, item *yaml.Node, prefix string, next func(strin
 	jf.pooled = pooled
 	// runsOn records the pools a job or hook runs on: its own, and those it inherits unless
 	// its own is unconditional (a pool declared above but overridden everywhere is not used).
-	runsOn := func(pools []Setting, poolsSet bool, inherited []Setting) {
-		e.ctx.Pools = append(e.ctx.Pools, pools...)
+	runsOn := func(j *Job, pools []Setting, poolsSet bool, inherited []Setting) {
+		e.runOn(j, pools...)
 		if !poolsSet {
-			e.ctx.Pools = append(e.ctx.Pools, inherited...)
+			e.runOn(j, inherited...)
 		}
 	}
 	_, jobKey := yamlx.Get(item, key)
+	job := &Job{}
 	e.each(fr, item, "steps", func(_, steps *yaml.Node, seg string) {
-		runsOn(own, ownPooled, fr.inherit)
+		runsOn(job, own, ownPooled, fr.inherit)
 		if !pooled {
-			e.implicitPool(fr, jobKey, PoolDefault)
+			e.runOn(job, Setting{File: fr.file, Key: jobKey, Implicit: PoolDefault})
 		}
-		e.list(jf, steps, "steps", path+"."+seg)
+		sf := jf
+		sf.job = job
+		e.list(sf, steps, "steps", path+"."+seg)
 	})
 	if !deployment {
 		return
@@ -462,12 +474,15 @@ func (e *expander) job(fr frame, item *yaml.Node, prefix string, next func(strin
 	jobPools := fr.enclosing(own, ownPooled).inherit
 	hook := func(h, hookKey *yaml.Node, hookPath string) {
 		hookOwn, hookSet := e.settings(fr, h, false)
+		hookJob := &Job{} // each hook runs as a job of its own
 		e.each(fr, h, "steps", func(_, steps *yaml.Node, seg string) {
-			runsOn(hookOwn, hookSet, jobPools)
+			runsOn(hookJob, hookOwn, hookSet, jobPools)
 			if !hookSet && !pooled {
-				e.implicitPool(fr, hookKey, implicit)
+				e.runOn(hookJob, Setting{File: fr.file, Key: hookKey, Implicit: implicit})
 			}
-			e.list(jf, steps, "steps", hookPath+seg)
+			sf := jf
+			sf.job = hookJob
+			e.list(sf, steps, "steps", hookPath+seg)
 		})
 	}
 	e.each(fr, item, "strategy", func(_, strategy *yaml.Node, seg string) {
@@ -535,7 +550,7 @@ func (e *expander) step(fr frame, item *yaml.Node, prefix string, next func(stri
 	if dynamic {
 		e.gap(ReasonDynamicStructure)
 	}
-	s := &Step{File: fr.file, Node: item, Entries: entries, Scope: fr.scope, Params: fr.params, TaskMajor: -1}
+	s := &Step{File: fr.file, Node: item, Entries: entries, Scope: fr.scope, Params: fr.params, TaskMajor: -1, Job: fr.job}
 	for _, k := range stepKinds {
 		if all := s.All(k); len(all) > 0 {
 			s.Kind, s.Value = k, all[len(all)-1].Value

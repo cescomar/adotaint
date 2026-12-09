@@ -270,6 +270,7 @@ func yml001Finding(entry string, step *model.Step, sk sink, at place, ref yamlx.
 		Source:         &source,
 		Key:            sk.kind + ":" + source,
 		Detail:         fmt.Sprintf("$(%s) is expanded into %s of step %s: %s.", source, where, step.Path, reason),
+		ArgvOnly:       sk.argv,
 	}
 	if at.path != step.Path {
 		f.Detail = fmt.Sprintf("$(%s) is passed as a template parameter into %s of step %s (%s): %s.", source, where, step.Path, step.File.Path, reason)

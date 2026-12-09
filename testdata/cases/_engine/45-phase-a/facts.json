@@ -26,7 +26,8 @@
           "kind": "Hosted",
           "name": null,
           "file": "chain16.yml",
-          "line": 21
+          "line": 21,
+          "persistCredentials": false
         }
       ],
       "environments": [],
@@ -50,7 +51,27 @@
         "c8",
         "c9"
       ],
+      "variablesInCodeSinks": [
+        "Build.SourceBranchName",
+        "c1",
+        "c10",
+        "c11",
+        "c12",
+        "c13",
+        "c14",
+        "c15",
+        "c16",
+        "c2",
+        "c3",
+        "c4",
+        "c5",
+        "c6",
+        "c7",
+        "c8",
+        "c9"
+      ],
       "untrustedSinkFindings": 1,
+      "untrustedCodeSinkFindings": 1,
       "repositories": []
     },
     {
@@ -71,7 +92,8 @@
           "kind": "Hosted",
           "name": null,
           "file": "chain17.yml",
-          "line": 22
+          "line": 22,
+          "persistCredentials": false
         }
       ],
       "environments": [],
@@ -95,7 +117,27 @@
         "d8",
         "d9"
       ],
+      "variablesInCodeSinks": [
+        "d1",
+        "d10",
+        "d11",
+        "d12",
+        "d13",
+        "d14",
+        "d15",
+        "d16",
+        "d17",
+        "d2",
+        "d3",
+        "d4",
+        "d5",
+        "d6",
+        "d7",
+        "d8",
+        "d9"
+      ],
       "untrustedSinkFindings": 0,
+      "untrustedCodeSinkFindings": 0,
       "repositories": []
     },
     {
@@ -114,13 +156,15 @@
           "kind": "Hosted",
           "name": null,
           "file": "pools.yml",
-          "line": 7
+          "line": 7,
+          "persistCredentials": true
         },
         {
           "kind": "Named",
           "name": "hook-pool",
           "file": "pools.yml",
-          "line": 22
+          "line": 22,
+          "persistCredentials": false
         }
       ],
       "environments": [
@@ -132,7 +176,9 @@
       ],
       "persistCredentials": true,
       "variablesInSinks": [],
+      "variablesInCodeSinks": [],
       "untrustedSinkFindings": 0,
+      "untrustedCodeSinkFindings": 0,
       "repositories": []
     },
     {
@@ -151,7 +197,8 @@
           "kind": "Hosted",
           "name": null,
           "file": "python.yml",
-          "line": 3
+          "line": 3,
+          "persistCredentials": false
         }
       ],
       "environments": [],
@@ -159,7 +206,9 @@
       "variablesInSinks": [
         "Build.SourceBranchName"
       ],
+      "variablesInCodeSinks": [],
       "untrustedSinkFindings": 1,
+      "untrustedCodeSinkFindings": 0,
       "repositories": []
     },
     {
@@ -178,7 +227,8 @@
           "kind": "Hosted",
           "name": null,
           "file": "release.yml",
-          "line": 3
+          "line": 3,
+          "persistCredentials": false
         }
       ],
       "environments": [],
@@ -186,7 +236,11 @@
       "variablesInSinks": [
         "Build.SourceBranchName"
       ],
+      "variablesInCodeSinks": [
+        "Build.SourceBranchName"
+      ],
       "untrustedSinkFindings": 1,
+      "untrustedCodeSinkFindings": 1,
       "repositories": []
     },
     {
@@ -207,7 +261,8 @@
           "kind": "Hosted",
           "name": null,
           "file": "runtime.yml",
-          "line": 8
+          "line": 8,
+          "persistCredentials": false
         }
       ],
       "environments": [],
@@ -218,7 +273,77 @@
         "fromJob",
         "isMain"
       ],
+      "variablesInCodeSinks": [
+        "Build.SourceBranch",
+        "branch",
+        "fromJob",
+        "isMain"
+      ],
       "untrustedSinkFindings": 1,
+      "untrustedCodeSinkFindings": 1,
+      "repositories": []
+    },
+    {
+      "entryPoint": "shared-pool.yml",
+      "coverage": {
+        "status": "Evaluated",
+        "reasons": []
+      },
+      "triggers": {
+        "ci": "None",
+        "pr": "Default",
+        "schedules": "Absent"
+      },
+      "pools": [
+        {
+          "kind": "Named",
+          "name": "shared-selfhosted",
+          "file": "shared-pool.yml",
+          "line": 3,
+          "persistCredentials": true
+        }
+      ],
+      "environments": [],
+      "persistCredentials": true,
+      "variablesInSinks": [],
+      "variablesInCodeSinks": [],
+      "untrustedSinkFindings": 0,
+      "untrustedCodeSinkFindings": 0,
+      "repositories": []
+    },
+    {
+      "entryPoint": "split.yml",
+      "coverage": {
+        "status": "Evaluated",
+        "reasons": []
+      },
+      "triggers": {
+        "ci": "None",
+        "pr": "Default",
+        "schedules": "Absent"
+      },
+      "pools": [
+        {
+          "kind": "Named",
+          "name": "build-selfhosted",
+          "file": "split.yml",
+          "line": 5,
+          "persistCredentials": false
+        },
+        {
+          "kind": "Hosted",
+          "name": null,
+          "file": "split.yml",
+          "line": 9,
+          "persistCredentials": true
+        }
+      ],
+      "environments": [],
+      "persistCredentials": true,
+      "variablesInSinks": [],
+      "variablesInCodeSinks": [],
+      "untrustedSinkFindings": 0,
+      "untrustedCodeSinkFindings": 0,
       "repositories": []
     },
     {
@@ -239,7 +364,8 @@
           "kind": "Hosted",
           "name": null,
           "file": "strategy.yml",
-          "line": 6
+          "line": 6,
+          "persistCredentials": null
         }
       ],
       "environments": [
@@ -253,7 +379,11 @@
       "variablesInSinks": [
         "Build.SourceVersionMessage"
       ],
+      "variablesInCodeSinks": [
+        "Build.SourceVersionMessage"
+      ],
       "untrustedSinkFindings": 1,
+      "untrustedCodeSinkFindings": 1,
       "repositories": []
     }
   ]

@@ -26,13 +26,15 @@
           "kind": "Named",
           "name": "linux",
           "file": "body-branches.yml",
-          "line": 13
+          "line": 13,
+          "persistCredentials": false
         },
         {
           "kind": "Named",
           "name": "linux",
           "file": "body-branches.yml",
-          "line": 19
+          "line": 19,
+          "persistCredentials": true
         }
       ],
       "environments": [],
@@ -40,7 +42,11 @@
       "variablesInSinks": [
         "Build.SourceBranchName"
       ],
+      "variablesInCodeSinks": [
+        "Build.SourceBranchName"
+      ],
       "untrustedSinkFindings": 1,
+      "untrustedCodeSinkFindings": 1,
       "repositories": []
     },
     {
@@ -59,7 +65,8 @@
           "kind": "Named",
           "name": "linux",
           "file": "chain16.yml",
-          "line": 19
+          "line": 19,
+          "persistCredentials": false
         }
       ],
       "environments": [],
@@ -83,7 +90,27 @@
         "c9",
         "undefinedVariable"
       ],
+      "variablesInCodeSinks": [
+        "c1",
+        "c10",
+        "c11",
+        "c12",
+        "c13",
+        "c14",
+        "c15",
+        "c16",
+        "c2",
+        "c3",
+        "c4",
+        "c5",
+        "c6",
+        "c7",
+        "c8",
+        "c9",
+        "undefinedVariable"
+      ],
       "untrustedSinkFindings": 0,
+      "untrustedCodeSinkFindings": 0,
       "repositories": []
     },
     {
@@ -102,13 +129,16 @@
           "kind": "Named",
           "name": "linux",
           "file": "checkout-branches.yml",
-          "line": 6
+          "line": 6,
+          "persistCredentials": true
         }
       ],
       "environments": [],
       "persistCredentials": true,
       "variablesInSinks": [],
+      "variablesInCodeSinks": [],
       "untrustedSinkFindings": 0,
+      "untrustedCodeSinkFindings": 0,
       "repositories": []
     },
     {
@@ -127,7 +157,8 @@
           "kind": "Named",
           "name": "linux",
           "file": "hooks.yml",
-          "line": 8
+          "line": 8,
+          "persistCredentials": false
         }
       ],
       "environments": [
@@ -141,7 +172,11 @@
       "variablesInSinks": [
         "Build.SourceVersionMessage"
       ],
+      "variablesInCodeSinks": [
+        "Build.SourceVersionMessage"
+      ],
       "untrustedSinkFindings": 1,
+      "untrustedCodeSinkFindings": 1,
       "repositories": []
     },
     {
@@ -162,19 +197,23 @@
           "kind": "Named",
           "name": "poolA",
           "file": "pools.yml",
-          "line": 4
+          "line": 4,
+          "persistCredentials": null
         },
         {
           "kind": "Named",
           "name": "poolB",
           "file": "pools.yml",
-          "line": 6
+          "line": 6,
+          "persistCredentials": null
         }
       ],
       "environments": [],
       "persistCredentials": null,
       "variablesInSinks": [],
+      "variablesInCodeSinks": [],
       "untrustedSinkFindings": 0,
+      "untrustedCodeSinkFindings": 0,
       "repositories": []
     },
     {
@@ -193,7 +232,8 @@
           "kind": "Named",
           "name": "linux",
           "file": "scopes.yml",
-          "line": 7
+          "line": 7,
+          "persistCredentials": false
         }
       ],
       "environments": [],
@@ -203,7 +243,13 @@
         "input",
         "src"
       ],
+      "variablesInCodeSinks": [
+        "Build.SourceBranchName",
+        "input",
+        "src"
+      ],
       "untrustedSinkFindings": 1,
+      "untrustedCodeSinkFindings": 1,
       "repositories": []
     },
     {
@@ -224,7 +270,8 @@
           "kind": "Named",
           "name": "linux",
           "file": "variables.yml",
-          "line": 19
+          "line": 19,
+          "persistCredentials": false
         }
       ],
       "environments": [],
@@ -237,7 +284,16 @@
         "other",
         "picked"
       ],
+      "variablesInCodeSinks": [
+        "Build.RequestedFor",
+        "Build.SourceBranchName",
+        "formatted",
+        "mixed",
+        "other",
+        "picked"
+      ],
       "untrustedSinkFindings": 2,
+      "untrustedCodeSinkFindings": 2,
       "repositories": []
     }
   ]

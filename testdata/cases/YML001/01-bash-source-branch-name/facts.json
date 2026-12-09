@@ -26,7 +26,8 @@
           "kind": "Hosted",
           "name": null,
           "file": "azure-pipelines.yml",
-          "line": 4
+          "line": 4,
+          "persistCredentials": false
         }
       ],
       "environments": [],
@@ -34,7 +35,11 @@
       "variablesInSinks": [
         "Build.SourceBranchName"
       ],
+      "variablesInCodeSinks": [
+        "Build.SourceBranchName"
+      ],
       "untrustedSinkFindings": 1,
+      "untrustedCodeSinkFindings": 1,
       "repositories": []
     }
   ]

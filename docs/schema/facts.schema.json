@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/cescomar/adotaint/blob/main/docs/schema/facts.schema.json",
   "title": "adotaint pipeline facts, schemaVersion 1",
-  "description": "Written by `adotaint scan --facts FILE` for adoscope (SPEC.md §9). Names only: no values, expressions, script text or display names. A pipeline whose coverage is not Evaluated may miss facts.",
+  "description": "Written by `adotaint scan --facts FILE` for adoscope (SPEC.md §9). Names only: no values, expressions, script text or display names. A pipeline whose coverage is not Evaluated may miss facts. Fields marked 'since v0.3.0' are absent from files of older adotaint versions: readers then use the pipeline-wide fields.",
   "type": "object",
   "required": ["tool", "kind", "schemaVersion", "version", "generatedAt", "repository", "entryPointSource", "pipelines"],
   "additionalProperties": false,
@@ -63,7 +63,8 @@
               "kind": { "enum": ["Hosted", "Named", "Default", "Agentless", "Unknown"] },
               "name": { "type": ["string", "null"] },
               "file": { "type": "string" },
-              "line": { "type": "integer" }
+              "line": { "type": "integer" },
+              "persistCredentials": { "type": ["boolean", "null"], "description": "Since v0.3.0: true when a checkout of a job running on this pool persists credentials; false only when known for every such job on an Evaluated pipeline; else null." }
             }
           }
         },
@@ -82,7 +83,9 @@
         },
         "persistCredentials": { "type": ["boolean", "null"] },
         "variablesInSinks": { "type": "array", "items": { "type": "string" } },
+        "variablesInCodeSinks": { "type": "array", "items": { "type": "string" }, "description": "Since v0.3.0: the variablesInSinks that reach a sink a shell or interpreter parses (not only arguments split into argv without a shell)." },
         "untrustedSinkFindings": { "type": ["integer", "null"], "description": "Null when YML001 is disabled." },
+        "untrustedCodeSinkFindings": { "type": ["integer", "null"], "description": "Since v0.3.0: the untrustedSinkFindings in a sink a shell or interpreter parses. Null when YML001 is disabled." },
         "repositories": {
           "type": "array",
           "items": {

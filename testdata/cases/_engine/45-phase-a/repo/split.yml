@@ -1,0 +1,13 @@
+trigger: none
+
+jobs:
+- job: build
+  pool: build-selfhosted
+  steps:
+  - checkout: self
+- job: tag
+  pool:
+    vmImage: ubuntu-latest
+  steps:
+  - checkout: self
+    persistCredentials: true

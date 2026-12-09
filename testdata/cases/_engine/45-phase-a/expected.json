@@ -1,5 +1,5 @@
 {
-  "description": "Fixes of the joint review: a runtime expression carries the text of the variables it reads (replace: a finding through branch; eq: a boolean, safe; an output variable of another job: DynamicValue); a 16-variable chain to a source is a finding and a 17-variable one is PropagationDepth; another tool's template: key does not hide release.yml from discovery; an unknown deployment strategy is DynamicStructure and its name never reaches an output (SENTINEL); only pools jobs run on are facts (the root and deployment job pools overridden everywhere are not); PythonScript arguments are argv (Medium).",
+  "description": "Fixes of the joint review: a runtime expression carries the text of the variables it reads (replace: a finding through branch; eq: a boolean, safe; an output variable of another job: DynamicValue); a 16-variable chain to a source is a finding and a 17-variable one is PropagationDepth; another tool's template: key does not hide release.yml from discovery; an unknown deployment strategy is DynamicStructure and its name never reaches an output (SENTINEL); only pools jobs run on are facts (the root and deployment job pools overridden everywhere are not); PythonScript arguments are argv (Medium; in variablesInSinks and untrustedSinkFindings, not in the code-sink fields). Persistence per pool: split.yml persists only in its hosted job (build-selfhosted false), shared-pool.yml in one of two jobs on the same pool (true).",
   "exitCode": 1,
   "entryPoints": [
     {
@@ -29,6 +29,16 @@
     },
     {
       "path": "runtime.yml",
+      "reasons": [],
+      "status": "Evaluated"
+    },
+    {
+      "path": "shared-pool.yml",
+      "reasons": [],
+      "status": "Evaluated"
+    },
+    {
+      "path": "split.yml",
       "reasons": [],
       "status": "Evaluated"
     },
@@ -106,6 +116,30 @@
       "source": "Build.SourceBranch",
       "structuralPath": "steps[script#0]",
       "via": "branch"
+    },
+    {
+      "column": 5,
+      "entryPoints": [
+        "shared-pool.yml"
+      ],
+      "file": "shared-pool.yml",
+      "key": "checkout:self",
+      "line": 9,
+      "ruleId": "YML002",
+      "severity": "Medium",
+      "structuralPath": "jobs[publish].steps[checkout#0]"
+    },
+    {
+      "column": 5,
+      "entryPoints": [
+        "split.yml"
+      ],
+      "file": "split.yml",
+      "key": "checkout:self",
+      "line": 13,
+      "ruleId": "YML002",
+      "severity": "Medium",
+      "structuralPath": "jobs[tag].steps[checkout#0]"
     },
     {
       "column": 24,

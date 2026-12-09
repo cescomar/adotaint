@@ -593,11 +593,13 @@ evolves with adoscope. Schema: `docs/schema/facts.schema.json`.
       "entryPoint": "pipelines/release.yml",
       "coverage": { "status": "Partial", "reasons": ["ExternalTemplate"] },
       "triggers": { "ci": "Declared", "pr": "Default", "schedules": "Absent" },
-      "pools": [ { "kind": "Named", "name": "linux-selfhosted", "file": "pipelines/release.yml", "line": 12 } ],
+      "pools": [ { "kind": "Named", "name": "linux-selfhosted", "file": "pipelines/release.yml", "line": 12, "persistCredentials": true } ],
       "environments": [ { "name": "prod", "file": "templates/deploy.yml@templates", "line": 30 } ],
       "persistCredentials": true,
       "variablesInSinks": [ "TargetSubscription" ],
+      "variablesInCodeSinks": [ "TargetSubscription" ],
       "untrustedSinkFindings": 1,
+      "untrustedCodeSinkFindings": 1,
       "repositories": [ { "alias": "templates", "type": "git", "name": "platform/templates", "refKind": "Branch" } ]
     }
   ]
@@ -631,7 +633,10 @@ incomplete, never as "none".
   resources; `name` null). `Default` (`name` null, at the job, hook or `steps:` key) is a job
   with no `pool:` in the job, its stage or the pipeline, unconditionally or in every branch of
   an `${{ if }}` chain with an `else`: it runs on the definition's default pool, which adoscope
-  reads from the definition.
+  reads from the definition. Each pool's `persistCredentials` (since v0.3.0) is the value
+  below for the jobs that run on it: `true` when a checkout of one of them persists
+  credentials, `false` only when known not to for all of them on an `Evaluated` entry point,
+  else `null`. A deployment hook runs as a job of its own.
 - `environments`: every `environment:` of a deployment job: `name` is the environment name
   (`env.resource` → `env`; the mapping form's `name:` as written); an expression or a value
   that is not a name is skipped and adds `DynamicValue` to `coverage`.
@@ -643,8 +648,12 @@ incomplete, never as "none".
   the variables those variables reference (`$(X)`, `$[ variables.X ]`, `${{ variables.X }}`,
   every value of a variable defined in conditional branches), transitively up to 16 hops; a
   longer chain adds `PropagationDepth` to `coverage`. Names only, as written.
+- `variablesInCodeSinks` (since v0.3.0): the same for sinks a shell or interpreter parses
+  only; a variable only in arguments split into argv without a shell (§6.5: PythonScript,
+  AzureCLI with `bash`) is in `variablesInSinks` alone.
 - `untrustedSinkFindings`: unsuppressed YML001 findings listing this entry point; `null` when
-  YML001 is disabled (unknown, not zero).
+  YML001 is disabled (unknown, not zero). `untrustedCodeSinkFindings` (since v0.3.0): those
+  whose sink a shell or interpreter parses in at least one inclusion context.
 - `repositories`: `resources.repositories` of the entry file: `alias`, `type` (`git`,
   `github`, `githubenterprise`, `bitbucket`, else null), `name` (null when not a name) and
   `refKind`: `Branch` (`refs/heads/...`, a bare name or another moving ref), `Tag`
@@ -653,6 +662,9 @@ incomplete, never as "none".
 - No values, expressions, script text, display names or finding details. A name is one line
   of at most 256 characters without control characters or expressions; anything else is not
   written.
+
+The fields marked "since v0.3.0" are additions within schema 1: a file written by an older
+adotaint lacks them, and a reader then uses the pipeline-wide fields as before.
 
 **Join in adoscope** (work in the adoscope repository, not here; listed so both sides agree):
 1. `Get-AdoBuildDefinition` keeps `process.yamlFilename`, `repository.id` and the default

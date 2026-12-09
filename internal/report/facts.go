@@ -33,17 +33,21 @@ type Facts struct {
 	Pipelines        []PipelineFacts `json:"pipelines"`
 }
 
-// PipelineFacts are the facts of one entry point.
+// PipelineFacts are the facts of one entry point. VariablesInCodeSinks,
+// UntrustedCodeSinkFindings and PoolFact.PersistCredentials were added in v0.3.0 (still
+// schema 1: a reader that finds them absent uses the pipeline-wide fields).
 type PipelineFacts struct {
-	EntryPoint            string            `json:"entryPoint"`
-	Coverage              FactsCoverage     `json:"coverage"`
-	Triggers              Triggers          `json:"triggers"`
-	Pools                 []PoolFact        `json:"pools"`
-	Environments          []EnvironmentFact `json:"environments"`
-	PersistCredentials    *bool             `json:"persistCredentials"`
-	VariablesInSinks      []string          `json:"variablesInSinks"`
-	UntrustedSinkFindings *int              `json:"untrustedSinkFindings"` // null when YML001 is disabled
-	Repositories          []RepositoryFact  `json:"repositories"`
+	EntryPoint                string            `json:"entryPoint"`
+	Coverage                  FactsCoverage     `json:"coverage"`
+	Triggers                  Triggers          `json:"triggers"`
+	Pools                     []PoolFact        `json:"pools"`
+	Environments              []EnvironmentFact `json:"environments"`
+	PersistCredentials        *bool             `json:"persistCredentials"`
+	VariablesInSinks          []string          `json:"variablesInSinks"`
+	VariablesInCodeSinks      []string          `json:"variablesInCodeSinks"`
+	UntrustedSinkFindings     *int              `json:"untrustedSinkFindings"`     // null when YML001 is disabled
+	UntrustedCodeSinkFindings *int              `json:"untrustedCodeSinkFindings"` // the same, in sinks a shell or interpreter parses
+	Repositories              []RepositoryFact  `json:"repositories"`
 }
 
 // FactsCoverage is the entry point's coverage plus what the facts could not decide.
@@ -59,12 +63,14 @@ type Triggers struct {
 	Schedules string `json:"schedules"`
 }
 
-// PoolFact is one `pool:`.
+// PoolFact is one `pool:`. PersistCredentials is whether a checkout of a job running on it
+// persists credentials (true, false only when known for every such job, else null).
 type PoolFact struct {
-	Kind string  `json:"kind"` // Hosted | Named | Default | Unknown
-	Name *string `json:"name"`
-	File string  `json:"file"`
-	Line int     `json:"line"`
+	Kind               string  `json:"kind"` // Hosted | Named | Default | Unknown
+	Name               *string `json:"name"`
+	File               string  `json:"file"`
+	Line               int     `json:"line"`
+	PersistCredentials *bool   `json:"persistCredentials"`
 }
 
 // EnvironmentFact is one deployment job `environment:`.
@@ -121,13 +127,16 @@ func NewFacts(run *model.Run, r Report) Facts {
 		}
 		p := pipelineFacts(ep, ctx, undecided)
 		if usable && yml001.Status != engine.StatusDisabled {
-			n := 0
+			all, code := 0, 0
 			for _, finding := range r.Findings {
 				if finding.RuleID == "YML001" && !finding.Suppressed && slices.Contains(finding.EntryPoints, ep.Path) {
-					n++
+					all++
+					if !finding.ArgvOnly {
+						code++
+					}
 				}
 			}
-			p.UntrustedSinkFindings = &n
+			p.UntrustedSinkFindings, p.UntrustedCodeSinkFindings = &all, &code
 		}
 		f.Pipelines = append(f.Pipelines, p)
 	}
@@ -154,8 +163,14 @@ func pipelineFacts(ep engine.EntryPoint, ctx *model.Context, undecided []string)
 				p.Triggers.Schedules = "Unknown" // null, an expression or another shape
 			}
 		}
-		for _, s := range ctx.Pools {
-			p.Pools = append(p.Pools, poolFact(s))
+		var byJob map[*model.Job]persistence
+		p.PersistCredentials, byJob, p.VariablesInSinks, p.VariablesInCodeSinks = steps(ctx, ep.Status, gap)
+		for _, j := range ctx.Jobs {
+			for _, s := range j.Pools {
+				f := poolFact(s)
+				f.PersistCredentials = byJob[j].value(ep.Status)
+				p.Pools = append(p.Pools, f)
+			}
 		}
 		for _, s := range ctx.Environments {
 			if name, ok := environmentName(s.Value); ok {
@@ -165,7 +180,6 @@ func pipelineFacts(ep engine.EntryPoint, ctx *model.Context, undecided []string)
 			}
 		}
 		p.Repositories = repositories(root, gap)
-		p.PersistCredentials, p.VariablesInSinks = steps(ctx, ep.Status, gap)
 	}
 
 	p.Coverage.Reasons = sortedSet(p.Coverage.Reasons)
@@ -175,45 +189,83 @@ func pipelineFacts(ep engine.EntryPoint, ctx *model.Context, undecided []string)
 	slices.SortFunc(p.Pools, func(a, b PoolFact) int {
 		return cmp.Or(strings.Compare(a.File, b.File), cmp.Compare(a.Line, b.Line), strings.Compare(a.Kind, b.Kind))
 	})
-	p.Pools = slices.CompactFunc(p.Pools, func(a, b PoolFact) bool {
-		return a.File == b.File && a.Line == b.Line && a.Kind == b.Kind && equalPtr(a.Name, b.Name)
-	})
+	// One entry per pool: credentials persist on it when they do in any job running on it.
+	var pools []PoolFact
+	for _, f := range p.Pools {
+		if n := len(pools); n > 0 && pools[n-1].File == f.File && pools[n-1].Line == f.Line && pools[n-1].Kind == f.Kind && equalPtr(pools[n-1].Name, f.Name) {
+			pools[n-1].PersistCredentials = mergePersist(pools[n-1].PersistCredentials, f.PersistCredentials)
+			continue
+		}
+		pools = append(pools, f)
+	}
+	p.Pools = pools
 	slices.SortFunc(p.Environments, func(a, b EnvironmentFact) int {
 		return cmp.Or(strings.Compare(a.Name, b.Name), strings.Compare(a.File, b.File), cmp.Compare(a.Line, b.Line))
 	})
 	p.Environments = slices.Compact(p.Environments)
 	p.Pools, p.Environments, p.Repositories = nonNil(p.Pools), nonNil(p.Environments), nonNil(p.Repositories)
-	p.VariablesInSinks = sortedSet(p.VariablesInSinks)
+	p.VariablesInSinks, p.VariablesInCodeSinks = sortedSet(p.VariablesInSinks), nonNil(sortedSet(p.VariablesInCodeSinks))
 	return p
 }
 
-// steps reads the checkouts and sinks of every step reached from the entry point.
-func steps(ctx *model.Context, status engine.Coverage, gap func(string)) (persist *bool, names []string) {
-	yes, unknown := false, false
+// persistence is what the checkouts of a job (or of the entry point) show.
+type persistence struct{ yes, unknown bool }
+
+// value is true when credentials persist, false only when known not to on an Evaluated entry
+// point, else nil (SPEC §9).
+func (p persistence) value(status engine.Coverage) *bool {
+	switch {
+	case p.yes:
+		return &p.yes
+	case !p.unknown && status == engine.CoverageEvaluated:
+		return &p.yes // false
+	}
+	return nil
+}
+
+// mergePersist folds two values for one pool: true wins, then unknown, then false.
+func mergePersist(a, b *bool) *bool {
+	switch {
+	case a != nil && *a:
+		return a
+	case b != nil && *b:
+		return b
+	case a == nil || b == nil:
+		return nil
+	}
+	return a
+}
+
+// steps reads the checkouts and sinks of every step reached from the entry point: whether
+// credentials persist in the entry point and in each job, and the variables in every sink
+// and in sinks a shell or interpreter parses.
+func steps(ctx *model.Context, status engine.Coverage, gap func(string)) (persist *bool, byJob map[*model.Job]persistence, names, code []string) {
+	var all persistence
+	byJob = map[*model.Job]persistence{}
 	for _, s := range ctx.Steps {
 		if rules.ChecksOut(s) {
+			job := byJob[s.Job]
 			for _, e := range s.All("persistCredentials") {
 				p, reason := rules.PersistValue(e.Value)
-				yes = yes || p
+				job.yes = job.yes || p
 				if reason != "" {
-					unknown = true
+					job.unknown = true
 					gap(reason)
 				}
 			}
+			byJob[s.Job] = job
+			all.yes, all.unknown = all.yes || job.yes, all.unknown || job.unknown
 		}
-		direct, unknowns := rules.SinkVariables(s)
+		codeRefs, argvRefs, unknowns := rules.SinkVariables(s)
 		for _, reason := range unknowns {
 			gap(reason)
 		}
-		names = append(names, closure(direct, s.Scope, gap)...)
+		inCode := closure(codeRefs, s.Scope, gap)
+		code = append(code, inCode...)
+		names = append(names, inCode...)
+		names = append(names, closure(argvRefs, s.Scope, gap)...)
 	}
-	switch {
-	case yes:
-		persist = &yes
-	case !unknown && status == engine.CoverageEvaluated:
-		persist = &yes // false
-	}
-	return persist, names
+	return all.value(status), byJob, names, code
 }
 
 // closure adds the variables that referenced variables reference, as the agent expands them
