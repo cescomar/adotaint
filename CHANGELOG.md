@@ -5,6 +5,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-09
+
 Expect new YML001 findings and coverage gaps against an existing baseline: they are risks
 v0.1.0 missed.
 
