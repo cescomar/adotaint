@@ -238,8 +238,9 @@ func looksLikePipeline(root *yaml.Node) bool {
 
 // templateRefs collects the literal `template:` values a file includes where Azure Pipelines
 // reads them (SPEC §6.4): a list item (stages, jobs, steps, variables, also inside template
-// parameters) or `extends:`, through `${{ }}` keys. A `template:` key anywhere else (another
-// tool's YAML) includes nothing, so it cannot hide a pipeline from discovery.
+// parameters) or `extends:`, through `${{ }}` keys, below the top-level keys a pipeline or
+// template has. A `template:` key anywhere else (another tool's YAML, even in a list) includes
+// nothing, so it cannot hide a pipeline from discovery.
 func templateRefs(root *yaml.Node) []string {
 	var refs []string
 	var walk func(n *yaml.Node, includes bool)
@@ -260,9 +261,27 @@ func templateRefs(root *yaml.Node) []string {
 			}
 		}
 	}
-	walk(root, false)
+	var top func(m *yaml.Node)
+	top = func(m *yaml.Node) {
+		if m == nil || m.Kind != yaml.MappingNode {
+			return
+		}
+		for i := 0; i+1 < len(m.Content); i += 2 {
+			k, v := m.Content[i].Value, m.Content[i+1]
+			switch {
+			case strings.HasPrefix(k, "${{"):
+				top(v)
+			case slices.Contains(templateKeys, k):
+				walk(v, k == "extends")
+			}
+		}
+	}
+	top(root)
 	return refs
 }
+
+// templateKeys are the top-level keys under which a pipeline or template includes others.
+var templateKeys = []string{"stages", "jobs", "steps", "variables", "parameters", "extends"}
 
 // resolveTemplate resolves a template reference from the including file (SPEC §6.4). kind is
 // "" for a readable location, else the reason it is not read. `path@alias` is read from the

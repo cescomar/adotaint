@@ -1,0 +1,111 @@
+{
+  "description": "Counter-review: a strategy from a parameter is DynamicStructure, never clean; a Bash@3 mode set only under ${{ if }} keeps the default filePath mode, so its arguments are a sink; a task chosen by an expression with sink-like inputs is DynamicValue; another tool's list item template: listed.yml does not hide listed.yml; iif returns its branches, not its condition (config: no finding; chosen: a finding through its second argument) and quoted text is never a reference (literal: no finding); a pool and steps chosen together by if/else are one job each (private does not persist).",
+  "exitCode": 1,
+  "entryPoints": [
+    {
+      "path": "bash-mode.yml",
+      "reasons": [],
+      "status": "Evaluated"
+    },
+    {
+      "path": "branch-pools.yml",
+      "reasons": [],
+      "status": "Evaluated"
+    },
+    {
+      "path": "listed.yml",
+      "reasons": [],
+      "status": "Evaluated"
+    },
+    {
+      "path": "runtime.yml",
+      "reasons": [],
+      "status": "Evaluated"
+    },
+    {
+      "path": "strategy-param.yml",
+      "reasons": [
+        "DynamicStructure"
+      ],
+      "status": "Partial"
+    },
+    {
+      "path": "task-expression.yml",
+      "reasons": [],
+      "status": "Evaluated"
+    }
+  ],
+  "findings": [
+    {
+      "column": 16,
+      "entryPoints": [
+        "bash-mode.yml"
+      ],
+      "file": "bash-mode.yml",
+      "key": "Arguments:Build.SourceBranchName",
+      "line": 15,
+      "ruleId": "YML001",
+      "severity": "High",
+      "source": "Build.SourceBranchName",
+      "structuralPath": "steps[task#0]"
+    },
+    {
+      "column": 7,
+      "conditional": {
+        "file": "branch-pools.yml",
+        "line": 10
+      },
+      "entryPoints": [
+        "branch-pools.yml"
+      ],
+      "file": "branch-pools.yml",
+      "key": "checkout:self",
+      "line": 15,
+      "ruleId": "YML002",
+      "severity": "Medium",
+      "structuralPath": "jobs[build].if#0.steps[checkout#0]"
+    },
+    {
+      "column": 16,
+      "entryPoints": [
+        "listed.yml"
+      ],
+      "file": "listed.yml",
+      "key": "InlineScript:Build.SourceVersionMessage",
+      "line": 7,
+      "ruleId": "YML001",
+      "severity": "High",
+      "source": "Build.SourceVersionMessage",
+      "structuralPath": "steps[script#0]"
+    },
+    {
+      "column": 16,
+      "entryPoints": [
+        "runtime.yml"
+      ],
+      "file": "runtime.yml",
+      "key": "InlineScript:chosen",
+      "line": 15,
+      "ruleId": "YML001",
+      "severity": "High",
+      "source": "Build.SourceBranchName",
+      "structuralPath": "steps[script#2]",
+      "via": "chosen"
+    }
+  ],
+  "rules": {
+    "YML001": {
+      "reasons": [
+        "DynamicStructure",
+        "DynamicValue"
+      ],
+      "status": "Partial"
+    },
+    "YML002": {
+      "reasons": [
+        "DynamicStructure"
+      ],
+      "status": "Partial"
+    }
+  }
+}

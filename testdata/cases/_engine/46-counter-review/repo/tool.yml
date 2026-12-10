@@ -1,0 +1,4 @@
+# Another tool's configuration: a list of reports, not an Azure Pipelines inclusion.
+name: tool
+reports:
+- template: listed.yml

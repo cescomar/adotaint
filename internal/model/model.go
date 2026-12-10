@@ -62,12 +62,14 @@ type Context struct {
 }
 
 // Setting is a `pool:` or `environment:` value where it physically is. Implicit is set
-// (PoolDefault, PoolUnknown) for a job that has no `pool:`; Value is then nil.
+// (PoolDefault, PoolUnknown) for a job that has no `pool:`; Value is then nil. Cond is the
+// innermost `${{ }}` key around it in its mapping, nil when unconditional.
 type Setting struct {
 	File     *yamlx.File
 	Key      *yaml.Node
 	Value    *yaml.Node
 	Implicit string
+	Cond     *yaml.Node
 }
 
 // Conditional is the innermost ${{ if/elseif/else/each }} around a node, in one context.

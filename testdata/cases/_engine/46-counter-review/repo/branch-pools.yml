@@ -1,0 +1,19 @@
+trigger: none
+
+parameters:
+- name: hosted
+  type: boolean
+  default: true
+
+jobs:
+- job: build
+  ${{ if parameters.hosted }}:
+    pool:
+      vmImage: ubuntu-latest
+    steps:
+    - checkout: self
+      persistCredentials: true
+  ${{ else }}:
+    pool: private
+    steps:
+    - checkout: self

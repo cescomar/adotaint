@@ -10,6 +10,8 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+
+	"github.com/cescomar/adotaint/internal/report"
 )
 
 // TestCanariesNeverReachOutput scans files whose script text, parameter defaults, variable
@@ -130,22 +132,41 @@ func TestExitCodesOnBinary(t *testing.T) {
 	}
 }
 
-// In Azure Pipelines the BUILD_* variables describe the checkout at BUILD_REPOSITORY_LOCALPATH
-// (the self or triggering repository): another checkout scanned in the same job must not take
-// its identity, or adoscope would join its facts to the wrong pipelines.
+// In Azure Pipelines the BUILD_* variables describe the self or triggering repository: another
+// checkout scanned in the same job, or self's own folder when a resource repository triggered
+// the run, must not take that identity, or adoscope would join facts to the wrong pipelines.
 func TestRepositoryDefaultsOnlyForTheirCheckout(t *testing.T) {
+	const sha, other40 = "1111111111111111111111111111111111111111", "2222222222222222222222222222222222222222"
 	self, other := t.TempDir(), t.TempDir()
+	head := func(dir, content string) {
+		if err := os.MkdirAll(filepath.Join(dir, ".git"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, ".git", "HEAD"), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	head(self, sha+"\n")
 	t.Setenv("BUILD_REPOSITORY_PROVIDER", "TfsGit")
 	t.Setenv("BUILD_REPOSITORY_LOCALPATH", self)
 	t.Setenv("BUILD_REPOSITORY_ID", "self-id")
 	t.Setenv("SYSTEM_TEAMPROJECTID", "project-id")
-	t.Setenv("BUILD_SOURCEVERSION", "self-sha")
-	if r := repository(self, "", "", ""); r.RepositoryID == nil || *r.RepositoryID != "self-id" || r.Revision == nil || r.Provider == nil {
+	t.Setenv("BUILD_SOURCEVERSION", sha)
+	if r := repository(self, "", "", ""); r.RepositoryID == nil || *r.RepositoryID != "self-id" || r.Revision == nil || *r.Revision != sha || r.Provider == nil {
 		t.Errorf("the triggering checkout lost its labels: %+v", r)
 	}
-	if r := repository(other, "", "", ""); r.RepositoryID != nil || r.ProjectID != nil || r.Revision != nil || r.Provider != nil {
-		t.Errorf("another checkout took the triggering repository's labels: %+v", r)
+	none := func(name string, r report.Repository) {
+		if r.RepositoryID != nil || r.ProjectID != nil || r.Revision != nil || r.Provider != nil {
+			t.Errorf("%s took the triggering repository's labels: %+v", name, r)
+		}
 	}
+	none("another checkout", repository(other, "", "", ""))
+	// A resource repository triggered the run: self is at the local path, but at another commit.
+	t.Setenv("BUILD_SOURCEVERSION", other40)
+	none("self at another commit", repository(self, "", "", ""))
+	head(self, "ref: refs/heads/main\n")
+	t.Setenv("BUILD_SOURCEVERSION", sha)
+	none("a branch checkout", repository(self, "", "", ""))
 	if r := repository(other, "other-id", "", "other-sha"); *r.RepositoryID != "other-id" || *r.Revision != "other-sha" {
 		t.Errorf("flags must label any checkout: %+v", r)
 	}

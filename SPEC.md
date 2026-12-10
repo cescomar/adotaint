@@ -139,11 +139,13 @@ adotaint version
   be opened) are exit 3. Flags may come before or after the entry points; `--` ends them.
 - `--repository-id`, `--project-id`, `--revision` identify the repository for the facts file
   and the baseline (§9, §10.3). When absent and adotaint runs in Azure Pipelines on an Azure
-  Repos Git repository (`BUILD_REPOSITORY_PROVIDER=TfsGit`) **and the root is
-  `BUILD_REPOSITORY_LOCALPATH`**, they default to `BUILD_REPOSITORY_ID`,
-  `SYSTEM_TEAMPROJECTID` and `BUILD_SOURCEVERSION`. With several checkouts those variables
-  describe the self (or triggering) repository and the local path is their common parent, so
-  a checkout scanned with `--root` takes no default: pass the flags for it. They are recorded,
+  Repos Git repository (`BUILD_REPOSITORY_PROVIDER=TfsGit`), **the root is
+  `BUILD_REPOSITORY_LOCALPATH` and its checked-out commit (a detached `.git/HEAD`, as the
+  agent leaves it) is `BUILD_SOURCEVERSION`**, they default to `BUILD_REPOSITORY_ID`,
+  `SYSTEM_TEAMPROJECTID` and `BUILD_SOURCEVERSION`. Those variables describe the self or
+  triggering repository: with several checkouts the local path is their common parent, and
+  when a resource repository triggers the run it may be self's folder at another commit. A
+  checkout that is not proven to be theirs takes no default: pass the flags for it. They are recorded,
   never trusted for anything but labeling.
 
 ### Exit codes (same contract as `adoscope.ps1`)
@@ -256,7 +258,8 @@ The model is the YAML tree normalized to the canonical pipeline shape:
 `stages[] → jobs[] → steps[]`, where a pipeline with only `jobs` or `steps` gets an implicit
 stage/job. Every model node keeps: `File`, `Line`, `Column`, and a **structural path**
 (§10.2). Job kinds: `job`, `deployment` (with the hooks of its `runOnce`, `rolling` or `canary`
-strategy flattened in order, another strategy key being `DynamicStructure`, and
+strategy flattened in order, another strategy key, or a strategy, hook or `on:` that is an
+expression rather than a mapping (`strategy: ${{ parameters.x }}`), being `DynamicStructure`, and
 the `environment` name), `template`. Step kinds: `script`, `bash`, `pwsh`, `powershell`,
 `checkout`, `download`, `downloadBuild`, `getPackage`, `publish`, `reviewApp`, `task`,
 `template`.
@@ -269,10 +272,12 @@ For each step the model keeps typed facts, not text:
   `MacroRef{Name}` for `$(Name)`, `TemplateRef{Root, Path}` for `${{ ... }}` (root =
   `parameters` | `variables`, path = first identifier). A variable whose **whole** value is a
   runtime expression `$[ ... ]` (Microsoft: it must be the entire right side) references
-  every `variables['Name']` / `variables.Name` it reads, unless its outermost function returns
-  a boolean or a number (`eq`, `contains`, `counter`, ...): text-returning functions
-  (`replace`, `format`, `coalesce`, `iif`, `lower`, ...) carry their arguments' text. Anything
-  else it reads (an output variable of another job, an unknown function) is `DynamicValue`;
+  every `variables['Name']` / `variables.Name` whose text can reach the result: outside quoted
+  literals, through text-returning functions (`format`, `coalesce`, `lower`, ...; `replace`
+  carries its input and replacement, `iif` only its second and third arguments), never through
+  a function that returns a boolean or a number (`eq`, `startsWith`, `counter`, ...) at any
+  depth. Anything else whose text can reach it (an output variable of another job, an unknown
+  function, an expression that does not parse) is `DynamicValue`;
   the expression is never evaluated. `$[` elsewhere is plain text. The
   surrounding text is discarded.
 - `Env`: names of environment variables mapped in `env:`, each with the references of its
@@ -364,8 +369,9 @@ SARIF locates files of a mapped checkout with `uriBaseId: <alias>`; code scannin
 them without a link. Discovery reads the scanned repository only. A file that another file
 includes is a template, not an entry point, unless the two reach each other (an inclusion
 cycle); an inclusion is a literal `template:` where Azure Pipelines reads one (a list item,
-also inside template parameters, or `extends:`, through `${{ }}` keys), never a `template:`
-key elsewhere (another tool's YAML). A discovered entry point that a fully modeled (`Evaluated`)
+also inside template parameters, or `extends:`, through `${{ }}` keys) below the top-level
+`stages`, `jobs`, `steps`, `variables`, `parameters` or `extends` key, never a `template:`
+key elsewhere (another tool's YAML, even in a list). A discovered entry point that a fully modeled (`Evaluated`)
 entry point reaches through `@self` from a mapped checkout is dropped as well; a partial
 traversal never proves an entry point redundant.
 
@@ -394,11 +400,16 @@ AzurePowerShell@6) and the task code.
   defaults): a `script` input on `Bash@3` without `targetType` is never run and is **not** a
   sink (golden case `YML001/07`).
 - A mode input (`targetType`, `scriptSource`, `scriptLocation`, `scriptType`, `ScriptType`)
-  whose value is an expression or macro, or differs between conditional branches: the rule
-  emits `Unknown` (`DynamicValue`) and **no** finding for the fields whose sink status
-  depends on the mode; sinks independent of the mode are still reported. AzureCLI
+  whose value is an expression or macro: the rule emits `Unknown` (`DynamicValue`) and **no**
+  finding for the fields whose sink status depends on the mode; sinks independent of the mode
+  are still reported. Literal values in conditional branches are each possible: the sinks of
+  every such mode are kept, and a mode set only under `${{ if }}` keys may also be absent, so
+  the task default is one of them (unless the input is required). AzureCLI
   `scriptArguments` is a sink for every `scriptType`: with a dynamic `scriptType` the finding
-  is kept at the worst severity (High) and the rule also emits `DynamicValue`.
+  is kept at the worst severity (High) and the rule also emits `DynamicValue`; it is argv
+  (Medium) only when every possible `scriptType` is `bash`.
+- A task named by an expression (`task: ${{ parameters.task }}`) with an input named like a
+  sink (`script`, `inline`, `inlineScript`, `arguments`, `scriptArguments`) is `DynamicValue`.
 - Task names and input names match case-insensitively; aliases are resolved. A fully
   qualified name (`publisher.extension.contribution.TaskName@N`) is matched on its last
   segment. A task referenced by GUID, or a major version not in the table, is `Unknown`
@@ -584,7 +595,7 @@ evolves with adoscope. Schema: `docs/schema/facts.schema.json`.
   "tool": "adotaint",
   "kind": "PipelineFacts",
   "schemaVersion": 1,
-  "version": "v0.2.0",
+  "version": "v0.3.0",
   "generatedAt": "2027-01-15T10:00:00Z",
   "repository": { "provider": "TfsGit", "projectId": "<guid|null>", "repositoryId": "<guid|null>", "revision": "<sha|null>" },
   "entryPointSource": "Discovered",
@@ -636,7 +647,9 @@ incomplete, never as "none".
   reads from the definition. Each pool's `persistCredentials` (since v0.3.0) is the value
   below for the jobs that run on it: `true` when a checkout of one of them persists
   credentials, `false` only when known not to for all of them on an `Evaluated` entry point,
-  else `null`. A deployment hook runs as a job of its own.
+  else `null`. A deployment hook runs as a job of its own, and so does each `steps` branch of
+  an `${{ if }}`/`${{ elseif }}`/`${{ else }}` chain of a job or hook: it runs on the pools of
+  its own branch and on those outside the chain, not on the other branches' pools.
 - `environments`: every `environment:` of a deployment job: `name` is the environment name
   (`env.resource` → `env`; the mapping form's `name:` as written); an expression or a value
   that is not a name is skipped and adds `DynamicValue` to `coverage`.

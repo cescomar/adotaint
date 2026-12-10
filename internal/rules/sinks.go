@@ -2,6 +2,7 @@ package rules
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 
 	"go.yaml.in/yaml/v3"
@@ -53,27 +54,29 @@ func stepSinks(s *model.Step) (sinks []sink, unknowns []string) {
 			}
 		}
 	}
-	// mode returns the lowercase value of a mode input or its default; ok is false when the
-	// mode cannot be read as one literal (expression, or several conditional values).
-	mode := func(input, def string) (string, bool) {
+	// modes returns the lowercase values a mode input can take, each once: its literal values
+	// (every conditional branch), and the default when it is set only under `${{ if }}` keys
+	// (unless the input is required, def "": the task then fails without it). The sinks of
+	// every mode are kept. ok is false when a value is an expression or not a scalar.
+	modes := func(input, def string) (set []string, ok bool) {
 		in := s.Input(input)
 		if in == nil {
-			return def, true
+			return []string{def}, true
 		}
-		var values []string
+		unconditional := false
 		for _, v := range in.Values {
 			text, isScalar := yamlx.Scalar(v.Value)
 			if !isScalar || yamlx.IsExpression(text) {
-				return "", false
+				return nil, false
 			}
-			values = append(values, strings.ToLower(strings.TrimSpace(text)))
+			set = append(set, strings.ToLower(strings.TrimSpace(text)))
+			unconditional = unconditional || v.Cond == nil
 		}
-		for _, v := range values {
-			if v != values[0] {
-				return "", false
-			}
+		if !unconditional && def != "" {
+			set = append(set, def)
 		}
-		return values[0], true
+		slices.Sort(set)
+		return slices.Compact(set), true
 	}
 	dynamic := func() { unknowns = append(unknowns, "DynamicValue") }
 	argv := func(input string) {
@@ -84,6 +87,16 @@ func stepSinks(s *model.Step) (sinks []sink, unknowns []string) {
 		}
 	}
 
+	// A task chosen by an expression (`task: ${{ parameters.task }}`) is not known: with inputs
+	// named like sinks it may run them, so it is never clean.
+	if yamlx.IsExpression(s.Task) {
+		for _, input := range sinkLikeInputs {
+			if s.Input(input) != nil {
+				return nil, []string{"DynamicValue"}
+			}
+		}
+		return nil, nil
+	}
 	// publisher.extension.contribution.TaskName@N is the same task as TaskName@N.
 	name := strings.ToLower(s.Task)
 	if i := strings.LastIndexByte(name, '.'); i >= 0 {
@@ -110,40 +123,46 @@ func stepSinks(s *model.Step) (sinks []sink, unknowns []string) {
 	case "cmdline":
 		add("script", SinkInlineScript, High)
 	case "bash": // anything other than filePath runs the inline script (bash.ts)
-		if m, ok := mode("targetType", "filepath"); !ok {
+		if set, ok := modes("targetType", "filepath"); !ok {
 			dynamic()
-		} else if m == "filepath" {
-			add("arguments", SinkArguments, High) // written into a generated script
 		} else {
-			add("script", SinkInlineScript, High)
+			if slices.Contains(set, "filepath") {
+				add("arguments", SinkArguments, High) // written into a generated script
+			}
+			if slices.ContainsFunc(set, func(m string) bool { return m != "filepath" }) {
+				add("script", SinkInlineScript, High)
+			}
 		}
 	case "powershell": // filePath or inline; anything else fails the task
-		if m, ok := mode("targetType", "filepath"); !ok {
+		if set, ok := modes("targetType", "filepath"); !ok {
 			dynamic()
-		} else if m == "filepath" {
-			add("arguments", SinkArguments, High)
-		} else if m == "inline" {
-			add("script", SinkInlineScript, High)
+		} else {
+			if slices.Contains(set, "filepath") {
+				add("arguments", SinkArguments, High)
+			}
+			if slices.Contains(set, "inline") {
+				add("script", SinkInlineScript, High)
+			}
 		}
 	case "pythonscript":
-		if m, ok := mode("scriptSource", "filepath"); !ok {
+		if set, ok := modes("scriptSource", "filepath"); !ok {
 			dynamic()
-		} else if m == "inline" {
+		} else if slices.Contains(set, "inline") {
 			add("script", SinkInlineScript, High)
 		}
 		argv("arguments") // split into argv in both modes, no shell
 	case "azurecli":
-		if m, ok := mode("scriptLocation", "scriptpath"); !ok {
+		if set, ok := modes("scriptLocation", "scriptpath"); !ok {
 			dynamic()
-		} else if m == "inlinescript" {
+		} else if slices.Contains(set, "inlinescript") {
 			add("inlineScript", SinkInlineScript, High)
 		}
 		// Arguments are a sink in every script type (scriptArguments, alias arguments).
-		t, ok := mode("scriptType", "")
+		set, ok := modes("scriptType", "")
 		if !ok {
 			dynamic() // worst case reported
 		}
-		if ok && t == "bash" { // tool.line: argv, no shell
+		if ok && !slices.ContainsFunc(set, func(t string) bool { return t != "bash" }) { // tool.line: argv, no shell
 			argv("scriptArguments")
 			argv("arguments")
 			break
@@ -151,12 +170,15 @@ func stepSinks(s *model.Step) (sinks []sink, unknowns []string) {
 		add("scriptArguments", SinkArguments, High) // ps, pscore: concatenated into PowerShell text; batch: until verified
 		add("arguments", SinkArguments, High)
 	case "azurepowershell":
-		if m, ok := mode("ScriptType", "filepath"); !ok {
+		if set, ok := modes("ScriptType", "filepath"); !ok {
 			dynamic()
-		} else if m == "inlinescript" {
-			add("Inline", SinkInlineScript, High)
-		} else if m == "filepath" {
-			add("ScriptArguments", SinkArguments, High) // concatenated into the generated script
+		} else {
+			if slices.Contains(set, "inlinescript") {
+				add("Inline", SinkInlineScript, High)
+			}
+			if slices.Contains(set, "filepath") {
+				add("ScriptArguments", SinkArguments, High) // concatenated into the generated script
+			}
 		}
 	}
 	return sinks, unknowns

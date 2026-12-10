@@ -272,11 +272,14 @@ func (r repositoryFlag) Set(v string) error {
 
 // repository labels the scanned repository: flags first, then the Azure Pipelines
 // environment when it describes an Azure Repos Git repository checked out at root (SPEC §4).
-// With several checkouts the BUILD_* variables describe the self or triggering repository and
-// BUILD_REPOSITORY_LOCALPATH their common parent, so another checkout never takes them.
+// The BUILD_* variables describe the self or triggering repository, and
+// BUILD_REPOSITORY_LOCALPATH may be self's folder while a resource repository triggered the
+// run: the defaults apply only when root is that path and its checked-out commit (a detached
+// .git/HEAD, as the agent leaves it) is BUILD_SOURCEVERSION.
 func repository(root, repositoryID, projectID, revision string) report.Repository {
 	var r report.Repository
-	inAzureRepos := os.Getenv("BUILD_REPOSITORY_PROVIDER") == "TfsGit" && samePath(root, os.Getenv("BUILD_REPOSITORY_LOCALPATH"))
+	inAzureRepos := os.Getenv("BUILD_REPOSITORY_PROVIDER") == "TfsGit" && samePath(root, os.Getenv("BUILD_REPOSITORY_LOCALPATH")) &&
+		checkedOut(root, os.Getenv("BUILD_SOURCEVERSION"))
 	pick := func(flagValue, env string) *string {
 		if flagValue == "" && inAzureRepos {
 			flagValue = os.Getenv(env)
@@ -311,6 +314,21 @@ func samePath(a, b string) bool {
 		return strings.EqualFold(a, b)
 	}
 	return a == b
+}
+
+// checkedOut reports whether root's Git HEAD is detached at commit sha (40 hex digits). Only
+// the first bytes of .git/HEAD are read; a branch HEAD, a worktree or no Git is never a match.
+func checkedOut(root, sha string) bool {
+	if len(sha) != 40 || strings.Trim(strings.ToLower(sha), "0123456789abcdef") != "" {
+		return false
+	}
+	f, err := os.Open(filepath.Join(root, ".git", "HEAD"))
+	if err != nil {
+		return false
+	}
+	defer f.Close()
+	head, err := io.ReadAll(io.LimitReader(f, 64))
+	return err == nil && strings.EqualFold(strings.TrimSpace(string(head)), sha)
 }
 
 func fail(stderr io.Writer, format string, args ...any) int {

@@ -1,0 +1,15 @@
+trigger: none
+
+parameters:
+- name: task
+  type: string
+  default: Bash@3
+
+pool:
+  vmImage: ubuntu-latest
+
+steps:
+- task: ${{ parameters.task }}
+  inputs:
+    filePath: scripts/run.sh
+    arguments: $(Build.SourceBranchName)

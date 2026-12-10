@@ -5,6 +5,33 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+Expect new YML001 findings and coverage gaps against an existing baseline: they are risks
+earlier versions missed. Some High findings on runtime expressions disappear: they were false.
+
+### Fixed
+
+- A deployment `strategy`, strategy, hook or `on:` taken from an expression
+  (`strategy: ${{ parameters.lifecycle }}`) was skipped and the run read as fully evaluated;
+  it is now `DynamicStructure`.
+- A task mode set only under `${{ if }}` (Bash@3 `targetType: inline` in one branch) hid the
+  default mode's sinks, such as filePath `arguments`. Every possible literal mode, the
+  default included, now keeps its sinks; differing literal branches no longer make the rule
+  Partial.
+- A task named by an expression (`task: ${{ parameters.task }}`) with sink-like inputs was
+  skipped silently; it is now `DynamicValue`.
+- A `template:` key in a list of another tool's YAML file still hid the pipeline it named
+  from discovery; inclusions now count only below the top-level keys of a pipeline or
+  template.
+- Runtime expressions: `iif` carried the variables of its condition and quoted text was read
+  as a variable reference, so `iif(startsWith(variables['Build.SourceBranch'], ...),
+  'Release', 'Debug')` was a High finding. Only text that can reach the result counts now.
+- `BUILD_REPOSITORY_ID` and `BUILD_SOURCEVERSION` labeled self's facts when a resource
+  repository triggered the run (they describe that repository); the defaults now also
+  require the checkout's commit to be `BUILD_SOURCEVERSION`.
+- Facts: a pool and steps chosen together by `${{ if }}`/`${{ else }}` in one job counted as
+  one job, so a self-hosted pool of one branch showed the other branch's persisted
+  credentials; each branch is now a job of its own.
+
 ## [0.3.0] - 2026-12-10
 
 Read together with adoscope v0.10.0, which uses the new facts. Findings, fingerprints and
@@ -16,7 +43,8 @@ exit codes are those of v0.2.0.
   `untrustedCodeSinkFindings` count only sinks a shell or interpreter parses, so adoscope can
   tell code injection from arguments passed as argv; each pool's `persistCredentials` says
   whether a job running on that pool persists checkout credentials, instead of the
-  pipeline-wide value alone. Older readers ignore them.
+  pipeline-wide value alone. adoscope versions that predate them ignore them; the v0.2.0
+  JSON schema (`additionalProperties: false`) rejects them.
 
 ## [0.2.0] - 2026-12-09
 

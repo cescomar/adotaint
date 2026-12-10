@@ -88,6 +88,12 @@ func (e *expander) body(fr frame, m *yaml.Node, prefix string) {
 // as the innermost conditional and seg its structural path segment ("if#0." ...; "" when
 // unconditional). A computed key is DynamicStructure.
 func (e *expander) each(fr frame, m *yaml.Node, key string, f func(k, v *yaml.Node, seg string)) (found bool) {
+	if m != nil && m.Kind != yaml.MappingNode {
+		// An expression (or another shape) where a mapping must be: `strategy: ${{ parameters.x }}`,
+		// a hook or `on:` taken from a parameter. Its content is not modeled: never clean.
+		e.gap(ReasonDynamicStructure)
+		return false
+	}
 	entries, dynamic := yamlx.Entries(m)
 	if dynamic {
 		e.gap(ReasonDynamicStructure)
@@ -183,7 +189,7 @@ func (e *expander) settings(fr frame, m *yaml.Node, deployment bool) (pools []Se
 	for _, en := range entries {
 		switch {
 		case en.Key.Value == "pool":
-			pools = append(pools, Setting{File: fr.file, Key: en.Key, Value: en.Value})
+			pools = append(pools, Setting{File: fr.file, Key: en.Key, Value: en.Value, Cond: en.Cond})
 			if en.Cond == nil {
 				pooled = true
 			} else {
@@ -441,25 +447,12 @@ func (e *expander) job(fr frame, item *yaml.Node, prefix string, next func(strin
 	jf := fr
 	jf.scope = scope
 	jf.pooled = pooled
-	// runsOn records the pools a job or hook runs on: its own, and those it inherits unless
-	// its own is unconditional (a pool declared above but overridden everywhere is not used).
-	runsOn := func(j *Job, pools []Setting, poolsSet bool, inherited []Setting) {
-		e.runOn(j, pools...)
-		if !poolsSet {
-			e.runOn(j, inherited...)
-		}
-	}
 	_, jobKey := yamlx.Get(item, key)
-	job := &Job{}
-	e.each(fr, item, "steps", func(_, steps *yaml.Node, seg string) {
-		runsOn(job, own, ownPooled, fr.inherit)
-		if !pooled {
-			e.runOn(job, Setting{File: fr.file, Key: jobKey, Implicit: PoolDefault})
-		}
-		sf := jf
-		sf.job = job
-		e.list(sf, steps, "steps", path+"."+seg)
-	})
+	var implicitJob *Setting
+	if !pooled {
+		implicitJob = &Setting{File: fr.file, Key: jobKey, Implicit: PoolDefault}
+	}
+	e.runSteps(fr, jf, item, own, ownPooled, fr.inherit, implicitJob, path+".")
 	if !deployment {
 		return
 	}
@@ -474,18 +467,17 @@ func (e *expander) job(fr frame, item *yaml.Node, prefix string, next func(strin
 	jobPools := fr.enclosing(own, ownPooled).inherit
 	hook := func(h, hookKey *yaml.Node, hookPath string) {
 		hookOwn, hookSet := e.settings(fr, h, false)
-		hookJob := &Job{} // each hook runs as a job of its own
-		e.each(fr, h, "steps", func(_, steps *yaml.Node, seg string) {
-			runsOn(hookJob, hookOwn, hookSet, jobPools)
-			if !hookSet && !pooled {
-				e.runOn(hookJob, Setting{File: fr.file, Key: hookKey, Implicit: implicit})
-			}
-			sf := jf
-			sf.job = hookJob
-			e.list(sf, steps, "steps", hookPath+seg)
-		})
+		var implicitHook *Setting
+		if !hookSet && !pooled {
+			implicitHook = &Setting{File: fr.file, Key: hookKey, Implicit: implicit}
+		}
+		e.runSteps(fr, jf, h, hookOwn, hookSet, jobPools, implicitHook, hookPath) // each hook runs as a job of its own
 	}
 	e.each(fr, item, "strategy", func(_, strategy *yaml.Node, seg string) {
+		if strategy.Kind != yaml.MappingNode {
+			e.gap(ReasonDynamicStructure) // a strategy from an expression: its jobs are not modeled
+			return
+		}
 		strategies, dynamic := yamlx.Entries(strategy)
 		if dynamic {
 			e.gap(ReasonDynamicStructure)
@@ -506,6 +498,62 @@ func (e *expander) job(fr frame, item *yaml.Node, prefix string, next func(strin
 			})
 		}
 	})
+}
+
+// runSteps expands the steps of a job or deployment hook mapping m. Each steps branch is a job
+// of its own: it runs on m's pools except those in another branch of the same
+// `${{ if }}`/`${{ elseif }}`/`${{ else }}` chain of m (a pool and steps chosen together),
+// on the inherited pools unless m sets its own unconditionally, and on implicit when m has none.
+func (e *expander) runSteps(fr, jf frame, m *yaml.Node, own []Setting, ownSet bool, inherited []Setting, implicit *Setting, path string) {
+	entries, _ := yamlx.Entries(m)
+	condOf := map[*yaml.Node]*yaml.Node{}
+	for _, en := range entries {
+		condOf[en.Key] = en.Cond
+	}
+	exclusive := chains(m)
+	e.each(fr, m, "steps", func(k, steps *yaml.Node, seg string) {
+		job := &Job{}
+		for _, p := range own {
+			if !exclusive(p.Cond, condOf[k]) {
+				e.runOn(job, p)
+			}
+		}
+		if !ownSet {
+			e.runOn(job, inherited...)
+		}
+		if implicit != nil {
+			e.runOn(job, *implicit)
+		}
+		sf := jf
+		sf.job = job
+		e.list(sf, steps, "steps", path+seg)
+	})
+}
+
+// chains reports whether two conditional keys are different branches of one
+// `${{ if }}`/`${{ elseif }}`/`${{ else }}` chain among m's own keys: then at most one applies.
+// Keys of nested or independent conditionals may both apply, so they are never exclusive.
+func chains(m *yaml.Node) func(a, b *yaml.Node) bool {
+	chain := map[*yaml.Node]int{}
+	n := 0
+	for i := 0; i+1 < len(m.Content); i += 2 {
+		k := m.Content[i]
+		c := conditionalKey.FindStringSubmatch(k.Value)
+		switch {
+		case c == nil || c[1] == "each":
+			n++ // ends a chain
+		case c[1] == "if":
+			n++
+			chain[k] = n
+		default: // elseif, else
+			chain[k] = n
+		}
+	}
+	return func(a, b *yaml.Node) bool {
+		ca, okA := chain[a]
+		cb, okB := chain[b]
+		return okA && okB && a != b && ca == cb
+	}
 }
 
 // mayTargetVMs: some `environment:` of the job (in any branch) is `env.resource` (resource

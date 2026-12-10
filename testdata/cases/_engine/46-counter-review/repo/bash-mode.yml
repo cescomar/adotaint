@@ -1,0 +1,18 @@
+trigger: none
+
+parameters:
+- name: inline
+  type: boolean
+  default: false
+
+pool:
+  vmImage: ubuntu-latest
+
+steps:
+- task: Bash@3
+  inputs:
+    filePath: scripts/run.sh
+    arguments: $(Build.SourceBranchName)
+    ${{ if parameters.inline }}:
+      targetType: inline
+      script: echo inline

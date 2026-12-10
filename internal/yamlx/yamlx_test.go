@@ -97,6 +97,16 @@ func TestRuntimeReferences(t *testing.T) {
 		"$[ dependencies.A.outputs['set.tag'] ]":                           "dynamic",
 		"$[ format('{0}', dependencies.A.outputs['s.v'], variables.x) ]":   "x,dynamic",
 		"$[ iif(true, 'it''s', variables['Build.RequestedFor']) ]":         "Build.RequestedFor",
+		// iif returns one of its branches: a condition on untrusted text yields constants.
+		"$[ iif(startsWith(variables['Build.SourceBranch'], 'refs/heads/release/'), 'Release', 'Debug') ]": "",
+		"$[ iif(eq(variables.c, 'y'), variables.a, 'x') ]":                                                 "a",
+		"$[ format('variables.source') ]":                                                                  "",
+		"$[ format('it''s variables.b {0}', variables.a) ]":                                                "a",
+		"$[ replace('abc', variables['x'], 'b') ]":                                                         "",
+		"$[ format('{0}', eq(variables.a, 'x')) ]":                                                         "",
+		"$[ format('{0}', iif(eq(variables.c, 'y'), 'p', 'q')) ]":                                          "",
+		"$[ upper(unknownFunction(variables.a)) ]":                                                         "dynamic",
+		"$[ coalesce(variables.a, ]":                                                                       "a,dynamic",
 	} {
 		refs, ok, dynamic := RuntimeReferences(in)
 		got := strings.Join(refs, ",")

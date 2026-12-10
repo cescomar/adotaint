@@ -1,0 +1,18 @@
+trigger: none
+
+parameters:
+- name: lifecycle
+  type: object
+  default:
+    runOnce:
+      deploy:
+        steps:
+        - checkout: self
+          persistCredentials: true
+        - script: echo $(Build.SourceBranchName)
+
+jobs:
+- deployment: web
+  environment: staging
+  pool: private
+  strategy: ${{ parameters.lifecycle }}

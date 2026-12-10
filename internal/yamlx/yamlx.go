@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io"
 	"regexp"
+	"slices"
 	"strings"
 	"unicode/utf16"
 	"unicode/utf8"
@@ -305,42 +306,121 @@ func doubleQuotedEnd(data []byte, start int) (end int, exact bool) {
 // Runtime expressions $[ ... ] are the whole right side of a variable definition (Microsoft).
 // They are not evaluated: what matters is which variables' text can reach the result.
 var (
-	runtimeRef     = regexp.MustCompile(`variables(?:\[\s*'([A-Za-z0-9_.]+)'\s*\]|\.([A-Za-z0-9_]+))`)
-	runtimeLiteral = regexp.MustCompile(`'(?:[^']|'')*'`)
-	runtimeIdent   = regexp.MustCompile(`[A-Za-z_][A-Za-z0-9_]*`)
-	runtimeCall    = regexp.MustCompile(`^\s*([A-Za-z]+)\s*\(`)
+	runtimeToken = regexp.MustCompile(`'(?:[^']|'')*'|[A-Za-z_][A-Za-z0-9_.]*|[0-9][0-9.]*|\S`)
 	// Functions whose result is a boolean or a number: no text of their arguments survives.
 	runtimeNoText = map[string]bool{"and": true, "or": true, "not": true, "xor": true, "eq": true, "ne": true,
 		"gt": true, "ge": true, "lt": true, "le": true, "in": true, "notin": true, "contains": true,
 		"containsvalue": true, "startswith": true, "endswith": true, "length": true, "counter": true}
-	// Functions whose result is (part of) their arguments' text.
-	runtimeText = map[string]bool{"coalesce": true, "format": true, "iif": true, "join": true, "lower": true,
-		"upper": true, "replace": true, "split": true, "trim": true, "converttojson": true}
+	// Functions whose result is (part of) the text of some arguments: their indexes, nil for all.
+	// iif returns its second or third argument; replace keeps the input and inserts the
+	// replacement, never the searched text.
+	runtimeText = map[string][]int{"coalesce": nil, "format": nil, "join": nil, "lower": nil, "upper": nil,
+		"split": nil, "trim": nil, "converttojson": nil, "replace": {0, 2}, "iif": {1, 2}}
 )
 
 // RuntimeReferences reads a value that is a whole runtime expression $[ ... ] (ok false
 // otherwise: `$[` inside text is plain text). refs are the variables whose text can reach the
-// result: every variables['X'] / variables.X, unless the outermost function returns a boolean
-// or a number. dynamic is true when the expression reads anything else (an output variable
-// of another job, an unknown function), whose text is not followed.
+// result: variables['X'] / variables.X outside quoted literals, through text functions, never
+// through a function that returns a boolean or a number nor through iif's condition. dynamic
+// is true when text from anything else can reach it (an output variable of another job, an
+// unknown function, an expression that does not parse): it is not followed.
 func RuntimeReferences(value string) (refs []string, ok, dynamic bool) {
 	v := strings.TrimSpace(value)
 	if !strings.HasPrefix(v, "$[") || !strings.HasSuffix(v, "]") {
 		return nil, false, false
 	}
-	body := v[2 : len(v)-1]
-	if m := runtimeCall.FindStringSubmatch(body); m != nil && runtimeNoText[strings.ToLower(m[1])] {
-		return nil, true, false
+	p := &runtimeParser{toks: runtimeToken.FindAllString(v[2:len(v)-1], -1)}
+	p.expr(true)
+	if p.i < len(p.toks) {
+		p.dynamic = true
 	}
-	for _, m := range runtimeRef.FindAllStringSubmatch(body, -1) {
-		refs = append(refs, m[1]+m[2])
+	return p.refs, true, p.dynamic
+}
+
+// runtimeParser walks the tokens of a runtime expression. carry tells whether the text of the
+// expression being read can reach the result.
+type runtimeParser struct {
+	toks    []string
+	i       int
+	refs    []string
+	dynamic bool
+}
+
+func (p *runtimeParser) peek() string {
+	if p.i < len(p.toks) {
+		return p.toks[p.i]
 	}
-	rest := runtimeLiteral.ReplaceAllString(runtimeRef.ReplaceAllString(body, ""), "")
-	for _, id := range runtimeIdent.FindAllString(rest, -1) {
-		lower := strings.ToLower(id)
-		dynamic = dynamic || !runtimeText[lower] && !runtimeNoText[lower] && lower != "true" && lower != "false" && lower != "null"
+	return ""
+}
+
+func (p *runtimeParser) next() string {
+	t := p.peek()
+	p.i++
+	return t
+}
+
+func (p *runtimeParser) expr(carry bool) {
+	t := p.next()
+	switch {
+	case t == "":
+		p.dynamic = true
+	case t[0] == '\'' || t[0] >= '0' && t[0] <= '9': // a literal
+	case t[0] == '_' || t[0] >= 'A' && t[0] <= 'Z' || t[0] >= 'a' && t[0] <= 'z':
+		lower := strings.ToLower(t)
+		switch {
+		case p.peek() == "(":
+			p.next()
+			p.call(lower, carry)
+		case lower == "true" || lower == "false" || lower == "null":
+		case lower == "variables" && p.peek() == "[":
+			p.next()
+			name := p.next()
+			if len(name) < 2 || name[0] != '\'' || p.next() != "]" {
+				p.dynamic = true
+			} else if carry {
+				p.refs = append(p.refs, strings.ReplaceAll(name[1:len(name)-1], "''", "'"))
+			}
+		case strings.HasPrefix(lower, "variables.") && len(t) > len("variables."):
+			if carry {
+				p.refs = append(p.refs, t[len("variables."):])
+			}
+		default: // another context (dependencies, stageDependencies, pipeline, ...): not followed
+			p.dynamic = p.dynamic || carry
+			for p.peek() == "[" {
+				p.next()
+				p.expr(false)
+				if p.next() != "]" {
+					p.dynamic = true
+					return
+				}
+			}
+		}
+	default:
+		p.dynamic = p.dynamic || carry
 	}
-	return refs, true, dynamic
+}
+
+// call reads the arguments of function name up to its closing parenthesis.
+func (p *runtimeParser) call(name string, carry bool) {
+	reaching, isText := runtimeText[name]
+	if !isText && !runtimeNoText[name] {
+		p.dynamic = p.dynamic || carry // an unknown function: its result is not followed
+	}
+	if p.peek() == ")" {
+		p.next()
+		return
+	}
+	for arg := 0; ; arg++ {
+		p.expr(carry && isText && (reaching == nil || slices.Contains(reaching, arg)))
+		switch p.next() {
+		case ",":
+		case ")":
+			return
+		default:
+			p.dynamic = true
+			return
+		}
+	}
 }
 
 // IsExpression reports whether a value contains a template expression, a macro or a runtime

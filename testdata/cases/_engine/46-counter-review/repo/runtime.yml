@@ -1,0 +1,15 @@
+trigger: none
+
+variables:
+  source: $(Build.SourceBranchName)
+  config: $[ iif(startsWith(variables['Build.SourceBranch'], 'refs/heads/release/'), 'Release', 'Debug') ]
+  literal: $[ format('variables.source') ]
+  chosen: $[ iif(eq(variables['Build.Reason'], 'PullRequest'), variables['Build.SourceBranchName'], 'main') ]
+
+pool:
+  vmImage: ubuntu-latest
+
+steps:
+- script: dotnet build -c $(config)
+- script: echo $(literal)
+- script: echo $(chosen)
