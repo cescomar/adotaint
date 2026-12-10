@@ -5,6 +5,11 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-10
+
+Read together with adoscope v0.10.0, which uses the new facts. Findings, fingerprints and
+exit codes are those of v0.2.0.
+
 ### Added
 
 - Facts (still schema 1, additions only): `variablesInCodeSinks` and
