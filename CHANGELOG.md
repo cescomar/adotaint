@@ -5,6 +5,10 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-12
+
+Read together with adoscope v0.11.0, which uses `yamlVariables`. The facts schema is still 1.
+
 Expect new YML001 findings, new entry points and coverage gaps against an existing baseline:
 they are risks earlier versions missed. Two High findings on compile-time expressions
 disappear: they were false.

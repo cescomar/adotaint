@@ -956,7 +956,8 @@ Stop after each phase for review.
    suppressions end to end, JSON Schema, release workflow (archives, checksums, SBOM,
    provenance), Scorecard. Released as v0.1.0 (2026-12-08); v0.2.0 (2026-12-09) fixes the
    joint review of both tools; v0.3.0 (2026-12-10) adds code sinks and per-pool credential
-   persistence to the facts; v0.4.0 (2026-12-10) fixes the counter-review of v0.3.0 (CHANGELOG).
+   persistence to the facts; v0.4.0 (2026-12-10) fixes the counter-review of v0.3.0; v0.5.0
+   (2026-12-12) fixes the fifth review and adds `yamlVariables` to the facts (CHANGELOG).
 4. **Facts file + `--repository alias=DIR`** — done 2026-12-08: `--facts` (schema in
    `docs/schema/facts.schema.json`, golden facts in `_engine/41` and `YML001/01`), mapped
    checkouts (`_engine/42`); the adoscope side (§9) in the adoscope repository.
