@@ -38,6 +38,7 @@
       "variablesInCodeSinks": [
         "Build.SourceBranchName"
       ],
+      "yamlVariables": [],
       "untrustedSinkFindings": 1,
       "untrustedCodeSinkFindings": 1,
       "repositories": []

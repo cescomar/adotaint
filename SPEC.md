@@ -209,11 +209,15 @@ An entry point is a pipeline definition file, as opposed to a template. Sources,
    is a mapping with at least one of `trigger`, `pr`, `schedules`, `resources`, `stages`,
    `jobs`, `steps`, `extends`, **in the Azure Pipelines form** (`stages`, `jobs`, `steps` are
    sequences; a GitHub Actions workflow has a `jobs` *mapping* and an `on` key and is not a
-   pipeline), **and** that no other discovered file includes as a template. Inclusions are
-   read only from `template:` keys in step, job, stage, variable and `extends` positions.
-   Files with a top-level `parameters` and one of `stages|jobs|steps|variables` that are
-   included by someone are templates. A discovered file that is neither clearly a pipeline nor
-   included (for example a Kubernetes manifest) is ignored silently.
+   pipeline). Every such file is modeled; one that another discovered entry point expands as
+   a template is then dropped, but only when that entry point is fully modeled (`Evaluated`,
+   so the template's content was expanded where it is included) and the two do not reach each
+   other (an inclusion cycle). Inclusion syntax alone never makes a file a template: a
+   `template:` that Azure Pipelines would not expand there (another tool's YAML, a parameter
+   default never inserted, a pipeline included as a variables template) cannot hide a
+   pipeline. A template that looks like a pipeline and is only included by entry points that
+   are `Partial` stays an entry point. A discovered file that is not a pipeline (for example a
+   Kubernetes manifest) is ignored silently.
    - A YAML file that cannot be read or exceeds a limit during discovery may be a pipeline:
      every rule gets `DiscoveryIncomplete` and is at best `Partial`.
    - A file with several documents, or that is not valid YAML, is not a pipeline (Azure
@@ -227,7 +231,8 @@ An entry point is a pipeline definition file, as opposed to a template. Sources,
 The report records the entry point list and how it was obtained (`Explicit` or
 `Discovered`). Discovery is a heuristic: a template only used by other repositories is
 analyzed as if it were an entry point, with its compile-time parameters treated as
-unknown (§6.3).
+unknown (§6.3). A gate that must not depend on it (a pull request check) names its entry
+points explicitly, from configuration the pull request cannot change (README).
 
 ## 6. Pipeline model
 
@@ -320,15 +325,19 @@ each the references of its value), `Parameters` (name, type, whether `values:` i
 - Template expressions **inside a sink value** are replaced before the job runs, and what
   they insert is then macro-expanded:
   - `${{ parameters.X }}` follows the binding chain through forwarding templates (at most 16
-    hops). A scalar binding is scanned for macros, and a finding is located at the binding
+    forwards; a longer chain is `Unknown` with `PropagationDepth`, never read as unbound). A
+    scalar binding is scanned for macros, and a finding is located at the binding
     (the caller's file and path, where the text physically is). A non-scalar binding or one
     that is itself built from an expression is `Unknown` (`DynamicValue`). A parameter with no
     binding (an entry-point parameter without default) gives nothing here: its value is chosen
     at queue time (backlog YML003).
   - `${{ variables.X }}` / `${{ variables['X'] }}`: a pipeline variable is safe when its value is
-    a literal and `DynamicValue` when it is an expression; a name in `untrustedVariables`
-    (predefined values such as `Build.SourceBranchName` are available at compile time) is a
-    finding located at the expression.
+    a literal and `DynamicValue` when it is an expression; a name in `untrustedVariables` is a
+    finding located at the expression when the predefined value is available at compile time
+    (`Build.SourceBranch[Name]`, `Build.RequestedFor`). `System.PullRequest.SourceBranch`,
+    `System.PullRequest.SourceRepositoryUri` and `Build.SourceVersionMessage` are not
+    available in templates (Microsoft's predefined variables table): the expression expands to
+    empty text and is no finding. Names added in the config are always findings.
   - Any other expression (functions, operators) is `Unknown` (`DynamicValue`).
 - Compile-time references to `parameters.X` of an entry point resolve to the parameter
   declaration (type, `values:`), not to a value. References to `parameters.X` inside a
@@ -354,7 +363,7 @@ each the references of its value), `Parameters` (name, type, whether `values:` i
 | `template: path.yml@alias` (alias not mapped) | **not fetched**: entry point `Partial` with `ExternalTemplate` |
 | path containing `${{`, `$(` or `$[` | `UnresolvedTemplatePath`, entry point `Partial` (runtime paths are never expanded) |
 | local file missing / unreadable | `TemplateNotFound` / `Unreadable`, entry point `Partial` |
-| `- ${{ parameters.x }}` with no list bound (a binding forwarded as `${{ parameters.y }}` is followed), `${{ insert }}` in a list, a template of another kind (a jobs template used as steps), an item that is neither a step, a job nor a stage | `DynamicStructure`, entry point `Partial`: the structure is not guessed |
+| `- ${{ parameters.x }}` with no list bound (a binding forwarded as `${{ parameters.y }}` is followed), `${{ insert }}` in a list, a template of another kind (a jobs template used as steps, a file with `stages`, `jobs`, `steps` or `extends` used as a variables template), an item that is neither a step, a job nor a stage, an expression where a mapping must be (`inputs:`, `variables:`, template `parameters:`, `strategy:` given as `${{ parameters.x }}`) | `DynamicStructure`, entry point `Partial`: the structure is not guessed, and template arguments from an expression bind no parameter (defaults are not assumed) |
 | `extends: template: ...` | resolved as above; the extended template becomes the body |
 
 Template kinds: stage, job, step and variable templates; parameters of type `stepList`,
@@ -366,14 +375,10 @@ confined (each mapped directory is its own root, with the same limits and one `t
 budget for the whole run). The scope of every report lists the mapped aliases, never their
 directories.
 SARIF locates files of a mapped checkout with `uriBaseId: <alias>`; code scanning UIs may show
-them without a link. Discovery reads the scanned repository only. A file that another file
-includes is a template, not an entry point, unless the two reach each other (an inclusion
-cycle); an inclusion is a literal `template:` where Azure Pipelines reads one (a list item,
-also inside template parameters, or `extends:`, through `${{ }}` keys) below the top-level
-`stages`, `jobs`, `steps`, `variables`, `parameters` or `extends` key, never a `template:`
-key elsewhere (another tool's YAML, even in a list). A discovered entry point that a fully modeled (`Evaluated`)
-entry point reaches through `@self` from a mapped checkout is dropped as well; a partial
-traversal never proves an entry point redundant.
+them without a link. Discovery reads the scanned repository only. A discovered entry point
+that a fully modeled (`Evaluated`) entry point expands, in the scanned repository or through
+`@self` from a mapped checkout, is a template and is dropped (§5.3); a partial traversal
+never proves an entry point redundant.
 
 ### 6.5 Sinks (where text becomes code)
 
@@ -395,6 +400,10 @@ AzurePowerShell@6) and the task code.
 | `AzureCLI@2`, `AzureCLI@3` | `scriptType` | same input with `batch` (treated as High until its invocation is verified) | `Arguments` | High |
 | `AzurePowerShell@5` | `ScriptType` (`FilePath`) | `Inline` when `InlineScript` | `InlineScript` | High |
 | `AzurePowerShell@5` | `ScriptType` (`FilePath`) | `ScriptArguments` only in FilePath mode, concatenated into the generated PowerShell script | `Arguments` | High |
+| `SSH@0` | `runOptions` (`commands`) | `commands` in commands mode and `inline` in inline mode, run by the remote shell | `InlineScript` | High |
+| `SSH@0` | `runOptions` (`commands`) | `args` in script mode, appended to the remote command line (sanitized only behind a task feature flag) | `Arguments` | High |
+| `PowerShellOnTargetMachines@3` | `ScriptType` (`Inline`) | `InlineScript` in Inline mode | `InlineScript` | High |
+| `PowerShellOnTargetMachines@3` | `ScriptType` (`Inline`) | `ScriptArguments` in FilePath mode, joined into the remote PowerShell invocation | `Arguments` | High |
 
 - When the mode input is absent, the task default applies (the agent merges `task.json`
   defaults): a `script` input on `Bash@3` without `targetType` is never run and is **not** a
@@ -413,11 +422,14 @@ AzurePowerShell@6) and the task code.
 - Task names and input names match case-insensitively; aliases are resolved. A fully
   qualified name (`publisher.extension.contribution.TaskName@N`) is matched on its last
   segment. A task referenced by GUID, or a major version not in the table, is `Unknown`
-  (`UnknownTaskVersion`) when it has inputs named like a known sink.
+  (`UnknownTaskVersion`) when it has inputs named like a known sink. Any other task is not
+  modeled: an input named like code (`script`, `inlineScript`, `inline`, `commands`) whose
+  value references a variable, parameter or expression is `Unknown` (`UnmodeledTask`), never
+  clean.
 - Values of `env:` are **not** sinks.
-- Backlog sinks (not v1): `PowerShellOnTargetMachines@3` `InlineScript` (default mode
-  `Inline`), `SSH@0` `inline`/`commands`, `ServiceFabricPowerShell@1` `Inline`, `AzureCLI@1`,
-  `ShellScript@2`, `BatchScript@1` arguments.
+- Backlog sinks (not v1): `ServiceFabricPowerShell@1` `Inline`, `AzureCLI@1`,
+  `BatchScript@1` arguments (its invocation is not verified). `ShellScript@2` `args` are
+  passed to Bash with the script path, not as inline code.
 
 ## 7. Rules
 
@@ -490,11 +502,12 @@ reasons, then a count); JSON keeps them all.
   | `Build.RequestedFor` | display name of the pusher or queuer |
 
   Optional, not in the default list: `System.PullRequest.TargetBranch`,
-  `Build.RequestedForEmail`, `Build.QueuedBy`, `resources.pipeline.<alias>.sourceBranch`.
+  `Build.RequestedForEmail`, `Build.QueuedBy`, `resources.pipeline.<alias>.sourceBranch` (an
+  alias may contain `-`).
   Numeric and SHA values (`System.PullRequest.PullRequestId`, `Build.SourceVersion`) are safe.
   The agent only replaces `##vso` with `**vso` in some variables (PRs #3987, #4048, #5184):
   shell metacharacters are never escaped, and an attempt to do so was reverted (#4088).
-- **Recognizer:** `\$\(([A-Za-z0-9_.]+)\)`, as the agent does (`VarUtil.ExpandValues`: text up
+- **Recognizer:** `\$\(([A-Za-z0-9_.-]+)\)`, as the agent does (`VarUtil.ExpandValues`: text up
   to the first `)`, looked up case-insensitively, left unchanged when unknown, no
   re-expansion). `$(git rev-parse HEAD)` is not a `MacroRef`.
 - **Propagation:** a pipeline or job variable whose value references a source (`$(source)`,
@@ -503,6 +516,12 @@ reasons, then a count); JSON keeps them all.
   breadth first through every value of each variable, and a source reached within 16
   variables is a finding (golden case `YML001/09`). A longer chain is not followed: the rule
   emits `Unknown` (`PropagationDepth`) and is `Partial`.
+- **Not followed (v1 limitation):** variables a step sets at runtime with
+  `##vso[task.setvariable]` (also `isOutput`) and reads later with `$(name)`: a step that
+  writes an untrusted value that way, even from the environment
+  (`echo "##vso[task.setvariable variable=br]$BUILD_SOURCEBRANCHNAME"`), and a later step that
+  expands `$(br)` give no finding and no reason. Output variables of other jobs read through
+  `$[ dependencies... ]` are `DynamicValue`. Backlog YML005.
 - **Sink:** per §6.5; the finding takes the sink's severity. References in `env:` values are
   not findings: `env:` values are expanded the same way but reach the process as data
   (`TaskRunner.cs`).
@@ -595,7 +614,7 @@ evolves with adoscope. Schema: `docs/schema/facts.schema.json`.
   "tool": "adotaint",
   "kind": "PipelineFacts",
   "schemaVersion": 1,
-  "version": "v0.3.0",
+  "version": "v0.5.0",
   "generatedAt": "2027-01-15T10:00:00Z",
   "repository": { "provider": "TfsGit", "projectId": "<guid|null>", "repositoryId": "<guid|null>", "revision": "<sha|null>" },
   "entryPointSource": "Discovered",
@@ -609,6 +628,7 @@ evolves with adoscope. Schema: `docs/schema/facts.schema.json`.
       "persistCredentials": true,
       "variablesInSinks": [ "TargetSubscription" ],
       "variablesInCodeSinks": [ "TargetSubscription" ],
+      "yamlVariables": [ "BuildConfiguration" ],
       "untrustedSinkFindings": 1,
       "untrustedCodeSinkFindings": 1,
       "repositories": [ { "alias": "templates", "type": "git", "name": "platform/templates", "refKind": "Branch" } ]
@@ -619,9 +639,11 @@ evolves with adoscope. Schema: `docs/schema/facts.schema.json`.
 
 One entry per entry point, sorted by `entryPoint` (repository-relative, `/`, case preserved).
 Lists are never null; set-like lists are sorted and distinct. `coverage` is the entry point's
-coverage plus what the facts themselves could not decide (a sink whose mode is dynamic or an
-unknown task version, a dynamic `persistCredentials` or `environment`: reasons
-`DynamicValue`, `AmbiguousBoolean`, `UnknownTaskVersion`, status at least `Partial`). A
+coverage plus what the facts themselves could not decide (a sink whose mode is dynamic, an
+unknown task version or a task outside the table, a dynamic `persistCredentials` or
+`environment`: reasons `DynamicValue`, `AmbiguousBoolean`, `UnknownTaskVersion`,
+`UnmodeledTask`, status at least `Partial`). Every `false` below is decided on this final
+coverage. A
 pipeline whose coverage is not `Evaluated` may miss facts: consumers treat its lists as
 incomplete, never as "none".
 
@@ -664,6 +686,12 @@ incomplete, never as "none".
 - `variablesInCodeSinks` (since v0.3.0): the same for sinks a shell or interpreter parses
   only; a variable only in arguments split into argv without a shell (§6.5: PythonScript,
   AzureCLI with `bash`) is in `variablesInSinks` alone.
+- `yamlVariables` (since v0.5.0): names of the variables the YAML defines at pipeline level
+  (the entry file's root `variables:` and the extends template's, variable templates
+  included), outside any `${{ if }}` branch, as written. Their value is fixed: Microsoft
+  documents that a variable in the YAML `variables:` block cannot be overridden at queue
+  time. Stage, job and conditional definitions are not listed (other jobs or branches still
+  read the queue-time value), nor variable groups.
 - `untrustedSinkFindings`: unsuppressed YML001 findings listing this entry point; `null` when
   YML001 is disabled (unknown, not zero). `untrustedCodeSinkFindings` (since v0.3.0): those
   whose sink a shell or interpreter parses in at least one inclusion context.

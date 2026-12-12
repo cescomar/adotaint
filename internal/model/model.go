@@ -7,6 +7,7 @@ package model
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 
 	"go.yaml.in/yaml/v3"
@@ -55,6 +56,7 @@ type Run struct {
 type Context struct {
 	Entry        string
 	File         *yamlx.File // the entry file (triggers and resources live there only)
+	Variables    *Scope      // pipeline-level variables: the entry file's and the extends template's
 	Steps        []*Step
 	Jobs         []*Job // jobs and hooks that run on some pool, in model order
 	Pools        []Setting
@@ -93,17 +95,22 @@ const maxForwarding = 16
 var parameterRef = regexp.MustCompile(`^\$\{\{\s*parameters\.([A-Za-z0-9_]+)\s*\}\}$`)
 
 // Resolve follows a binding whose value is exactly `${{ parameters.y }}` to the caller's
-// binding of y, as compile-time expansion does. It returns nil when the chain ends unbound.
-func Resolve(b *Binding) *Binding {
-	for i := 0; b != nil && i < maxForwarding; i++ {
+// binding of y, as compile-time expansion does, through at most maxForwarding forwards. It
+// returns nil when the chain ends unbound, and tooDeep when it is longer: then the value is
+// unknown, never "unbound".
+func Resolve(b *Binding) (resolved *Binding, tooDeep bool) {
+	for i := 0; b != nil; i++ {
 		v, ok := yamlx.Scalar(b.Node)
 		m := parameterRef.FindStringSubmatch(strings.TrimSpace(v))
 		if !ok || m == nil {
-			return b
+			return b, false
+		}
+		if i == maxForwarding {
+			return nil, true
 		}
 		b = b.Params[m[1]]
 	}
-	return nil
+	return nil, false
 }
 
 // Input is a task input: every value it can take (one per conditional branch).
@@ -170,11 +177,12 @@ func (s *Step) ConditionalOf(e yamlx.Entry) *Conditional {
 // in place when it is (re)defined inside a conditional branch. Scope is where it was declared:
 // compile-time references in its value (${{ variables.X }}) are read there.
 type Variable struct {
-	Name  string
-	File  *yamlx.File
-	Value *yaml.Node // nil when the value is not a scalar
-	Prev  *Variable
-	Scope *Scope
+	Name        string
+	File        *yamlx.File
+	Value       *yaml.Node // nil when the value is not a scalar
+	Prev        *Variable
+	Scope       *Scope
+	Conditional bool // defined inside a conditional branch
 }
 
 // All returns the definition and the values it may have instead.
@@ -209,6 +217,23 @@ func (s *Scope) set(v *Variable, conditional bool) {
 	if conditional {
 		v.Prev = s.Lookup(v.Name)
 	}
-	v.Scope = s
+	v.Scope, v.Conditional = s, conditional
 	s.vars[strings.ToLower(v.Name)] = v
+}
+
+// Unconditional returns the names this scope defines outside any conditional branch, as
+// written, sorted. A later conditional redefinition keeps the name: some YAML value always
+// applies.
+func (s *Scope) Unconditional() []string {
+	var out []string
+	for _, v := range s.vars {
+		for _, alt := range v.All() {
+			if !alt.Conditional && alt.Scope == s {
+				out = append(out, alt.Name)
+				break
+			}
+		}
+	}
+	slices.Sort(out)
+	return out
 }

@@ -30,6 +30,10 @@ var taskGUID = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}
 
 var sinkLikeInputs = []string{"script", "inlinescript", "inline", "arguments", "scriptarguments"}
 
+// codeLikeInputs are input names that hold code in the tasks of the table: another task with
+// one of them referencing a variable or parameter may run that text.
+var codeLikeInputs = []string{"script", "inlinescript", "inline", "commands"}
+
 // stepSinks returns the sinks of a step, or reason codes when the step's sinks cannot be
 // decided: DynamicValue (a mode input set by an expression, or different in conditional
 // branches) or UnknownTaskVersion (a major version not in the table, or a task referenced by
@@ -102,7 +106,8 @@ func stepSinks(s *model.Step) (sinks []sink, unknowns []string) {
 	if i := strings.LastIndexByte(name, '.'); i >= 0 {
 		name = name[i+1:]
 	}
-	known := map[string][]int{"cmdline": {2}, "bash": {3}, "powershell": {2}, "pythonscript": {0}, "azurecli": {2, 3}, "azurepowershell": {5}}
+	known := map[string][]int{"cmdline": {2}, "bash": {3}, "powershell": {2}, "pythonscript": {0}, "azurecli": {2, 3}, "azurepowershell": {5},
+		"ssh": {0}, "powershellontargetmachines": {3}}
 	majors, isKnown := known[name]
 	supported := false
 	for _, m := range majors {
@@ -114,6 +119,16 @@ func stepSinks(s *model.Step) (sinks []sink, unknowns []string) {
 				if s.Input(input) != nil {
 					return nil, []string{"UnknownTaskVersion"}
 				}
+			}
+		}
+		// A task outside the table is not modeled: code-like inputs with references are not
+		// proven safe.
+		for _, input := range codeLikeInputs {
+			if in := s.Input(input); in != nil && slices.ContainsFunc(in.Values, func(v yamlx.Entry) bool {
+				text, ok := yamlx.Scalar(v.Value)
+				return !ok || yamlx.IsExpression(text)
+			}) {
+				return nil, []string{"UnmodeledTask"}
 			}
 		}
 		return nil, nil
@@ -180,6 +195,31 @@ func stepSinks(s *model.Step) (sinks []sink, unknowns []string) {
 				add("ScriptArguments", SinkArguments, High) // concatenated into the generated script
 			}
 		}
+	case "ssh": // runOptions commands (default) and inline run on the remote shell; script appends args to the remote command line (ssh.ts)
+		if set, ok := modes("runOptions", "commands"); !ok {
+			dynamic()
+		} else {
+			if slices.Contains(set, "commands") {
+				add("commands", SinkInlineScript, High)
+			}
+			if slices.Contains(set, "inline") {
+				add("inline", SinkInlineScript, High)
+			}
+			if slices.Contains(set, "script") {
+				add("args", SinkArguments, High)
+			}
+		}
+	case "powershellontargetmachines": // ScriptType Inline (default) or FilePath, whose arguments join the remote PowerShell command
+		if set, ok := modes("ScriptType", "inline"); !ok {
+			dynamic()
+		} else {
+			if slices.Contains(set, "inline") {
+				add("InlineScript", SinkInlineScript, High)
+			}
+			if slices.Contains(set, "filepath") {
+				add("ScriptArguments", SinkArguments, High)
+			}
+		}
 	}
 	return sinks, unknowns
 }
@@ -201,7 +241,10 @@ func SinkVariables(s *model.Step) (code, argv, unknowns []string) {
 		}
 		for _, expr := range s.File.Expressions(sk.node) {
 			if p := paramExpr.FindStringSubmatch(expr.Name); p != nil {
-				if b := model.Resolve(s.Params[p[1]]); b != nil {
+				b, tooDeep := model.Resolve(s.Params[p[1]])
+				if tooDeep {
+					unknowns = append(unknowns, "PropagationDepth")
+				} else if b != nil {
 					for _, ref := range b.File.Macros(b.Node) {
 						*names = append(*names, ref.Name)
 					}

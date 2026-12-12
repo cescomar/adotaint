@@ -1,0 +1,185 @@
+{
+  "tool": "adotaint",
+  "kind": "PipelineFacts",
+  "schemaVersion": 1,
+  "repository": {
+    "provider": null,
+    "projectId": null,
+    "repositoryId": null,
+    "revision": null
+  },
+  "entryPointSource": "Discovered",
+  "pipelines": [
+    {
+      "entryPoint": "compile-time.yml",
+      "coverage": {
+        "status": "Evaluated",
+        "reasons": []
+      },
+      "triggers": {
+        "ci": "None",
+        "pr": "Default",
+        "schedules": "Absent"
+      },
+      "pools": [
+        {
+          "kind": "Hosted",
+          "name": null,
+          "file": "compile-time.yml",
+          "line": 8,
+          "persistCredentials": false
+        }
+      ],
+      "environments": [],
+      "persistCredentials": false,
+      "variablesInSinks": [
+        "configuration",
+        "flavor"
+      ],
+      "variablesInCodeSinks": [
+        "configuration",
+        "flavor"
+      ],
+      "yamlVariables": [
+        "configuration"
+      ],
+      "untrustedSinkFindings": 0,
+      "untrustedCodeSinkFindings": 0,
+      "repositories": []
+    },
+    {
+      "entryPoint": "inputs-expression.yml",
+      "coverage": {
+        "status": "Partial",
+        "reasons": [
+          "DynamicStructure"
+        ]
+      },
+      "triggers": {
+        "ci": "None",
+        "pr": "Default",
+        "schedules": "Absent"
+      },
+      "pools": [
+        {
+          "kind": "Hosted",
+          "name": null,
+          "file": "inputs-expression.yml",
+          "line": 10,
+          "persistCredentials": null
+        }
+      ],
+      "environments": [],
+      "persistCredentials": null,
+      "variablesInSinks": [],
+      "variablesInCodeSinks": [],
+      "yamlVariables": [],
+      "untrustedSinkFindings": 0,
+      "untrustedCodeSinkFindings": 0,
+      "repositories": []
+    },
+    {
+      "entryPoint": "remote-shells.yml",
+      "coverage": {
+        "status": "Partial",
+        "reasons": [
+          "UnmodeledTask"
+        ]
+      },
+      "triggers": {
+        "ci": "None",
+        "pr": "Default",
+        "schedules": "Absent"
+      },
+      "pools": [
+        {
+          "kind": "Hosted",
+          "name": null,
+          "file": "remote-shells.yml",
+          "line": 3,
+          "persistCredentials": null
+        }
+      ],
+      "environments": [],
+      "persistCredentials": null,
+      "variablesInSinks": [
+        "Build.SourceBranchName",
+        "Build.SourceVersionMessage"
+      ],
+      "variablesInCodeSinks": [
+        "Build.SourceBranchName",
+        "Build.SourceVersionMessage"
+      ],
+      "yamlVariables": [],
+      "untrustedSinkFindings": 2,
+      "untrustedCodeSinkFindings": 2,
+      "repositories": []
+    },
+    {
+      "entryPoint": "undecided-checkout.yml",
+      "coverage": {
+        "status": "Partial",
+        "reasons": [
+          "DynamicValue"
+        ]
+      },
+      "triggers": {
+        "ci": "None",
+        "pr": "Default",
+        "schedules": "Absent"
+      },
+      "pools": [
+        {
+          "kind": "Hosted",
+          "name": null,
+          "file": "undecided-checkout.yml",
+          "line": 3,
+          "persistCredentials": null
+        }
+      ],
+      "environments": [],
+      "persistCredentials": null,
+      "variablesInSinks": [],
+      "variablesInCodeSinks": [],
+      "yamlVariables": [],
+      "untrustedSinkFindings": 0,
+      "untrustedCodeSinkFindings": 0,
+      "repositories": []
+    },
+    {
+      "entryPoint": "variables-expression.yml",
+      "coverage": {
+        "status": "Partial",
+        "reasons": [
+          "DynamicStructure"
+        ]
+      },
+      "triggers": {
+        "ci": "None",
+        "pr": "Default",
+        "schedules": "Absent"
+      },
+      "pools": [
+        {
+          "kind": "Hosted",
+          "name": null,
+          "file": "variables-expression.yml",
+          "line": 11,
+          "persistCredentials": null
+        }
+      ],
+      "environments": [],
+      "persistCredentials": null,
+      "variablesInSinks": [
+        "branch"
+      ],
+      "variablesInCodeSinks": [
+        "branch"
+      ],
+      "yamlVariables": [],
+      "untrustedSinkFindings": 0,
+      "untrustedCodeSinkFindings": 0,
+      "repositories": []
+    }
+  ]
+}

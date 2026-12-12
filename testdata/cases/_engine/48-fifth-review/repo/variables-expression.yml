@@ -1,0 +1,15 @@
+trigger: none
+
+parameters:
+- name: vars
+  type: object
+  default:
+    branch: $(Build.SourceBranchName)
+
+variables: ${{ parameters.vars }}
+
+pool:
+  vmImage: ubuntu-latest
+
+steps:
+- bash: echo $(branch)

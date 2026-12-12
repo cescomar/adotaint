@@ -5,6 +5,55 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+Expect new YML001 findings, new entry points and coverage gaps against an existing baseline:
+they are risks earlier versions missed. Two High findings on compile-time expressions
+disappear: they were false.
+
+### Security
+
+- Discovery could be steered by the tree being scanned: a file naming a pipeline where Azure
+  Pipelines never expands it (a `variables:` list of a non-pipeline file, a parameter default,
+  a pipeline included as a variables template) made adotaint treat that pipeline as a
+  template and skip it, so a pull request could add an injection and a two-line decoy and
+  pass with exit 0. Discovery now models every pipeline-shaped file and drops one only when a
+  fully modeled entry point expanded it; including a pipeline as a variables template is
+  `DynamicStructure`. For a pull request gate, name the entry points in a trusted config
+  (README).
+
+### Added
+
+- Facts (still schema 1, an addition): `yamlVariables` lists the variables the YAML defines
+  at pipeline level outside conditional branches, which cannot be overridden at queue time,
+  so adoscope can tell them from queue-time variables.
+- Sinks: `SSH@0` (`commands`, `inline`, `args`) and `PowerShellOnTargetMachines@3`
+  (`InlineScript`, `ScriptArguments`). A task outside the table with a reference in an input
+  named like code (`script`, `inlineScript`, `inline`, `commands`) is `UnmodeledTask`, a new
+  reason code, instead of clean.
+
+### Fixed
+
+- An expression where a mapping must be (`inputs: ${{ parameters.x }}`,
+  `variables: ${{ parameters.vars }}`, template `parameters: ${{ parameters.all }}`) was
+  skipped and read as clean, and the template's defaults were bound as known values; it is
+  now `DynamicStructure`.
+- A `${{ parameters.x }}` forwarded through more than 16 templates read as unbound (clean); it
+  is now `PropagationDepth`, and the 16th forward is followed.
+- Facts could say `persistCredentials: false` for an entry point the facts themselves made
+  `Partial`; `false` now needs the final coverage to be `Evaluated`.
+- `${{ variables['System.PullRequest.SourceBranch'] }}`,
+  `System.PullRequest.SourceRepositoryUri` and `Build.SourceVersionMessage` at compile time
+  are no longer findings: Microsoft documents them as not available in templates.
+- `untrustedVariables` and the macro recognizer accept `-` in names, as the agent does, so a
+  resource alias such as `resources.pipeline.up-stream.sourceBranch` can be listed.
+- A template that looks like a pipeline and is only included by entry points that are not
+  fully modeled is now an entry point of its own (a partial traversal never proves it
+  redundant).
+
+### Documentation
+
+- SPEC §7.3: variables set at runtime with `##vso[task.setvariable]` are not followed (v1
+  limitation).
+
 ## [0.4.0] - 2026-12-10
 
 Read together with adoscope v0.10.0. The facts schema is unchanged (schema 1).

@@ -45,6 +45,7 @@ type PipelineFacts struct {
 	PersistCredentials        *bool             `json:"persistCredentials"`
 	VariablesInSinks          []string          `json:"variablesInSinks"`
 	VariablesInCodeSinks      []string          `json:"variablesInCodeSinks"`
+	YamlVariables             []string          `json:"yamlVariables"`             // pipeline-level YAML definitions outside conditionals: not settable at queue time
 	UntrustedSinkFindings     *int              `json:"untrustedSinkFindings"`     // null when YML001 is disabled
 	UntrustedCodeSinkFindings *int              `json:"untrustedCodeSinkFindings"` // the same, in sinks a shell or interpreter parses
 	Repositories              []RepositoryFact  `json:"repositories"`
@@ -150,6 +151,8 @@ func pipelineFacts(ep engine.EntryPoint, ctx *model.Context, undecided []string)
 		Triggers:   Triggers{CI: "Unknown", PR: "Unknown", Schedules: "Unknown"},
 	}
 	gap := func(reason string) { p.Coverage.Reasons = append(p.Coverage.Reasons, reason) }
+	var all persistence
+	var byJob map[*model.Job]persistence
 	if ctx != nil {
 		root := ctx.File.Root
 		p.Triggers = Triggers{CI: trigger(root, "trigger"), PR: trigger(root, "pr"), Schedules: "Absent"}
@@ -163,15 +166,7 @@ func pipelineFacts(ep engine.EntryPoint, ctx *model.Context, undecided []string)
 				p.Triggers.Schedules = "Unknown" // null, an expression or another shape
 			}
 		}
-		var byJob map[*model.Job]persistence
-		p.PersistCredentials, byJob, p.VariablesInSinks, p.VariablesInCodeSinks = steps(ctx, ep.Status, gap)
-		for _, j := range ctx.Jobs {
-			for _, s := range j.Pools {
-				f := poolFact(s)
-				f.PersistCredentials = byJob[j].value(ep.Status)
-				p.Pools = append(p.Pools, f)
-			}
-		}
+		all, byJob, p.VariablesInSinks, p.VariablesInCodeSinks = steps(ctx, gap)
 		for _, s := range ctx.Environments {
 			if name, ok := environmentName(s.Value); ok {
 				p.Environments = append(p.Environments, EnvironmentFact{Name: name, File: s.File.Path, Line: s.Key.Line})
@@ -180,11 +175,24 @@ func pipelineFacts(ep engine.EntryPoint, ctx *model.Context, undecided []string)
 			}
 		}
 		p.Repositories = repositories(root, gap)
+		if ctx.Variables != nil {
+			p.YamlVariables = ctx.Variables.Unconditional()
+		}
 	}
 
 	p.Coverage.Reasons = sortedSet(p.Coverage.Reasons)
 	if p.Coverage.Status == engine.CoverageEvaluated && len(p.Coverage.Reasons) > 0 {
 		p.Coverage.Status = engine.CoveragePartial
+	}
+	if ctx != nil { // false needs the final coverage: any gap above makes the entry point Partial
+		p.PersistCredentials = all.value(p.Coverage.Status)
+		for _, j := range ctx.Jobs {
+			for _, s := range j.Pools {
+				f := poolFact(s)
+				f.PersistCredentials = byJob[j].value(p.Coverage.Status)
+				p.Pools = append(p.Pools, f)
+			}
+		}
 	}
 	slices.SortFunc(p.Pools, func(a, b PoolFact) int {
 		return cmp.Or(strings.Compare(a.File, b.File), cmp.Compare(a.Line, b.Line), strings.Compare(a.Kind, b.Kind))
@@ -203,7 +211,7 @@ func pipelineFacts(ep engine.EntryPoint, ctx *model.Context, undecided []string)
 		return cmp.Or(strings.Compare(a.Name, b.Name), strings.Compare(a.File, b.File), cmp.Compare(a.Line, b.Line))
 	})
 	p.Environments = slices.Compact(p.Environments)
-	p.Pools, p.Environments, p.Repositories = nonNil(p.Pools), nonNil(p.Environments), nonNil(p.Repositories)
+	p.Pools, p.Environments, p.Repositories, p.YamlVariables = nonNil(p.Pools), nonNil(p.Environments), nonNil(p.Repositories), nonNil(p.YamlVariables)
 	p.VariablesInSinks, p.VariablesInCodeSinks = sortedSet(p.VariablesInSinks), nonNil(sortedSet(p.VariablesInCodeSinks))
 	return p
 }
@@ -239,8 +247,7 @@ func mergePersist(a, b *bool) *bool {
 // steps reads the checkouts and sinks of every step reached from the entry point: whether
 // credentials persist in the entry point and in each job, and the variables in every sink
 // and in sinks a shell or interpreter parses.
-func steps(ctx *model.Context, status engine.Coverage, gap func(string)) (persist *bool, byJob map[*model.Job]persistence, names, code []string) {
-	var all persistence
+func steps(ctx *model.Context, gap func(string)) (all persistence, byJob map[*model.Job]persistence, names, code []string) {
 	byJob = map[*model.Job]persistence{}
 	for _, s := range ctx.Steps {
 		if rules.ChecksOut(s) {
@@ -265,7 +272,7 @@ func steps(ctx *model.Context, status engine.Coverage, gap func(string)) (persis
 		names = append(names, inCode...)
 		names = append(names, closure(argvRefs, s.Scope, gap)...)
 	}
-	return all.value(status), byJob, names, code
+	return all, byJob, names, code
 }
 
 // closure adds the variables that referenced variables reference, as the agent expands them

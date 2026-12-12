@@ -1,0 +1,79 @@
+{
+  "description": "Fifth review: inputs and variables from an expression are DynamicStructure, never clean; SSH@0 commands and PowerShellOnTargetMachines@3 InlineScript are sinks; a task outside the table with a reference in a code-like input is UnmodeledTask; System.PullRequest.SourceBranch and Build.SourceVersionMessage are not available at compile time (no finding); facts list yamlVariables (configuration, not the conditional flavor) and give persistCredentials null on an entry point the facts make Partial.",
+  "exitCode": 1,
+  "entryPoints": [
+    {
+      "path": "compile-time.yml",
+      "reasons": [],
+      "status": "Evaluated"
+    },
+    {
+      "path": "inputs-expression.yml",
+      "reasons": [
+        "DynamicStructure"
+      ],
+      "status": "Partial"
+    },
+    {
+      "path": "remote-shells.yml",
+      "reasons": [],
+      "status": "Evaluated"
+    },
+    {
+      "path": "undecided-checkout.yml",
+      "reasons": [],
+      "status": "Evaluated"
+    },
+    {
+      "path": "variables-expression.yml",
+      "reasons": [
+        "DynamicStructure"
+      ],
+      "status": "Partial"
+    }
+  ],
+  "findings": [
+    {
+      "column": 27,
+      "entryPoints": [
+        "remote-shells.yml"
+      ],
+      "file": "remote-shells.yml",
+      "key": "InlineScript:Build.SourceBranchName",
+      "line": 10,
+      "ruleId": "YML001",
+      "severity": "High",
+      "source": "Build.SourceBranchName",
+      "structuralPath": "steps[task#0]"
+    },
+    {
+      "column": 33,
+      "entryPoints": [
+        "remote-shells.yml"
+      ],
+      "file": "remote-shells.yml",
+      "key": "InlineScript:Build.SourceVersionMessage",
+      "line": 14,
+      "ruleId": "YML001",
+      "severity": "High",
+      "source": "Build.SourceVersionMessage",
+      "structuralPath": "steps[task#1]"
+    }
+  ],
+  "rules": {
+    "YML001": {
+      "reasons": [
+        "DynamicStructure",
+        "DynamicValue",
+        "UnmodeledTask"
+      ],
+      "status": "Partial"
+    },
+    "YML002": {
+      "reasons": [
+        "DynamicStructure"
+      ],
+      "status": "Partial"
+    }
+  }
+}

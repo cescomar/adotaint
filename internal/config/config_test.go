@@ -22,7 +22,7 @@ rules:
   disabled: [YML002]
   parameters:
     YML001:
-      untrustedVariables: [Build.SourceBranchName, Custom.Var]
+      untrustedVariables: [Build.SourceBranchName, Custom.Var, resources.pipeline.up-stream.sourceBranch]
   severity:
     YML001: Critical
 suppressions:
@@ -47,7 +47,7 @@ limits:
 		t.Errorf("disabled = %v", cfg.Disabled)
 	case cfg.EffectiveSeverity(yml001) != rules.Critical || cfg.EffectiveSeverity(yml002) != rules.Medium:
 		t.Errorf("severity = %v", cfg.Severity)
-	case !reflect.DeepEqual(cfg.EffectiveParameters(yml001)["untrustedVariables"], []string{"Build.SourceBranchName", "Custom.Var"}):
+	case !reflect.DeepEqual(cfg.EffectiveParameters(yml001)["untrustedVariables"], []string{"Build.SourceBranchName", "Custom.Var", "resources.pipeline.up-stream.sourceBranch"}):
 		t.Errorf("parameters = %v", cfg.EffectiveParameters(yml001))
 	case len(cfg.Suppressions) != 1 || !cfg.Suppressions[0].Expires.Equal(time.Date(2027, 3, 31, 0, 0, 0, 0, time.UTC)):
 		t.Errorf("suppressions = %+v", cfg.Suppressions)

@@ -42,6 +42,7 @@
         "Build.SourceBranchName",
         "Build.SourceVersionMessage"
       ],
+      "yamlVariables": [],
       "untrustedSinkFindings": 3,
       "untrustedCodeSinkFindings": 3,
       "repositories": [

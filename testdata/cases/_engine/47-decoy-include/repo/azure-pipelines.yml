@@ -1,0 +1,4 @@
+trigger: none
+
+steps:
+- bash: echo $(Build.SourceBranchName)

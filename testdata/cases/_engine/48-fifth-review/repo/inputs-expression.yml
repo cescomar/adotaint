@@ -1,0 +1,15 @@
+trigger: none
+
+parameters:
+- name: bashInputs
+  type: object
+  default:
+    targetType: inline
+    script: echo $(Build.SourceBranchName)
+
+pool:
+  vmImage: ubuntu-latest
+
+steps:
+- task: Bash@3
+  inputs: ${{ parameters.bashInputs }}

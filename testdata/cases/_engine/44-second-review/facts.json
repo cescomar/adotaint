@@ -45,6 +45,7 @@
       "variablesInCodeSinks": [
         "Build.SourceBranchName"
       ],
+      "yamlVariables": [],
       "untrustedSinkFindings": 1,
       "untrustedCodeSinkFindings": 1,
       "repositories": []
@@ -109,6 +110,24 @@
         "c9",
         "undefinedVariable"
       ],
+      "yamlVariables": [
+        "c1",
+        "c10",
+        "c11",
+        "c12",
+        "c13",
+        "c14",
+        "c15",
+        "c16",
+        "c2",
+        "c3",
+        "c4",
+        "c5",
+        "c6",
+        "c7",
+        "c8",
+        "c9"
+      ],
       "untrustedSinkFindings": 0,
       "untrustedCodeSinkFindings": 0,
       "repositories": []
@@ -137,6 +156,7 @@
       "persistCredentials": true,
       "variablesInSinks": [],
       "variablesInCodeSinks": [],
+      "yamlVariables": [],
       "untrustedSinkFindings": 0,
       "untrustedCodeSinkFindings": 0,
       "repositories": []
@@ -175,6 +195,7 @@
       "variablesInCodeSinks": [
         "Build.SourceVersionMessage"
       ],
+      "yamlVariables": [],
       "untrustedSinkFindings": 1,
       "untrustedCodeSinkFindings": 1,
       "repositories": []
@@ -212,6 +233,7 @@
       "persistCredentials": null,
       "variablesInSinks": [],
       "variablesInCodeSinks": [],
+      "yamlVariables": [],
       "untrustedSinkFindings": 0,
       "untrustedCodeSinkFindings": 0,
       "repositories": []
@@ -248,6 +270,10 @@
         "input",
         "src"
       ],
+      "yamlVariables": [
+        "input",
+        "src"
+      ],
       "untrustedSinkFindings": 1,
       "untrustedCodeSinkFindings": 1,
       "repositories": []
@@ -271,11 +297,11 @@
           "name": "linux",
           "file": "variables.yml",
           "line": 19,
-          "persistCredentials": false
+          "persistCredentials": null
         }
       ],
       "environments": [],
-      "persistCredentials": false,
+      "persistCredentials": null,
       "variablesInSinks": [
         "Build.RequestedFor",
         "Build.SourceBranchName",
@@ -291,6 +317,11 @@
         "mixed",
         "other",
         "picked"
+      ],
+      "yamlVariables": [
+        "formatted",
+        "mixed",
+        "other"
       ],
       "untrustedSinkFindings": 2,
       "untrustedCodeSinkFindings": 2,

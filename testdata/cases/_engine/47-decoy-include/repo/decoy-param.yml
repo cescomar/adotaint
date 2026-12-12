@@ -1,0 +1,6 @@
+# Not a pipeline: a parameter default naming the real pipeline, never inserted.
+parameters:
+- name: unused
+  type: stepList
+  default:
+  - template: azure-pipelines.yml

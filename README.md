@@ -70,7 +70,15 @@ baselineExpires: 2027-06-30   # after this day the baseline accepts nothing
 ## In Azure Pipelines
 
 Take the config and baseline from a trusted place (the target branch or a template
-repository), not from the pull request being scanned.
+repository), not from the pull request being scanned. As a pull request gate:
+
+- Run it as a **required build validation** on the target branch, from a pipeline whose YAML,
+  adotaint pin and config live outside the pull request (another repository, or a template
+  enforced by a Required template check), and scan the pull request's revision. A step in the
+  pull request's own YAML can be removed by that pull request.
+- Name the entry points in that trusted config (`entryPoints:`) instead of relying on
+  discovery: discovery classifies the files of the tree being scanned, which the pull request
+  controls.
 
 ```yaml
 steps:

@@ -84,6 +84,7 @@
         "persistCredentials": { "type": ["boolean", "null"] },
         "variablesInSinks": { "type": "array", "items": { "type": "string" } },
         "variablesInCodeSinks": { "type": "array", "items": { "type": "string" }, "description": "Since v0.3.0: the variablesInSinks that reach a sink a shell or interpreter parses (not only arguments split into argv without a shell)." },
+        "yamlVariables": { "type": "array", "items": { "type": "string" }, "description": "Since v0.5.0: names of variables the YAML defines at pipeline level (entry file and extends template, variable templates included) outside any conditional branch. Their value is fixed: a queue-time value cannot override them." },
         "untrustedSinkFindings": { "type": ["integer", "null"], "description": "Null when YML001 is disabled." },
         "untrustedCodeSinkFindings": { "type": ["integer", "null"], "description": "Since v0.3.0: the untrustedSinkFindings in a sink a shell or interpreter parses. Null when YML001 is disabled." },
         "repositories": {

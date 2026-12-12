@@ -221,8 +221,9 @@ func lineStarts(data []byte) []int {
 }
 
 // macroPattern is what the agent substitutes: $( then a name of letters, digits, '.', '_',
-// then ) (SPEC §7.3). Command substitution such as $(git rev-parse HEAD) does not match.
-var macroPattern = regexp.MustCompile(`\$\(([A-Za-z0-9_.]+)\)`)
+// '-' (resource aliases such as resources.pipeline.up-stream.sourceBranch), then ) (SPEC §7.3).
+// Command substitution such as $(git rev-parse HEAD) does not match.
+var macroPattern = regexp.MustCompile(`\$\(([A-Za-z0-9_.-]+)\)`)
 
 // expressionPattern is a template expression ${{ ... }}; Name is its inner text.
 var expressionPattern = regexp.MustCompile(`\$\{\{(.*?)\}\}`)

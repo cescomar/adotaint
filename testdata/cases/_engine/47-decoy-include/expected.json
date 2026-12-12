@@ -1,0 +1,52 @@
+{
+  "description": "Discovery cannot be steered by inclusion syntax: decoy-vars.yml (a variables list) and decoy-param.yml (a parameter default) name azure-pipelines.yml where Azure Pipelines never expands it, and decoy-pipeline.yml includes it as a variables template, which is DynamicStructure there. azure-pipelines.yml stays an entry point with its finding. steps/build.yml, expanded by the fully modeled other.yml, is a template.",
+  "exitCode": 1,
+  "entryPoints": [
+    {
+      "path": "azure-pipelines.yml",
+      "reasons": [],
+      "status": "Evaluated"
+    },
+    {
+      "path": "decoy-pipeline.yml",
+      "reasons": [
+        "DynamicStructure"
+      ],
+      "status": "Partial"
+    },
+    {
+      "path": "other.yml",
+      "reasons": [],
+      "status": "Evaluated"
+    }
+  ],
+  "findings": [
+    {
+      "column": 14,
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ],
+      "file": "azure-pipelines.yml",
+      "key": "InlineScript:Build.SourceBranchName",
+      "line": 4,
+      "ruleId": "YML001",
+      "severity": "High",
+      "source": "Build.SourceBranchName",
+      "structuralPath": "steps[bash#0]"
+    }
+  ],
+  "rules": {
+    "YML001": {
+      "reasons": [
+        "DynamicStructure"
+      ],
+      "status": "Partial"
+    },
+    "YML002": {
+      "reasons": [
+        "DynamicStructure"
+      ],
+      "status": "Partial"
+    }
+  }
+}

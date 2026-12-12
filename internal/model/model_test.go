@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	"go.yaml.in/yaml/v3"
+
 	"github.com/cescomar/adotaint/internal/source"
 )
 
@@ -239,5 +241,26 @@ func TestDiscoveryKeepsInclusionCycles(t *testing.T) {
 	}
 	if strings.Join(got, ",") != "a.yml,b.yml,c.yml,d.yml" {
 		t.Errorf("entry points %v, want the cycle and d.yml, not the template t.yml", got)
+	}
+}
+
+// A forwarding chain is followed for maxForwarding forwards; a longer one is unknown, never
+// "unbound" (which reads as a queue-time parameter, so clean).
+func TestResolveForwardingDepth(t *testing.T) {
+	chain := func(forwards int) *Binding {
+		b := &Binding{Node: &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: "$(Build.SourceBranchName)"}}
+		for range forwards {
+			b = &Binding{Node: &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: "${{ parameters.p }}"}, Params: map[string]*Binding{"p": b}}
+		}
+		return b
+	}
+	if b, deep := Resolve(chain(maxForwarding)); deep || b == nil || b.Node.Value != "$(Build.SourceBranchName)" {
+		t.Errorf("%d forwards: got %v, tooDeep %v", maxForwarding, b, deep)
+	}
+	if b, deep := Resolve(chain(maxForwarding + 1)); !deep || b != nil {
+		t.Errorf("%d forwards: got %v, tooDeep %v, want too deep", maxForwarding+1, b, deep)
+	}
+	if b, deep := Resolve(&Binding{Node: &yaml.Node{Kind: yaml.ScalarNode, Value: "${{ parameters.p }}"}}); deep || b != nil {
+		t.Errorf("unbound: got %v, tooDeep %v", b, deep)
 	}
 }

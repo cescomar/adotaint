@@ -57,6 +57,9 @@
         "Release.Region",
         "target"
       ],
+      "yamlVariables": [
+        "target"
+      ],
       "untrustedSinkFindings": 1,
       "untrustedCodeSinkFindings": 1,
       "repositories": [
@@ -120,6 +123,11 @@
         "b",
         "c"
       ],
+      "yamlVariables": [
+        "a",
+        "b",
+        "c"
+      ],
       "untrustedSinkFindings": 1,
       "untrustedCodeSinkFindings": 1,
       "repositories": []
@@ -150,13 +158,14 @@
           "name": null,
           "file": "templates/release-template.yml",
           "line": 22,
-          "persistCredentials": false
+          "persistCredentials": null
         }
       ],
       "environments": [],
       "persistCredentials": null,
       "variablesInSinks": [],
       "variablesInCodeSinks": [],
+      "yamlVariables": [],
       "untrustedSinkFindings": 0,
       "untrustedCodeSinkFindings": 0,
       "repositories": []

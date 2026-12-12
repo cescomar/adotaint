@@ -38,6 +38,7 @@
       "variablesInCodeSinks": [
         "Build.SourceBranchName"
       ],
+      "yamlVariables": [],
       "untrustedSinkFindings": 1,
       "untrustedCodeSinkFindings": 1,
       "repositories": []
@@ -73,6 +74,7 @@
       "persistCredentials": true,
       "variablesInSinks": [],
       "variablesInCodeSinks": [],
+      "yamlVariables": [],
       "untrustedSinkFindings": 0,
       "untrustedCodeSinkFindings": 0,
       "repositories": []
@@ -105,6 +107,7 @@
       "variablesInCodeSinks": [
         "Build.SourceVersionMessage"
       ],
+      "yamlVariables": [],
       "untrustedSinkFindings": 1,
       "untrustedCodeSinkFindings": 1,
       "repositories": []
@@ -143,6 +146,12 @@
         "config",
         "literal"
       ],
+      "yamlVariables": [
+        "chosen",
+        "config",
+        "literal",
+        "source"
+      ],
       "untrustedSinkFindings": 1,
       "untrustedCodeSinkFindings": 1,
       "repositories": []
@@ -171,6 +180,7 @@
       "persistCredentials": null,
       "variablesInSinks": [],
       "variablesInCodeSinks": [],
+      "yamlVariables": [],
       "untrustedSinkFindings": 0,
       "untrustedCodeSinkFindings": 0,
       "repositories": []
@@ -194,13 +204,14 @@
           "name": null,
           "file": "task-expression.yml",
           "line": 8,
-          "persistCredentials": false
+          "persistCredentials": null
         }
       ],
       "environments": [],
-      "persistCredentials": false,
+      "persistCredentials": null,
       "variablesInSinks": [],
       "variablesInCodeSinks": [],
+      "yamlVariables": [],
       "untrustedSinkFindings": 0,
       "untrustedCodeSinkFindings": 0,
       "repositories": []

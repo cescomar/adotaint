@@ -1,0 +1,8 @@
+trigger: none
+
+# Includes the real pipeline as a variables template: its steps are not expanded here.
+variables:
+- template: azure-pipelines.yml
+
+steps:
+- bash: echo ok

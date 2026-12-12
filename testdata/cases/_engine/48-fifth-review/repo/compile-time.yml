@@ -1,0 +1,14 @@
+trigger: none
+
+variables:
+  configuration: Release
+  ${{ if eq(variables['Build.Reason'], 'Manual') }}:
+    flavor: debug
+
+pool:
+  vmImage: ubuntu-latest
+
+steps:
+# Not available in templates: these expand to empty text.
+- bash: echo ${{ variables['System.PullRequest.SourceBranch'] }} ${{ variables['Build.SourceVersionMessage'] }}
+- bash: dotnet build -c $(configuration) $(flavor)

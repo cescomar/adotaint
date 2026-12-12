@@ -1,9 +1,42 @@
 {
-  "description": "Templates that include each other: the cycle is detected on the inclusion stack, expansion stops, entry point and rules Partial. Discovery classifies a.yml and b.yml as templates.",
-  "entryPoints": [ { "path": "azure-pipelines.yml", "status": "Partial", "reasons": [ "TemplateCycle" ] } ],
+  "description": "Templates that include each other: the cycle is detected on the inclusion stack, expansion stops, entry point and rules Partial. a.yml and b.yml look like pipelines and no fully modeled entry point expands them, so discovery keeps them as entry points too (a partial traversal never proves one redundant).",
+  "exitCode": 2,
+  "entryPoints": [
+    {
+      "path": "azure-pipelines.yml",
+      "reasons": [
+        "TemplateCycle"
+      ],
+      "status": "Partial"
+    },
+    {
+      "path": "templates/a.yml",
+      "reasons": [
+        "TemplateCycle"
+      ],
+      "status": "Partial"
+    },
+    {
+      "path": "templates/b.yml",
+      "reasons": [
+        "TemplateCycle"
+      ],
+      "status": "Partial"
+    }
+  ],
+  "findings": [],
   "rules": {
-    "YML001": { "status": "Partial", "reasons": [ "TemplateCycle" ] },
-    "YML002": { "status": "Partial", "reasons": [ "TemplateCycle" ] }
-  },
-  "findings": []
+    "YML001": {
+      "reasons": [
+        "TemplateCycle"
+      ],
+      "status": "Partial"
+    },
+    "YML002": {
+      "reasons": [
+        "TemplateCycle"
+      ],
+      "status": "Partial"
+    }
+  }
 }

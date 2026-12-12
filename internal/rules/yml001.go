@@ -9,8 +9,9 @@ import (
 	"github.com/cescomar/adotaint/internal/yamlx"
 )
 
-// macroName is what the agent accepts between $( and ): letters, digits, '.', '_' (SPEC §7.3).
-var macroName = regexp.MustCompile(`^[A-Za-z0-9_.]+$`)
+// macroName is what the agent accepts between $( and ): letters, digits, '.', '_', '-'
+// (SPEC §7.3).
+var macroName = regexp.MustCompile(`^[A-Za-z0-9_.-]+$`)
 
 var yml001 = Rule{
 	Test:      testYML001,
@@ -47,7 +48,7 @@ var yml001 = Rule{
 		seen := map[string]bool{}
 		for _, name := range names {
 			if !macroName.MatchString(name) {
-				problems = append(problems, fmt.Sprintf("untrustedVariables: %q is not a variable name (letters, digits, '.', '_')", name))
+				problems = append(problems, fmt.Sprintf("untrustedVariables: %q is not a variable name (letters, digits, '.', '_', '-')", name))
 			}
 			if seen[strings.ToLower(name)] {
 				problems = append(problems, fmt.Sprintf("untrustedVariables: %q is listed twice (names are case-insensitive)", name))
@@ -67,6 +68,14 @@ var untrustedReasons = map[string]string{
 	"build.sourceversionmessage":             "commit message",
 	"build.sourceversionauthor":              "commit author name",
 	"build.requestedfor":                     "display name of whoever pushed or queued",
+}
+
+// runtimeOnly are default sources that Microsoft documents as not available in templates:
+// ${{ variables['X'] }} expands to empty text, so only their $(X) macros are findings.
+var runtimeOnly = map[string]bool{
+	"system.pullrequest.sourcebranch":        true,
+	"system.pullrequest.sourcerepositoryuri": true,
+	"build.sourceversionmessage":             true,
 }
 
 // maxPropagation bounds the search for longer chains, which v1 reports as unknown.
@@ -114,7 +123,11 @@ func testYML001(run *model.Run, params map[string]any) Output {
 				for _, expr := range step.File.Expressions(sk.node) {
 					switch p, v := paramExpr.FindStringSubmatch(expr.Name), varExpr.FindStringSubmatch(expr.Name); {
 					case p != nil:
-						b := model.Resolve(step.Params[p[1]])
+						b, tooDeep := model.Resolve(step.Params[p[1]])
+						if tooDeep {
+							out.Unknowns = append(out.Unknowns, "PropagationDepth")
+							continue
+						}
 						if b == nil {
 							continue // a queue-time parameter without default: YML003, not a predefined variable
 						}
@@ -137,7 +150,7 @@ func testYML001(run *model.Run, params map[string]any) Output {
 							}
 							continue
 						}
-						if _, ok := untrusted[strings.ToLower(name)]; ok { // predefined, available at compile time
+						if _, ok := untrusted[strings.ToLower(name)]; ok && !runtimeOnly[strings.ToLower(name)] { // predefined, available at compile time
 							report(ctx.Entry, step, sk, here, expr, name)
 						}
 					default:

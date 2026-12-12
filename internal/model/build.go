@@ -115,85 +115,40 @@ func (b *Builder) BuildExplicit(entries []string) (*Run, error) {
 	return run, nil
 }
 
-// BuildDiscovered finds entry points (SPEC §5.3) and models them.
+// BuildDiscovered finds entry points (SPEC §5.3) and models them. Every candidate is modeled;
+// one that another, fully modeled entry point expands is then a template of it (dropReached).
+// Inclusion syntax alone never drops a candidate: a file that names a pipeline where Azure
+// Pipelines never expands it (another tool's YAML, a parameter default) would hide it.
 func (b *Builder) BuildDiscovered(exclude []string) *Run {
 	run := &Run{Source: "Discovered"}
 	files, incomplete := b.root.Discover(exclude)
 	if incomplete {
 		run.RunGaps = append(run.RunGaps, ReasonDiscoveryIncomplete)
 	}
-	edges := map[string][]string{} // file -> files of the scanned repository it includes
-	var candidates []string
 	for _, p := range files {
 		f, reason := b.load(p, "")
 		switch {
+		case reason == "" && looksLikePipeline(f.Root):
+			b.model(run, p)
 		case reason == "":
 		case reason == yamlx.ReasonUnsupportedYaml && f != nil && f.Root != nil && !f.MultiDoc && looksLikePipeline(f.Root):
 			// Looks like a pipeline but uses YAML Azure Pipelines rejects: report it, never ignore it.
-			candidates = append(candidates, p)
-			continue
+			b.model(run, p)
 		case reason == yamlx.ReasonUnsupportedYaml:
-			continue // invalid YAML or several documents: not a pipeline
+			// invalid YAML or several documents: not a pipeline
 		default:
 			run.RunGaps = append(run.RunGaps, ReasonDiscoveryIncomplete) // unreadable or over a limit: may be a pipeline
-			continue
-		}
-		if f.Root == nil {
-			continue
-		}
-		for _, ref := range templateRefs(f.Root) {
-			if target, alias, kind := b.resolveTemplate(p, "", ref); kind == "" && alias == "" && target != p {
-				edges[p] = append(edges[p], target)
-			}
-		}
-		if looksLikePipeline(f.Root) {
-			candidates = append(candidates, p)
-		}
-	}
-	reach := closureOf(edges)
-	for _, p := range candidates {
-		if !includedOnly(p, reach) {
-			b.model(run, p)
 		}
 	}
 	dropReached(run)
 	return run
 }
 
-// closureOf returns, for every file, the files it reaches through literal includes.
-func closureOf(edges map[string][]string) map[string]map[string]bool {
-	reach := map[string]map[string]bool{}
-	for from := range edges {
-		seen := map[string]bool{}
-		stack := slices.Clone(edges[from])
-		for len(stack) > 0 {
-			p := stack[len(stack)-1]
-			stack = stack[:len(stack)-1]
-			if !seen[p] {
-				seen[p] = true
-				stack = append(stack, edges[p]...)
-			}
-		}
-		reach[from] = seen
-	}
-	return reach
-}
-
-// includedOnly: another file reaches p and p does not reach it back, so p is a template of
-// it. Files on an inclusion cycle reach each other and stay entry points.
-func includedOnly(p string, reach map[string]map[string]bool) bool {
-	for q, r := range reach {
-		if q != p && r[p] && !reach[p][q] {
-			return true
-		}
-	}
-	return false
-}
-
-// dropReached removes discovered entry points that another entry point reaches as a template
-// through @self from a mapped checkout, which the literal include graph cannot see. Only an
-// entry point that was fully modeled (Evaluated, so its reached files are complete) and is
-// kept itself can make another redundant, and never one that reaches it back.
+// dropReached removes discovered entry points that another entry point expands as a
+// template, in the scanned repository or through @self from a mapped checkout. Only an entry
+// point that was fully modeled (Evaluated, so every file it reached was expanded as what it
+// includes) and is kept itself can make another redundant, and never one that reaches it back
+// (an inclusion cycle).
 func dropReached(run *Run) {
 	drop := map[string]bool{}
 	for changed := true; changed; {
@@ -235,53 +190,6 @@ func looksLikePipeline(root *yaml.Node) bool {
 	}
 	return found
 }
-
-// templateRefs collects the literal `template:` values a file includes where Azure Pipelines
-// reads them (SPEC §6.4): a list item (stages, jobs, steps, variables, also inside template
-// parameters) or `extends:`, through `${{ }}` keys, below the top-level keys a pipeline or
-// template has. A `template:` key anywhere else (another tool's YAML, even in a list) includes
-// nothing, so it cannot hide a pipeline from discovery.
-func templateRefs(root *yaml.Node) []string {
-	var refs []string
-	var walk func(n *yaml.Node, includes bool)
-	walk = func(n *yaml.Node, includes bool) {
-		switch n.Kind {
-		case yaml.SequenceNode:
-			for _, c := range n.Content {
-				walk(c, true)
-			}
-		case yaml.MappingNode:
-			for i := 0; i+1 < len(n.Content); i += 2 {
-				k, v := n.Content[i], n.Content[i+1]
-				if s, ok := yamlx.Scalar(v); ok && includes && k.Value == "template" {
-					refs = append(refs, s)
-					continue
-				}
-				walk(v, k.Value == "extends" || includes && strings.HasPrefix(k.Value, "${{"))
-			}
-		}
-	}
-	var top func(m *yaml.Node)
-	top = func(m *yaml.Node) {
-		if m == nil || m.Kind != yaml.MappingNode {
-			return
-		}
-		for i := 0; i+1 < len(m.Content); i += 2 {
-			k, v := m.Content[i].Value, m.Content[i+1]
-			switch {
-			case strings.HasPrefix(k, "${{"):
-				top(v)
-			case slices.Contains(templateKeys, k):
-				walk(v, k == "extends")
-			}
-		}
-	}
-	top(root)
-	return refs
-}
-
-// templateKeys are the top-level keys under which a pipeline or template includes others.
-var templateKeys = []string{"stages", "jobs", "steps", "variables", "parameters", "extends"}
 
 // resolveTemplate resolves a template reference from the including file (SPEC §6.4). kind is
 // "" for a readable location, else the reason it is not read. `path@alias` is read from the

@@ -70,6 +70,24 @@
         "c8",
         "c9"
       ],
+      "yamlVariables": [
+        "c1",
+        "c10",
+        "c11",
+        "c12",
+        "c13",
+        "c14",
+        "c15",
+        "c16",
+        "c2",
+        "c3",
+        "c4",
+        "c5",
+        "c6",
+        "c7",
+        "c8",
+        "c9"
+      ],
       "untrustedSinkFindings": 1,
       "untrustedCodeSinkFindings": 1,
       "repositories": []
@@ -93,11 +111,11 @@
           "name": null,
           "file": "chain17.yml",
           "line": 22,
-          "persistCredentials": false
+          "persistCredentials": null
         }
       ],
       "environments": [],
-      "persistCredentials": false,
+      "persistCredentials": null,
       "variablesInSinks": [
         "d1",
         "d10",
@@ -118,6 +136,25 @@
         "d9"
       ],
       "variablesInCodeSinks": [
+        "d1",
+        "d10",
+        "d11",
+        "d12",
+        "d13",
+        "d14",
+        "d15",
+        "d16",
+        "d17",
+        "d2",
+        "d3",
+        "d4",
+        "d5",
+        "d6",
+        "d7",
+        "d8",
+        "d9"
+      ],
+      "yamlVariables": [
         "d1",
         "d10",
         "d11",
@@ -177,6 +214,7 @@
       "persistCredentials": true,
       "variablesInSinks": [],
       "variablesInCodeSinks": [],
+      "yamlVariables": [],
       "untrustedSinkFindings": 0,
       "untrustedCodeSinkFindings": 0,
       "repositories": []
@@ -207,6 +245,7 @@
         "Build.SourceBranchName"
       ],
       "variablesInCodeSinks": [],
+      "yamlVariables": [],
       "untrustedSinkFindings": 1,
       "untrustedCodeSinkFindings": 0,
       "repositories": []
@@ -239,6 +278,7 @@
       "variablesInCodeSinks": [
         "Build.SourceBranchName"
       ],
+      "yamlVariables": [],
       "untrustedSinkFindings": 1,
       "untrustedCodeSinkFindings": 1,
       "repositories": []
@@ -262,11 +302,11 @@
           "name": null,
           "file": "runtime.yml",
           "line": 8,
-          "persistCredentials": false
+          "persistCredentials": null
         }
       ],
       "environments": [],
-      "persistCredentials": false,
+      "persistCredentials": null,
       "variablesInSinks": [
         "Build.SourceBranch",
         "branch",
@@ -275,6 +315,11 @@
       ],
       "variablesInCodeSinks": [
         "Build.SourceBranch",
+        "branch",
+        "fromJob",
+        "isMain"
+      ],
+      "yamlVariables": [
         "branch",
         "fromJob",
         "isMain"
@@ -307,6 +352,7 @@
       "persistCredentials": true,
       "variablesInSinks": [],
       "variablesInCodeSinks": [],
+      "yamlVariables": [],
       "untrustedSinkFindings": 0,
       "untrustedCodeSinkFindings": 0,
       "repositories": []
@@ -342,6 +388,7 @@
       "persistCredentials": true,
       "variablesInSinks": [],
       "variablesInCodeSinks": [],
+      "yamlVariables": [],
       "untrustedSinkFindings": 0,
       "untrustedCodeSinkFindings": 0,
       "repositories": []
@@ -382,6 +429,7 @@
       "variablesInCodeSinks": [
         "Build.SourceVersionMessage"
       ],
+      "yamlVariables": [],
       "untrustedSinkFindings": 1,
       "untrustedCodeSinkFindings": 1,
       "repositories": []

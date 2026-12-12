@@ -1,0 +1,107 @@
+{
+  "tool": "adotaint",
+  "kind": "PipelineFacts",
+  "schemaVersion": 1,
+  "repository": {
+    "provider": null,
+    "projectId": null,
+    "repositoryId": null,
+    "revision": null
+  },
+  "entryPointSource": "Discovered",
+  "pipelines": [
+    {
+      "entryPoint": "azure-pipelines.yml",
+      "coverage": {
+        "status": "Evaluated",
+        "reasons": []
+      },
+      "triggers": {
+        "ci": "None",
+        "pr": "Default",
+        "schedules": "Absent"
+      },
+      "pools": [
+        {
+          "kind": "Default",
+          "name": null,
+          "file": "azure-pipelines.yml",
+          "line": 3,
+          "persistCredentials": false
+        }
+      ],
+      "environments": [],
+      "persistCredentials": false,
+      "variablesInSinks": [
+        "Build.SourceBranchName"
+      ],
+      "variablesInCodeSinks": [
+        "Build.SourceBranchName"
+      ],
+      "yamlVariables": [],
+      "untrustedSinkFindings": 1,
+      "untrustedCodeSinkFindings": 1,
+      "repositories": []
+    },
+    {
+      "entryPoint": "decoy-pipeline.yml",
+      "coverage": {
+        "status": "Partial",
+        "reasons": [
+          "DynamicStructure"
+        ]
+      },
+      "triggers": {
+        "ci": "None",
+        "pr": "Default",
+        "schedules": "Absent"
+      },
+      "pools": [
+        {
+          "kind": "Default",
+          "name": null,
+          "file": "decoy-pipeline.yml",
+          "line": 7,
+          "persistCredentials": null
+        }
+      ],
+      "environments": [],
+      "persistCredentials": null,
+      "variablesInSinks": [],
+      "variablesInCodeSinks": [],
+      "yamlVariables": [],
+      "untrustedSinkFindings": 0,
+      "untrustedCodeSinkFindings": 0,
+      "repositories": []
+    },
+    {
+      "entryPoint": "other.yml",
+      "coverage": {
+        "status": "Evaluated",
+        "reasons": []
+      },
+      "triggers": {
+        "ci": "None",
+        "pr": "Default",
+        "schedules": "Absent"
+      },
+      "pools": [
+        {
+          "kind": "Default",
+          "name": null,
+          "file": "other.yml",
+          "line": 3,
+          "persistCredentials": false
+        }
+      ],
+      "environments": [],
+      "persistCredentials": false,
+      "variablesInSinks": [],
+      "variablesInCodeSinks": [],
+      "yamlVariables": [],
+      "untrustedSinkFindings": 0,
+      "untrustedCodeSinkFindings": 0,
+      "repositories": []
+    }
+  ]
+}

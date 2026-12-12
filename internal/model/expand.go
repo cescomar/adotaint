@@ -52,6 +52,7 @@ func (e *expander) useFile(f *yamlx.File) {
 // are not known), variables, then extends or stages/jobs/steps.
 func (e *expander) pipeline(f *yamlx.File) {
 	scope := newScope(nil)
+	e.ctx.Variables = scope
 	fr := frame{file: f, scope: scope}
 	fr.params = e.bind(fr, f, nil, "")
 	e.each(fr, f.Root, "variables", func(_, vars *yaml.Node, seg string) { e.variables(fr, vars, scope, seg != "") })
@@ -278,8 +279,8 @@ func (e *expander) include(fr frame, ref string, args *yaml.Node, argsPath strin
 func (e *expander) bind(caller frame, tf *yamlx.File, args *yaml.Node, argsPath string) map[string]*Binding {
 	out := map[string]*Binding{}
 	decl, _ := yamlx.Get(tf.Root, "parameters")
-	if decl == nil {
-		return out
+	if decl == nil || !e.mapping(args) {
+		return out // no declared parameters, or arguments from an expression: none are known
 	}
 	declare := func(name string, def *yaml.Node, defPath string) {
 		if arg, _ := yamlx.Get(args, name); arg != nil {
@@ -349,7 +350,7 @@ func (e *expander) list(fr frame, seq *yaml.Node, kind, prefix string) {
 				for k, v := range fr.loops {
 					inner.loops[k] = v
 				}
-				inner.loops[loop[1]] = Resolve(fr.params[loop[2]])
+				inner.loops[loop[1]], _ = Resolve(fr.params[loop[2]]) // too deep: unbound, the body's insertions are gaps
 			}
 			itemPath := prefix + kind + "[" + next(m[1]) + "]"
 			e.conds = append(e.conds, &Conditional{File: fr.file.Path, Line: key.Line})
@@ -396,7 +397,7 @@ func (e *expander) insert(fr frame, item *yaml.Node, kind string) {
 	}
 	var b *Binding
 	if strings.Contains(item.Value, "parameters.") {
-		b = Resolve(fr.params[m[1]])
+		b, _ = Resolve(fr.params[m[1]]) // too deep: unbound, a gap below
 	} else if loop, ok := fr.loops[m[1]]; ok {
 		b = loop
 	}
@@ -623,6 +624,9 @@ func (e *expander) step(fr frame, item *yaml.Node, prefix string, next func(stri
 		}
 		s.Inputs = map[string]*Input{}
 		for _, in := range s.All("inputs") {
+			if !e.mapping(in.Value) {
+				continue
+			}
 			pairs, dynamic := yamlx.Entries(in.Value)
 			if dynamic {
 				e.gap(ReasonDynamicStructure)
@@ -689,11 +693,30 @@ func (e *expander) variables(fr frame, n *yaml.Node, scope *Scope, conditional b
 			if ref, ok := yamlx.Scalar(firstValue(item, "template")); ok {
 				args, _ := yamlx.Get(item, "parameters")
 				e.include(fr, ref, args, "variables", func(tf frame, root *yaml.Node) {
+					for _, k := range []string{"stages", "jobs", "steps", "extends"} {
+						if v, _ := yamlx.Get(root, k); v != nil {
+							e.gap(ReasonDynamicStructure) // not a variables template: its content is not expanded here
+							return
+						}
+					}
 					e.each(tf, root, "variables", func(_, vars *yaml.Node, seg string) { e.variables(tf, vars, scope, conditional || seg != "") })
 				})
 			}
 		}
+	default:
+		e.mapping(n) // an expression where definitions must be: never clean
 	}
+}
+
+// mapping reports whether n can be read as a mapping (absent or null is an empty one). Any
+// other shape, such as an expression for task inputs, variables or template arguments
+// (`inputs: ${{ parameters.x }}`), is DynamicStructure: what it holds is not modeled.
+func (e *expander) mapping(n *yaml.Node) bool {
+	if n == nil || n.Kind == yaml.MappingNode || n.Kind == yaml.ScalarNode && n.Tag == "!!null" {
+		return true
+	}
+	e.gap(ReasonDynamicStructure)
+	return false
 }
 
 func scalarOrNil(n *yaml.Node) *yaml.Node {

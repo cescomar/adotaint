@@ -80,6 +80,7 @@
       "persistCredentials": false,
       "variablesInSinks": [],
       "variablesInCodeSinks": [],
+      "yamlVariables": [],
       "untrustedSinkFindings": 0,
       "untrustedCodeSinkFindings": 0,
       "repositories": []
@@ -108,6 +109,7 @@
       "persistCredentials": false,
       "variablesInSinks": [],
       "variablesInCodeSinks": [],
+      "yamlVariables": [],
       "untrustedSinkFindings": 0,
       "untrustedCodeSinkFindings": 0,
       "repositories": []
@@ -140,6 +142,7 @@
       "variablesInCodeSinks": [
         "Build.SourceBranchName"
       ],
+      "yamlVariables": [],
       "untrustedSinkFindings": 1,
       "untrustedCodeSinkFindings": 1,
       "repositories": []
@@ -163,11 +166,11 @@
           "name": null,
           "file": "vars.yml",
           "line": 30,
-          "persistCredentials": false
+          "persistCredentials": null
         }
       ],
       "environments": [],
-      "persistCredentials": false,
+      "persistCredentials": null,
       "variablesInSinks": [
         "Build.SourceBranchName",
         "Build.SourceVersionMessage",
@@ -205,6 +208,28 @@
         "v15",
         "v16",
         "v17",
+        "v2",
+        "v3",
+        "v4",
+        "v5",
+        "v6",
+        "v7",
+        "v8",
+        "v9"
+      ],
+      "yamlVariables": [
+        "input",
+        "payload",
+        "v1",
+        "v10",
+        "v11",
+        "v12",
+        "v13",
+        "v14",
+        "v15",
+        "v16",
+        "v17",
+        "v18",
         "v2",
         "v3",
         "v4",

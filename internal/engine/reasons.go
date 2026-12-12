@@ -24,6 +24,7 @@ const (
 	ReasonTemplateCycle          = "TemplateCycle"
 	ReasonTemplateNotFound       = "TemplateNotFound"
 	ReasonUnknownTaskVersion     = "UnknownTaskVersion"
+	ReasonUnmodeledTask          = "UnmodeledTask"
 	ReasonUnreadable             = "Unreadable"
 	ReasonUnresolvedTemplatePath = "UnresolvedTemplatePath"
 	ReasonUnsupportedYaml        = "UnsupportedYaml"
@@ -37,7 +38,7 @@ func init() {
 		ReasonExternalTemplate, ReasonLimitDepth, ReasonLimitFileCount, ReasonLimitFileSize,
 		ReasonLimitInclusions, ReasonLimitNodes, ReasonLimitTotalBytes, ReasonLinkNotFollowed,
 		ReasonNoEntryPoints, ReasonPathOutsideRoot, ReasonPropagationDepth, ReasonTemplateCycle,
-		ReasonTemplateNotFound, ReasonUnknownTaskVersion, ReasonUnreadable,
+		ReasonTemplateNotFound, ReasonUnknownTaskVersion, ReasonUnmodeledTask, ReasonUnreadable,
 		ReasonUnresolvedTemplatePath, ReasonUnsupportedYaml,
 	} {
 		knownReasons[r] = true

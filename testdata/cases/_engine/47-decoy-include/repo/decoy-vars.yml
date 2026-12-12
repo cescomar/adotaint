@@ -1,0 +1,3 @@
+# Not a pipeline: a variables list naming the real pipeline.
+variables:
+- template: azure-pipelines.yml
