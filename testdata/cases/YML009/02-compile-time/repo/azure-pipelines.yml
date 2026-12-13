@@ -1,0 +1,19 @@
+trigger: none
+
+resources:
+  pipelines:
+  - pipeline: upstream
+    source: CI
+
+variables:
+  label: $(Build.SourceBranchName)
+
+name: ${{ variables.label }}
+
+steps:
+- bash: echo "${{ variables['resources.pipeline.upstream.sourceBranch'] }}"
+- bash: |
+    token="${{ variables['System.AccessToken'] }}"
+- bash: echo "##vso[task.setvariable variable=copy]$SYSTEM_ACCESSTOKEN"
+- bash: echo $(copy)
+- bash: echo $(Build.BuildNumber)

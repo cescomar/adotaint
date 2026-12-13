@@ -1,0 +1,69 @@
+trigger: none
+
+variables:
+- name: pipelineLevel
+  value: fixed
+
+jobs:
+- job: shadowed
+  variables:
+    TARGET: approved
+  steps:
+  - bash: echo "$(TARGET) $(pipelineLevel) $(fromSettings)"
+- job: conditional
+  variables:
+    ${{ if eq(variables['Build.Reason'], 'Manual') }}:
+      maybe: set
+  steps:
+  - bash: echo "$(maybe)"
+- job: grouped
+  variables:
+  - group: shared
+  steps:
+  - bash: echo "$(fromGroup)"
+- job: argv
+  steps:
+  - task: PythonScript@0
+    inputs:
+      scriptSource: filePath
+      scriptPath: a.py
+      arguments: $(argOnly)
+- job: matrix
+  strategy:
+    matrix:
+      linux:
+        flavor: vanilla
+      windows:
+        flavor: chocolate
+  steps:
+  - bash: echo $(flavor)
+- job: templated
+  variables:
+  - template: vars.yml
+    parameters:
+      key: fromTemplateName
+  steps:
+  - bash: echo $(fromTemplateName)
+- job: missing
+  variables:
+  - template: missing.yml
+  steps:
+  - bash: echo $(fromMissing)
+- job: conditionalMatrix
+  strategy:
+    ${{ if eq(variables['Build.Reason'], 'Manual') }}:
+      matrix:
+        one:
+          leg: vanilla
+    ${{ else }}:
+      matrix:
+        two:
+          leg: chocolate
+  steps:
+  - bash: echo $(leg)
+- job: eachItem
+  variables:
+  - ${{ each item in parameters.defs }}:
+    - ${{ item }}
+  steps:
+  - bash: echo $(fromEach)

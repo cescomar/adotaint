@@ -243,6 +243,10 @@ func (f *File) Macros(n *yaml.Node) []Ref { return f.locate(n, macroPattern) }
 // The text is for rule logic only and must never be written to an output.
 func (f *File) Expressions(n *yaml.Node) []Ref { return f.locate(n, expressionPattern) }
 
+// Find returns the matches of re in a scalar, Name being its first group (see locate for
+// positions). The text is for rule logic only and must never be written to an output.
+func (f *File) Find(n *yaml.Node, re *regexp.Regexp) []Ref { return f.locate(n, re) }
+
 // locate finds re in a scalar's value and places each match at its own position in the
 // source: the literal text is searched inside the scalar's source span, in order. A block
 // scalar's span starts on the line after its indicator, so a comment on the indicator line is

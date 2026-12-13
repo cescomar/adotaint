@@ -78,9 +78,6 @@ var runtimeOnly = map[string]bool{
 	"build.sourceversionmessage":             true,
 }
 
-// maxPropagation bounds the search for longer chains, which v1 reports as unknown.
-const maxPropagation = 16
-
 var (
 	paramExpr = regexp.MustCompile(`^\s*parameters\.([A-Za-z0-9_]+)\s*$`)
 	varExpr   = regexp.MustCompile(`^\s*variables(?:\[\s*'([A-Za-z0-9_.]+)'\s*\]|\.([A-Za-z0-9_]+))\s*$`)
@@ -98,135 +95,9 @@ func testYML001(run *model.Run, params map[string]any) Output {
 		untrusted[strings.ToLower(name)] = name
 	}
 	var out Output
-	report := func(entry string, step *model.Step, sk sink, at place, ref yamlx.Ref, name string) {
-		source, via, depth, dynamic := trace(name, step.Scope, untrusted)
-		switch {
-		case source != "": // a concrete route to a source, however many variables it crosses
-			out.Findings = append(out.Findings, yml001Finding(entry, step, sk, at, ref, source, via))
-		case depth > maxPropagation:
-			out.Unknowns = append(out.Unknowns, "PropagationDepth")
-		case dynamic:
-			out.Unknowns = append(out.Unknowns, "DynamicValue")
-		}
-	}
-	for _, ctx := range run.Contexts {
-		for _, step := range ctx.Steps {
-			sinks, unknowns := stepSinks(step)
-			out.Unknowns = append(out.Unknowns, unknowns...)
-			here := place{step.File, step.Path}
-			for _, sk := range sinks {
-				for _, ref := range step.File.Macros(sk.node) {
-					report(ctx.Entry, step, sk, here, ref, ref.Name)
-				}
-				// Template expressions are replaced before the job runs: whatever they insert
-				// is then macro-expanded in the script (SPEC §6.3).
-				for _, expr := range step.File.Expressions(sk.node) {
-					switch p, v := paramExpr.FindStringSubmatch(expr.Name), varExpr.FindStringSubmatch(expr.Name); {
-					case p != nil:
-						b, tooDeep := model.Resolve(step.Params[p[1]])
-						if tooDeep {
-							out.Unknowns = append(out.Unknowns, "PropagationDepth")
-							continue
-						}
-						if b == nil {
-							continue // a queue-time parameter without default: YML003, not a predefined variable
-						}
-						value, ok := yamlx.Scalar(b.Node)
-						if !ok || strings.Contains(value, "${{") {
-							out.Unknowns = append(out.Unknowns, "DynamicValue")
-							continue
-						}
-						for _, ref := range b.File.Macros(b.Node) {
-							report(ctx.Entry, step, sk, place{b.File, b.Path}, ref, ref.Name)
-						}
-					case v != nil:
-						name := v[1] + v[2]
-						if variable := step.Scope.Lookup(name); variable != nil {
-							for _, alt := range variable.All() {
-								if alt.Value == nil || yamlx.IsExpression(alt.Value.Value) {
-									out.Unknowns = append(out.Unknowns, "DynamicValue")
-									break
-								}
-							}
-							continue
-						}
-						if _, ok := untrusted[strings.ToLower(name)]; ok && !runtimeOnly[strings.ToLower(name)] { // predefined, available at compile time
-							report(ctx.Entry, step, sk, here, expr, name)
-						}
-					default:
-						out.Unknowns = append(out.Unknowns, "DynamicValue")
-					}
-				}
-			}
-		}
-	}
+	out.Unknowns = scanSources(run, func(ctx *model.Context) sources { return pipelineSources(ctx, untrusted) },
+		func(h hit) { out.Findings = append(out.Findings, yml001Finding(h)) })
 	return out
-}
-
-// trace follows a referenced name to an untrusted source: depth 1 is the source itself,
-// 2 one variable in between (reported), more is beyond v1 (unknown); 0 is not untrusted.
-// A name in untrustedVariables is a source even if the pipeline defines a variable with the
-// same name: whether such a definition can override the predefined value is unverified, and
-// a false negative is worse than a false positive here. Variables are expanded recursively
-// at job start with the job's variables; ${{ variables.X }} was replaced earlier, where the
-// variable was declared. Every value a conditionally defined variable may have is followed,
-// breadth first, so the shortest route to a source wins. A chain longer than maxPropagation
-// is too deep (never safe); dynamic is set when a value holds an expression that cannot be
-// followed.
-func trace(name string, scope *model.Scope, untrusted map[string]string) (source, via string, depth int, dynamic bool) {
-	if canon, ok := untrusted[strings.ToLower(name)]; ok {
-		return canon, "", 1, false
-	}
-	v := scope.Lookup(name)
-	if v == nil {
-		return "", "", 0, false
-	}
-	type node struct {
-		v     *model.Variable
-		depth int
-	}
-	var queue []node
-	for _, alt := range v.All() {
-		queue = append(queue, node{alt, 1})
-	}
-	seen := map[*model.Variable]bool{}
-	deep := false
-	for len(queue) > 0 {
-		n := queue[0]
-		queue = queue[1:]
-		if seen[n.v] {
-			continue
-		}
-		seen[n.v] = true
-		refs, dyn := VariableReferences(n.v)
-		dynamic = dynamic || dyn
-		for _, r := range refs {
-			if canon, ok := untrusted[strings.ToLower(r.Name)]; ok {
-				return canon, v.Name, n.depth + 1, false
-			}
-			lookup := scope
-			if r.Scope != nil {
-				lookup = r.Scope
-			}
-			inner := lookup.Lookup(r.Name)
-			if inner == nil {
-				continue
-			}
-			for _, alt := range inner.All() {
-				switch {
-				case seen[alt]:
-				case n.depth+1 > maxPropagation:
-					deep = true
-				default:
-					queue = append(queue, node{alt, n.depth + 1})
-				}
-			}
-		}
-	}
-	if deep {
-		return "", v.Name, maxPropagation + 1, dynamic
-	}
-	return "", v.Name, 0, dynamic
 }
 
 // Reference is a variable name read by a definition's value. Scope is where to look it up:
@@ -262,7 +133,8 @@ func VariableReferences(v *model.Variable) (refs []Reference, dynamic bool) {
 	return refs, dynamic
 }
 
-func yml001Finding(entry string, step *model.Step, sk sink, at place, ref yamlx.Ref, source, via string) Finding {
+func yml001Finding(h hit) Finding {
+	sk, step, source, via := h.sk, h.step, h.source, h.via
 	where := "an inline script"
 	switch {
 	case sk.argv:
@@ -270,28 +142,30 @@ func yml001Finding(entry string, step *model.Step, sk sink, at place, ref yamlx.
 	case sk.kind == SinkArguments:
 		where = "the shell-parsed arguments"
 	}
-	reason := untrustedReasons[strings.ToLower(source)]
-	if reason == "" {
-		reason = "listed in untrustedVariables"
-	}
 	f := Finding{
 		Severity:       sk.severity,
-		EntryPoints:    []string{entry},
-		Location:       Location{File: at.file.Path, Line: ref.Line, Column: ref.Column},
-		SourceOffset:   ref.Offset,
-		StructuralPath: at.path,
+		EntryPoints:    []string{h.entry},
+		Location:       Location{File: h.at.file.Path, Line: h.ref.Line, Column: h.ref.Column},
+		SourceOffset:   h.ref.Offset,
+		StructuralPath: h.at.path,
 		Source:         &source,
 		Key:            sk.kind + ":" + source,
-		Detail:         fmt.Sprintf("$(%s) is expanded into %s of step %s: %s.", source, where, step.Path, reason),
+		Detail:         fmt.Sprintf("$(%s) is expanded into %s of step %s: %s.", source, where, step.Path, h.reason),
 		ArgvOnly:       sk.argv,
 	}
-	if at.path != step.Path {
-		f.Detail = fmt.Sprintf("$(%s) is passed as a template parameter into %s of step %s (%s): %s.", source, where, step.Path, step.File.Path, reason)
+	if h.at.path != step.Path {
+		f.Detail = fmt.Sprintf("$(%s) is passed as a template parameter into %s of step %s (%s): %s.", source, where, step.Path, step.File.Path, h.reason)
 	}
 	if via != "" {
 		f.Via = &via
 		f.Key = sk.kind + ":" + via
 		f.Detail += fmt.Sprintf(" It arrives through variable %s.", via)
+	}
+	if s := h.setBy; s != nil {
+		f.Detail += fmt.Sprintf(" Variable %s may be set at runtime by step %s with a task.setvariable logging command (%s:%d).", s.name, s.step, s.file, s.line)
+	}
+	if h.key != "" {
+		f.Key = h.key
 	}
 	c := step.Conditional
 	if sk.cond != nil {

@@ -225,11 +225,11 @@ func stepSinks(s *model.Step) (sinks []sink, unknowns []string) {
 }
 
 // SinkVariables returns the names referenced by $(...) in the sinks of a step, including
-// values passed as template parameters and inserted with ${{ parameters.X }} (SPEC §9): code
-// in sinks a shell or interpreter parses, argv in those split into a program's arguments
-// without a shell; and the reason codes of sinks that could not be decided (as stepSinks).
-// Names only, as written, possibly repeated.
-func SinkVariables(s *model.Step) (code, argv, unknowns []string) {
+// values passed as template parameters and inserted with ${{ parameters.X }}, and names
+// bound to $(${{ parameters.X }}) (SPEC §9): code in sinks a shell or interpreter parses,
+// argv in those split into a program's arguments without a shell; and the reason codes of
+// sinks that could not be decided (as stepSinks). Names only, as written, possibly repeated.
+func SinkVariables(ctx *model.Context, s *model.Step) (code, argv, unknowns []string) {
 	sinks, unknowns := stepSinks(s)
 	for _, sk := range sinks {
 		names := &code
@@ -239,13 +239,21 @@ func SinkVariables(s *model.Step) (code, argv, unknowns []string) {
 		for _, ref := range s.File.Macros(sk.node) {
 			*names = append(*names, ref.Name)
 		}
+		for _, ref := range s.File.Find(sk.node, indirectMacro) {
+			bound, unknown := indirectNames(ctx, s, ref.Name)
+			if unknown != "" {
+				unknowns = append(unknowns, unknown)
+			}
+			*names = append(*names, bound...)
+		}
 		for _, expr := range s.File.Expressions(sk.node) {
 			if p := paramExpr.FindStringSubmatch(expr.Name); p != nil {
-				b, tooDeep := model.Resolve(s.Params[p[1]])
+				texts, _, tooDeep := choices(ctx, s, p[1])
 				if tooDeep {
 					unknowns = append(unknowns, "PropagationDepth")
-				} else if b != nil {
-					for _, ref := range b.File.Macros(b.Node) {
+				}
+				for _, t := range texts {
+					for _, ref := range t.file.Macros(t.node) {
 						*names = append(*names, ref.Name)
 					}
 				}

@@ -1,0 +1,7 @@
+parameters:
+- name: key
+  type: string
+
+variables:
+- name: ${{ parameters.key }}
+  value: vanilla

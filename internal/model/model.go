@@ -87,6 +87,9 @@ type Binding struct {
 	Node   *yaml.Node
 	Path   string // structural path of the value in File
 	Params map[string]*Binding
+	// Alts are other values a caller passes in conditional branches (`${{ if }}` keys among the
+	// template arguments); the binding itself is the unconditional one, or the default.
+	Alts []*Binding
 }
 
 // maxForwarding bounds chains of `${{ parameters.x }}` forwarded from template to template.
@@ -111,6 +114,32 @@ func Resolve(b *Binding) (resolved *Binding, tooDeep bool) {
 		b = b.Params[m[1]]
 	}
 	return nil, false
+}
+
+// ResolveAll is Resolve over every value a binding may have, the conditional alternatives a
+// caller passes (Alts) included at each forward. tooDeep as Resolve.
+func ResolveAll(b *Binding) (out []*Binding, tooDeep bool) {
+	var walk func(b *Binding, depth int)
+	walk = func(b *Binding, depth int) {
+		if b == nil {
+			return
+		}
+		if depth > maxForwarding {
+			tooDeep = true
+			return
+		}
+		for _, a := range b.Alts {
+			walk(a, depth)
+		}
+		v, ok := yamlx.Scalar(b.Node)
+		if m := parameterRef.FindStringSubmatch(strings.TrimSpace(v)); ok && m != nil {
+			walk(b.Params[m[1]], depth+1)
+			return
+		}
+		out = append(out, b)
+	}
+	walk(b, 0)
+	return out, tooDeep
 }
 
 // Input is a task input: every value it can take (one per conditional branch).
@@ -198,9 +227,22 @@ func (v *Variable) All() []*Variable {
 type Scope struct {
 	parent *Scope
 	vars   map[string]*Variable // lowercase name
+	open   bool                 // names may be defined here that the model does not know (variable group, unresolved template...)
 }
 
 func newScope(parent *Scope) *Scope { return &Scope{parent: parent, vars: map[string]*Variable{}} }
+
+// Open reports whether this level or an outer one may define names the model does not know
+// (a variable group, a variables template not read, a name or mapping given by an expression,
+// a matrix), in any conditional branch: a name without YAML definition may then come from it.
+func (s *Scope) Open() bool {
+	for sc := s; sc != nil; sc = sc.parent {
+		if sc.open {
+			return true
+		}
+	}
+	return false
+}
 
 // Lookup finds a variable by name, case-insensitively (variable names are case-insensitive).
 func (s *Scope) Lookup(name string) *Variable {
@@ -210,6 +252,22 @@ func (s *Scope) Lookup(name string) *Variable {
 		}
 	}
 	return nil
+}
+
+// LookupEnv finds the visible variables the agent exports under an environment name (upper
+// case, '.' as '_'). Names that collide after conversion (my.var, my_var) are all returned,
+// sorted by name: which one the environment ends up holding is not known.
+func (s *Scope) LookupEnv(env string) []*Variable {
+	var out []*Variable
+	for sc := s; sc != nil; sc = sc.parent {
+		for _, v := range sc.vars {
+			if strings.EqualFold(strings.ReplaceAll(v.Name, ".", "_"), env) && s.Lookup(v.Name) == v {
+				out = append(out, v)
+			}
+		}
+	}
+	slices.SortFunc(out, func(a, b *Variable) int { return strings.Compare(a.Name, b.Name) })
+	return out
 }
 
 // set defines a variable; a conditional definition keeps what was visible before as possible.

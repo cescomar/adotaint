@@ -1,0 +1,14 @@
+name: $(SourceBranchName)-$(Date:yyyyMMdd).$(Rev:r)
+
+trigger: none
+
+resources:
+  pipelines:
+  - pipeline: up-stream
+    source: Upstream CI
+    trigger: true
+
+steps:
+- bash: echo "$(resources.pipeline.up-stream.sourceBranch) by $(resources.pipeline.up-stream.requestedFor)"
+- bash: echo "$(resources.pipeline.up-stream.runID)"
+- bash: echo "run $(Build.BuildNumber)"

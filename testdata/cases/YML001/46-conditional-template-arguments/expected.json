@@ -1,0 +1,82 @@
+{
+  "description": "A template argument passed only under ${{ if }} is one of the values the parameter may hold, beside the default; a runtime parameter whose default is one of its values: keeps the finding at the default (same fingerprint as before), the other values are read where they are written. A stepList passed only under ${{ if }} is expanded, also through ${{ each }}. A whole parameters: mapping under ${{ if }} is one more set of arguments.",
+  "entryPoints": [
+    {
+      "path": "azure-pipelines.yml",
+      "status": "Evaluated",
+      "reasons": []
+    }
+  ],
+  "rules": {
+    "YML001": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML002": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML008": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML009": {
+      "status": "Evaluated",
+      "reasons": []
+    }
+  },
+  "findings": [
+    {
+      "ruleId": "YML001",
+      "severity": "High",
+      "file": "azure-pipelines.yml",
+      "line": 6,
+      "column": 17,
+      "structuralPath": "parameters[body].default",
+      "key": "InlineScript:Build.SourceBranch",
+      "source": "Build.SourceBranch",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML001",
+      "severity": "High",
+      "file": "azure-pipelines.yml",
+      "line": 15,
+      "column": 18,
+      "structuralPath": "steps[template#0].parameters[body]",
+      "key": "InlineScript:Build.SourceVersionMessage",
+      "source": "Build.SourceVersionMessage",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML001",
+      "severity": "High",
+      "file": "azure-pipelines.yml",
+      "line": 21,
+      "column": 20,
+      "structuralPath": "steps[template#1].parameters[extras].steps[bash#0]",
+      "key": "InlineScript:Build.SourceBranchName",
+      "source": "Build.SourceBranchName",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML001",
+      "severity": "High",
+      "file": "azure-pipelines.yml",
+      "line": 25,
+      "column": 18,
+      "structuralPath": "steps[template#2].parameters[body]",
+      "key": "InlineScript:Build.RequestedFor",
+      "source": "Build.RequestedFor",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,149 @@
+trigger: none
+
+variables:
+  alias: $(future)
+  my.branch: $(Build.SourceBranch)
+
+jobs:
+- job: alias
+  steps:
+  - bash: echo "##vso[task.setvariable variable=future]$BUILD_SOURCEBRANCH"
+  - bash: echo $(alias)
+- job: branching
+  steps:
+  - bash: echo "##vso[task.setvariable variable=tag]$BUILD_SOURCEBRANCH"
+  - bash: |
+      if test -f reset; then echo "##vso[task.setvariable variable=tag]stable"; fi
+  - bash: echo $(tag)
+  - bash: echo "##vso[task.setvariable variable=off]$BUILD_SOURCEBRANCH"
+    enabled: false
+  - bash: echo $(off)
+- job: names
+  steps:
+  - bash: echo "##vso[task.setvariable variable=releaseBranch]$BUILD_SOURCEBRANCH"
+    target:
+      settableVariables: ['release*']
+  - bash: echo $(releaseBranch)
+  - bash: echo "##vso[task.setvariable variable=out;isOutput=true]$BUILD_SOURCEBRANCH"
+    name: make-tag
+  - bash: echo $(make-tag.out)
+- job: values
+  steps:
+  - bash: echo "##vso[task.setvariable variable=stamp]$(date)"
+  - bash: echo $(stamp)
+  - bash: echo "##vso[task.setvariable variable=id]$BUILD_BUILDID"
+  - bash: echo $(id)
+  - bash: echo "##vso[task.setvariable variable=dotted]$MY_BRANCH"
+  - bash: echo $(dotted)
+  - bash: echo "##vso[task.setvariable variable=hidden;issecret=true]$BUILD_SOURCEBRANCH"
+  - bash: echo "##vso[task.setvariable variable=copy]$HIDDEN"
+  - bash: echo $(copy)
+- job: parsing
+  steps:
+  - bash: echo "##VSO[TASK.SETVARIABLE variable=upper]$BUILD_SOURCEBRANCH"
+  - bash: echo $(upper)
+  - bash: echo '##vso[task.setvariable variable=quoted]$BUILD_SOURCEBRANCH'
+  - bash: echo $(quoted)
+  - bash: echo "##vso[task.setvariable variable=cut]fixed"; echo $BUILD_SOURCEBRANCH
+  - bash: echo $(cut)
+- job: collisions
+  steps:
+  - bash: echo "##vso[task.setvariable variable=my.branch]$BUILD_SOURCEBRANCH"
+  - bash: echo "##vso[task.setvariable variable=my_branch]stable"
+  - bash: echo "##vso[task.setvariable variable=copy]$MY_BRANCH"
+  - bash: echo $(copy)
+- job: yamlJoin
+  variables:
+    tag: $(Build.SourceBranch)
+  steps:
+  - bash: echo "##vso[task.setvariable variable=tag]stable"
+    condition: eq(variables['switch'], 'yes')
+  - bash: echo "##vso[task.setvariable variable=fromTag]$TAG"
+  - bash: echo $(fromTag)
+- job: secretJoin
+  steps:
+  - bash: echo "##vso[task.setvariable variable=label;issecret=true]$BRANCH"
+    env:
+      BRANCH: $(Build.SourceBranch)
+  - bash: echo "##vso[task.setvariable variable=label]stable"
+  - bash: echo "##vso[task.setvariable variable=fromLabel]$LABEL"
+  - bash: echo $(fromLabel)
+- job: conditionalTarget
+  steps:
+  - bash: echo "##vso[task.setvariable variable=releaseBranch]$BUILD_SOURCEBRANCH"
+    ${{ if eq(variables['Build.Reason'], 'Manual') }}:
+      target:
+        settableVariables: none
+    ${{ else }}:
+      target:
+        settableVariables: ['release*']
+  - bash: echo $(releaseBranch)
+- job: payloads
+  steps:
+  - bash: echo "##vso[task.setvariable variable=spaced]" "$BUILD_SOURCEBRANCH"
+  - bash: echo $(spaced)
+  - bash: echo "##vso[task.setvariable variable=escaped]\$BUILD_SOURCEBRANCH"
+  - bash: echo $(escaped)
+  - bash: echo "##vso[task.setvariable variable=mixedEnv]$LABEL"
+    env:
+      LABEL: ${{ variables['Build.Reason'] }}$(Build.SourceBranch)
+  - bash: echo $(mixedEnv)
+- job: round3
+  variables:
+    my.flag: stable
+    my_flag: $(Build.SourceBranch)
+    LABEL: stable
+    secretTag: stable
+  steps:
+  - bash: echo "##vso[task.setvariable variable=collided]$MY_FLAG"
+  - bash: echo $(collided)
+  - bash: echo "##vso[task.setvariable variable=nested]$LABEL"
+    env:
+      ${{ if eq(variables['Build.Reason'], 'Manual') }}:
+        LABEL: $(Build.SourceBranch)
+      ${{ else }}:
+        LABEL: stable
+  - bash: echo $(nested)
+  - bash: echo "##vso[task.setvariable variable=suffixed]$BUILD_SOURCEBRANCH"_suffix
+  - bash: echo $(suffixed)
+  - bash: echo "##vso[task.setvariable variable=secretTag;issecret=true]$TOKEN"
+    env:
+      TOKEN: $(Build.SourceBranch)
+  - bash: echo "##vso[task.setvariable variable=fromSecretTag]$SECRETTAG"
+  - bash: echo $(fromSecretTag)
+  - bash: echo "##vso[task.setvariable variable=out;isOutput=true]$BUILD_SOURCEBRANCH"
+    ${{ if eq(variables['Build.Reason'], 'Manual') }}:
+      name: one
+    ${{ else }}:
+      name: two
+  - bash: echo $(one.out)
+- job: round4
+  variables:
+    ENVLABEL: stable
+  steps:
+  - bash: echo "##vso[task.setvariable variable=out;isOutput=true]$BUILD_SOURCEBRANCH"
+    name: ${{ variables['Build.Reason'] }}
+  - bash: echo $(make.out)
+  - template: templates/env.yml
+- job: round5
+  steps:
+  - pwsh: Write-Host "##vso[task.setvariable variable=dropPath]artifacts\$env:BUILD_SOURCEBRANCHNAME"
+  - pwsh: Write-Host "$(dropPath)"
+  - pwsh: Write-Host "##vso[task.setvariable variable=ticked]`$env:BUILD_SOURCEBRANCHNAME"
+  - pwsh: Write-Host "$(ticked)"
+- job: round6
+  steps:
+  - task: CmdLine@2
+    inputs:
+      script: |
+        echo ##vso[task.setvariable variable=cmdPath]artifacts\%BUILD_SOURCEBRANCHNAME%
+  - pwsh: Write-Host "$(cmdPath)"
+  - script: echo '##vso[task.setvariable variable=scriptQuoted]%BUILD_SOURCEBRANCHNAME%'
+  - pwsh: Write-Host "$(scriptQuoted)"
+  - task: CmdLine@2
+    inputs:
+      script: |
+        echo ##vso[task.setvariable variable=cmdTrimmed]%BUILD_SOURCEBRANCH:refs/heads/=%
+        setlocal EnableDelayedExpansion
+        echo ##vso[task.setvariable variable=cmdDelayed]!BUILD_SOURCEBRANCHNAME!
+  - pwsh: Write-Host "$(cmdTrimmed) $(cmdDelayed)"

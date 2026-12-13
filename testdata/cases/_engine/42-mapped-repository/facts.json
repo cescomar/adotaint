@@ -43,6 +43,11 @@
         "Build.SourceVersionMessage"
       ],
       "yamlVariables": [],
+      "undefinedVariablesInCodeSinks": [
+        "Build.RequestedFor",
+        "Build.SourceBranchName",
+        "Build.SourceVersionMessage"
+      ],
       "untrustedSinkFindings": 3,
       "untrustedCodeSinkFindings": 3,
       "repositories": [

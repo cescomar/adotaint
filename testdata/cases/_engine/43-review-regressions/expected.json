@@ -9,7 +9,9 @@
   ],
   "rules": {
     "YML001": { "status": "Partial", "reasons": [ "PropagationDepth" ] },
-    "YML002": { "status": "Evaluated", "reasons": [] }
+    "YML002": { "status": "Evaluated", "reasons": [] },
+    "YML008": { "status": "Evaluated", "reasons": [] },
+    "YML009": { "status": "Partial", "reasons": [ "PropagationDepth" ] }
   },
   "findings": [
     {

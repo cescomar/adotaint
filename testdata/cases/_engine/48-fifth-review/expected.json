@@ -74,6 +74,21 @@
         "DynamicStructure"
       ],
       "status": "Partial"
+    },
+    "YML008": {
+      "reasons": [
+        "DynamicStructure",
+        "UnmodeledTask"
+      ],
+      "status": "Partial"
+    },
+    "YML009": {
+      "reasons": [
+        "DynamicStructure",
+        "DynamicValue",
+        "UnmodeledTask"
+      ],
+      "status": "Partial"
     }
   }
 }

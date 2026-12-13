@@ -1,0 +1,11 @@
+trigger: none
+
+steps:
+- template: templates/echo.yml
+  parameters:
+    variableName: Build.SourceBranchName
+- template: templates/echo.yml
+  parameters:
+    variableName: Build.BuildId
+- template: templates/both.yml
+- template: templates/unbound.yml

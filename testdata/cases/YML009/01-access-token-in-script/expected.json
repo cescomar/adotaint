@@ -1,0 +1,57 @@
+{
+  "description": "$(System.AccessToken) written into a script directly or through a pipeline variable is a finding; the token mapped through env: and read from the environment is not.",
+  "entryPoints": [
+    {
+      "path": "azure-pipelines.yml",
+      "status": "Evaluated",
+      "reasons": []
+    }
+  ],
+  "rules": {
+    "YML001": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML002": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML008": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML009": {
+      "status": "Evaluated",
+      "reasons": []
+    }
+  },
+  "findings": [
+    {
+      "ruleId": "YML009",
+      "severity": "Medium",
+      "file": "azure-pipelines.yml",
+      "line": 8,
+      "column": 52,
+      "structuralPath": "steps[bash#0]",
+      "key": "InlineScript:System.AccessToken",
+      "source": "System.AccessToken",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML009",
+      "severity": "Medium",
+      "file": "azure-pipelines.yml",
+      "line": 13,
+      "column": 30,
+      "structuralPath": "steps[pwsh#0]",
+      "key": "InlineScript:token",
+      "source": "System.AccessToken",
+      "via": "token",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    }
+  ]
+}

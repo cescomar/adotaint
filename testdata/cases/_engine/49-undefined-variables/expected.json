@@ -1,0 +1,57 @@
+{
+  "description": "Facts undefinedVariablesInCodeSinks: a name read by a code sink that no YAML definition visible from the step gives (fromSettings); not a job-level or pipeline-level definition, not one defined only in a conditional branch, not a step that links a variable group, a matrix, a variables template naming its variable by expression or a variables template that cannot be read (TemplateNotFound), not an argv-only sink. Also open: a matrix inside a conditional strategy, a variables item given by ${{ each }}. An extends template root with ${{ insert }} keys is open as well (extends-case.yml).",
+  "entryPoints": [
+    {
+      "path": "azure-pipelines.yml",
+      "status": "Partial",
+      "reasons": [
+        "TemplateNotFound"
+      ]
+    },
+    {
+      "path": "extends-case.yml",
+      "status": "Partial",
+      "reasons": [
+        "DynamicStructure"
+      ]
+    },
+    {
+      "path": "extends-template.yml",
+      "status": "Partial",
+      "reasons": [
+        "DynamicStructure"
+      ]
+    }
+  ],
+  "rules": {
+    "YML001": {
+      "status": "Partial",
+      "reasons": [
+        "DynamicStructure",
+        "TemplateNotFound"
+      ]
+    },
+    "YML002": {
+      "status": "Partial",
+      "reasons": [
+        "DynamicStructure",
+        "TemplateNotFound"
+      ]
+    },
+    "YML008": {
+      "status": "Partial",
+      "reasons": [
+        "DynamicStructure",
+        "TemplateNotFound"
+      ]
+    },
+    "YML009": {
+      "status": "Partial",
+      "reasons": [
+        "DynamicStructure",
+        "TemplateNotFound"
+      ]
+    }
+  },
+  "findings": []
+}

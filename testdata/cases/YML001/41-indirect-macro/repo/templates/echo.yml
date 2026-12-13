@@ -1,0 +1,6 @@
+parameters:
+- name: variableName
+  type: string
+
+steps:
+- bash: echo "value $(${{ parameters.variableName }})"

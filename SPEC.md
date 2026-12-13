@@ -502,26 +502,74 @@ reasons, then a count); JSON keeps them all.
   | `Build.RequestedFor` | display name of the pusher or queuer |
 
   Optional, not in the default list: `System.PullRequest.TargetBranch`,
-  `Build.RequestedForEmail`, `Build.QueuedBy`, `resources.pipeline.<alias>.sourceBranch` (an
-  alias may contain `-`).
+  `Build.RequestedForEmail`, `Build.QueuedBy`.
+  **Derived sources** (since v0.6.0, always on, per entry point, runtime only): for each
+  alias of `resources.pipelines` in the entry file, `resources.pipeline.<alias>.sourceBranch`
+  (branch of the upstream run) and `resources.pipeline.<alias>.requestedFor` (an alias may
+  contain `-`); Microsoft documents pipeline resource metadata as runtime only, so
+  `${{ variables[...] }}` of them is not a finding. And `Build.BuildNumber` when the entry
+  file's `name:` (run number format) contains the `$(SourceBranchName)` token, a macro that
+  reaches a source, or `${{ variables.X }}` whose text holds either; any other expression
+  (`${{ parameters.x }}`, a function) makes a read of `Build.BuildNumber` `DynamicValue`. The
+  run number forbids `" / \ : < > ' | ? @ *` only, so `$ ( ) ; & \`` survive; it is not
+  available in templates. `runID` and `runName` are not sources.
   Numeric and SHA values (`System.PullRequest.PullRequestId`, `Build.SourceVersion`) are safe.
   The agent only replaces `##vso` with `**vso` in some variables (PRs #3987, #4048, #5184):
   shell metacharacters are never escaped, and an attempt to do so was reverted (#4088).
 - **Recognizer:** `\$\(([A-Za-z0-9_.-]+)\)`, as the agent does (`VarUtil.ExpandValues`: text up
   to the first `)`, looked up case-insensitively, left unchanged when unknown, no
-  re-expansion). `$(git rev-parse HEAD)` is not a `MacroRef`.
+  re-expansion). `$(git rev-parse HEAD)` is not a `MacroRef`. `$(${{ parameters.x }})`
+  (since v0.6.0): the scalar bound to `x`, when it is a variable name as written, is the macro
+  name; when `x` is a runtime parameter of the entry file, whoever queues may pick any of its
+  `values:` (each is followed, with or without a default; without `values:` the name is
+  `DynamicValue`). The same holds for every `${{ parameters.x }}` inserted into a sink: each
+  `values:` entry of a runtime parameter is read where it is written. A template argument passed
+  only under `${{ if }}` keys (inside `parameters:` or around it) is one more value the
+  parameter may hold, beside the default; a stepList passed that way is expanded too. Findings sit at
+  the expression with Key `<sink kind>:${{parameters.x}}`, a spelling no macro can have, so
+  the occurrences and fingerprints of existing findings do not move. An unbound parameter, an
+  expression or a chain too deep is `DynamicValue` / `PropagationDepth`, in the facts too.
 - **Propagation:** a pipeline or job variable whose value references a source (`$(source)`,
   `$[ variables['source'] ]`, a text function of it) is itself a source "via variable X". The
-  agent expands variables recursively at job start, so the chain is real: it is followed
+  agent expands variables recursively, again before each step, so the chain is real: it is followed
   breadth first through every value of each variable, and a source reached within 16
   variables is a finding (golden case `YML001/09`). A longer chain is not followed: the rule
   emits `Unknown` (`PropagationDepth`) and is `Partial`.
-- **Not followed (v1 limitation):** variables a step sets at runtime with
-  `##vso[task.setvariable]` (also `isOutput`) and reads later with `$(name)`: a step that
-  writes an untrusted value that way, even from the environment
-  (`echo "##vso[task.setvariable variable=br]$BUILD_SOURCEBRANCHNAME"`), and a later step that
-  expands `$(br)` give no finding and no reason. Output variables of other jobs read through
-  `$[ dependencies... ]` are `DynamicValue`. Backlog YML005.
+- **Variables set at runtime** (since v0.6.0): an inline script (`InlineScript` sink, never
+  argv; when the whole sink is one `${{ parameters.x }}`, its bound text) that prints the
+  logging command `##vso[task.setvariable variable=NAME;...]VALUE` may set `NAME` for the
+  **later steps of the same job**, in model order (with `isOutput=true`, under every name the
+  step may have, also the values of a `name: ${{ parameters.x }}`; a name given by another
+  expression is `DynamicValue`). Recognition follows the agent's parser:
+  ordinal `##vso[`, area and event case-insensitive, one space, property keys as written. The
+  value is the rest of the command line up to the first unquoted `;` `|` `&` `>` (echo joins
+  its arguments; a quote mark ends a variable name); the shell expands no environment variable
+  inside single quotes or after its escape character (bash `\`, PowerShell `` ` ``); `script`
+  and CmdLine may run cmd, where a backslash is literal and single quotes do not quote, so
+  neither hides a variable there; the agent replaces macros everywhere. It reaches a source through a macro,
+  or through an environment variable: the step's `env:` entries (every branch, also conditional
+  keys inside the mapping and the mappings an `env: ${{ parameters.x }}` may hold; an
+  unconditional literal one hides the rest; `env:` given by another expression is
+  `DynamicValue`), else every export of that name (sources and pipeline
+  variables under their environment name, upper case with `.` as `_`, matched against
+  declared names; public variables set at runtime; all collisions are followed). Secrets
+  (`System.AccessToken`, `issecret=true` settings) are never exported unless mapped: the
+  exported value of a name is joined from its public settings and its YAML value only. A later `$(NAME)`, or a
+  YAML variable that reads it at runtime, is then a finding "via variable X" whose detail
+  names the setting step and line; with `isOutput=true` the name is `<step name>.NAME` (a
+  step without `name:` cannot be read; names allow `-`).
+  **Every command is a possible write joined with what was there:** nothing proves the script
+  printed it, so a later safe value never clears an earlier one, and `isreadonly` is not
+  honored (the agent enforces it only behind a server flag). The command is ineffective in a
+  step with `enabled: false`, or when every possible `target.settableVariables` forbids it
+  (`none`, or a list of literal names without it; a pattern may allow it; a target set only
+  in conditional branches may be absent). A value that is not literal (command substitution,
+  including a macro-shaped `$(date)` with no such variable; a shell or unknown environment
+  variable; a template expression) makes a later read `DynamicValue`; known predefined
+  environment names (`BUILD_*`, `SYSTEM_*`, `AGENT_*`, `PIPELINE_*`, `ENVIRONMENT_*`,
+  `RESOURCES_*`, `TF_BUILD`) that are not sources are known values. Not followed: scripts in
+  files, commands built at runtime, variables set by tasks; output variables of other jobs
+  (`$[ dependencies... ]`) stay `DynamicValue`.
 - **Sink:** per §6.5; the finding takes the sink's severity. References in `env:` values are
   not findings: `env:` values are expanded the same way but reach the process as data
   (`TaskRunner.cs`).
@@ -556,13 +604,54 @@ reasons, then a count); JSON keeps them all.
 - **Remediation:** remove `persistCredentials: true`; if a later step must push or fetch,
   pass `$(System.AccessToken)` to that step only, through `env:`.
 
+#### YML008 — Downloaded script run without verification (Medium, CICD-SEC-3)
+
+- **Finding:** in an `InlineScript` sink (never argv), or the bound text when the whole sink
+  is one `${{ parameters.x }}` (a parameter inserted into a larger script may be data and is
+  not read as a script), within one command line (not across an unquoted `;`; quoted text is
+  skipped): `curl`/`wget` piped into `sh`, `bash`, `zsh`, `dash`, `ksh`, `python*`, `perl`,
+  `ruby`, `node` or `php` (optionally through `sudo`) that reads its program from standard
+  input: no inline program or no-exec option (`-c`/`-n` for shells, `-c`/`-m` python, `-e`
+  perl/ruby, `-e`/`-p` node, `-r` php), no `--version`/`--help`, no script operand (options
+  that take a value end their letter group and take the rest or the next word: shell `-o`/`+o`,
+  python `-W`/`-X`, shell `-O`; a shell's `+letters` unset options and the last of `-n`/`+n`
+  wins; redirections are not operands; after `--` an operand is a script; quotes are removed
+  before reading words); with a shell's `-s` the operands are its
+  arguments. Also
+  `iwr`/`irm`/`curl`/`wget`/`Invoke-WebRequest`/`Invoke-RestMethod` piped into
+  `iex`/`Invoke-Expression`; `iex` of `DownloadString` or of a web request;
+  `sh -c "$(curl …)"` and `bash <(curl …)`.
+- Not a finding: a download to a file, a pipe into a data tool (`jq`, `tar`, `sha256sum`).
+  Matching is textual: a commented line is still a finding (suppress it).
+- Sinks the rule cannot decide (§6.5), and a whole script given by an unbound parameter or
+  another expression, are reason codes (`DynamicValue`).
+- **Key:** `<sink kind>:<interpreter>` (lower case). **Position:** the start of the match.
+- **Remediation:** download to a file, verify its SHA-256 against a committed value, then run
+  it; or use a pinned package, task or image.
+
+#### YML009 — Job access token expanded into a script (Medium, CICD-SEC-6)
+
+- **Finding:** `$(System.AccessToken)` reaching any sink (§6.5), directly, through
+  variables (as YML001, up to 16 hops) or through a variable set at runtime. The agent
+  replaces the macro in the text: the token is written into the generated script under the
+  agent's temp directory (inline scripts, and the arguments Bash, PowerShell and similar tasks
+  write into the script or command line they build), or into the arguments of the process
+  (argv-only sinks); masking covers the log only.
+- The token mapped through `env:` and read from the environment is not a finding; an
+  unmapped `$SYSTEM_ACCESSTOKEN` is not exported. Microsoft documents the token as available
+  in templates: `${{ variables['System.AccessToken'] }}` is a finding.
+- A value set at runtime that cannot be classified is not a reason code here (YML009 follows
+  only values that reach the token).
+- **Key:** `<sink kind>:<name as referenced>`; `source` is `System.AccessToken`.
+- **Remediation:** map the token through `env:` to the step that needs it.
+
 ### 7.4 Backlog (not v1; each needs its own fixtures before it is written)
 
 | Id | Rule | Notes |
 |---|---|---|
 | YML003 | `string` parameter without `values:` expanded into a sink | Separate injection (sink) from pool/template-path selection (policy) |
 | YML004 | Repository resource or `@alias` template with a mutable ref (`Branch`, `Omitted`, `Expression`) | Declaration fact; `Omitted` means `refs/heads/main`, not the repo default |
-| YML005 | `##vso[task.setvariable` in a sink fed by an untrusted source | The agent turns `##vso` into `**vso` in Build/System.SourceVersionMessage, Build/System.DefinitionName, Build.SourceVersionAuthor, System.Job/Phase/StageDisplayName, Release.DefinitionName, Release.EnvironmentName, Agent.Name, Agent.MachineName (PRs #3987, #4048, #5184); branch names, PR variables and RequestedFor are **not** deactivated |
+| YML005 | (merged into YML001 in v0.6.0: variables set at runtime are followed) | The agent turns `##vso` into `**vso` in Build/System.SourceVersionMessage, Build/System.DefinitionName, Build.SourceVersionAuthor, System.Job/Phase/StageDisplayName, Release.DefinitionName, Release.EnvironmentName, Agent.Name, Agent.MachineName (PRs #3987, #4048, #5184); branch names, PR variables and RequestedFor are **not** deactivated |
 | YML006 | Floating task versions (`Task@N` is always floating within a major) / Marketplace publisher allowlist | Needs a parameterized allowlist |
 | YML007 | Self-hosted pool in a pipeline with a `pr` trigger | `pr:` only applies to GitHub/Bitbucket repositories; Azure Repos use branch policies (correlation belongs in adoscope) |
 
@@ -614,7 +703,7 @@ evolves with adoscope. Schema: `docs/schema/facts.schema.json`.
   "tool": "adotaint",
   "kind": "PipelineFacts",
   "schemaVersion": 1,
-  "version": "v0.5.0",
+  "version": "v0.6.0",
   "generatedAt": "2027-01-15T10:00:00Z",
   "repository": { "provider": "TfsGit", "projectId": "<guid|null>", "repositoryId": "<guid|null>", "revision": "<sha|null>" },
   "entryPointSource": "Discovered",
@@ -629,6 +718,7 @@ evolves with adoscope. Schema: `docs/schema/facts.schema.json`.
       "variablesInSinks": [ "TargetSubscription" ],
       "variablesInCodeSinks": [ "TargetSubscription" ],
       "yamlVariables": [ "BuildConfiguration" ],
+      "undefinedVariablesInCodeSinks": [ "TargetSubscription" ],
       "untrustedSinkFindings": 1,
       "untrustedCodeSinkFindings": 1,
       "repositories": [ { "alias": "templates", "type": "git", "name": "platform/templates", "refKind": "Branch" } ]
@@ -679,7 +769,8 @@ incomplete, never as "none".
   credentials (in any conditional branch; `checkout: none` fetches nothing); `false` only when
   every checkout is known not to and the entry point is `Evaluated`; otherwise `null`.
 - `variablesInSinks`: names of variables referenced by `$(...)` in any sink (§6.5) of the
-  pipeline, after template resolution (including values passed as template parameters), plus
+  pipeline, after template resolution (including values passed as template parameters and,
+  since v0.6.0, the name bound to `$(${{ parameters.x }})`), plus
   the variables those variables reference (`$(X)`, `$[ variables.X ]`, `${{ variables.X }}`,
   every value of a variable defined in conditional branches), transitively up to 16 hops; a
   longer chain adds `PropagationDepth` to `coverage`. Names only, as written.
@@ -692,6 +783,18 @@ incomplete, never as "none".
   documents that a variable in the YAML `variables:` block cannot be overridden at queue
   time. Stage, job and conditional definitions are not listed (other jobs or branches still
   read the queue-time value), nor variable groups.
+- `undefinedVariablesInCodeSinks` (since v0.6.0): the `variablesInCodeSinks` read at runtime
+  (directly, or through the YAML variables they reference) that no YAML definition visible
+  from the reading step gives, in any branch, while every scope visible from the step has
+  only known names. A scope is open, and lists nothing, when it links a variable group, has a
+  `strategy` holding a matrix (in any branch) or given by an expression, a variables template
+  that could not be read, a variable or `variables:` item given by an expression, or keys
+  given by an expression (`${{ insert }}: ${{ parameters.x }}`), also at the root of an
+  extends or variables template. Their value comes from the pipeline
+  settings, queue time, the system, or an earlier step that may set it at runtime: the
+  per-use evidence a consumer needs before calling a name settable at queue time. A name
+  absent proves nothing (coverage gaps, open scopes, definitions only in some branches); a
+  predefined name may be listed.
 - `untrustedSinkFindings`: unsuppressed YML001 findings listing this entry point; `null` when
   YML001 is disabled (unknown, not zero). `untrustedCodeSinkFindings` (since v0.3.0): those
   whose sink a shell or interpreter parses in at least one inclusion context.
@@ -957,7 +1060,9 @@ Stop after each phase for review.
    provenance), Scorecard. Released as v0.1.0 (2026-12-08); v0.2.0 (2026-12-09) fixes the
    joint review of both tools; v0.3.0 (2026-12-10) adds code sinks and per-pool credential
    persistence to the facts; v0.4.0 (2026-12-10) fixes the counter-review of v0.3.0; v0.5.0
-   (2026-12-12) fixes the fifth review and adds `yamlVariables` to the facts (CHANGELOG).
+   (2026-12-12) fixes the fifth review and adds `yamlVariables` to the facts; v0.6.0 (2026-12-13)
+   adds YML008, YML009, runtime variables, derived sources and `undefinedVariablesInCodeSinks`
+   (CHANGELOG).
 4. **Facts file + `--repository alias=DIR`** — done 2026-12-08: `--facts` (schema in
    `docs/schema/facts.schema.json`, golden facts in `_engine/41` and `YML001/01`), mapped
    checkouts (`_engine/42`); the adoscope side (§9) in the adoscope repository.

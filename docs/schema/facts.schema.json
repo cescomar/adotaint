@@ -85,6 +85,7 @@
         "variablesInSinks": { "type": "array", "items": { "type": "string" } },
         "variablesInCodeSinks": { "type": "array", "items": { "type": "string" }, "description": "Since v0.3.0: the variablesInSinks that reach a sink a shell or interpreter parses (not only arguments split into argv without a shell)." },
         "yamlVariables": { "type": "array", "items": { "type": "string" }, "description": "Since v0.5.0: names of variables the YAML defines at pipeline level (entry file and extends template, variable templates included) outside any conditional branch. Their value is fixed: a queue-time value cannot override them." },
+        "undefinedVariablesInCodeSinks": { "type": "array", "items": { "type": "string" }, "description": "Since v0.6.0: names a sink a shell or interpreter parses reads (directly or through YAML variables) that no YAML definition visible from the step gives, in any branch, when every visible scope has only known names (no variable group, matrix, unread variables template or expression-given definition). Their value comes from the pipeline settings, queue time, the system or a runtime setting. A name absent from the list proves nothing." },
         "untrustedSinkFindings": { "type": ["integer", "null"], "description": "Null when YML001 is disabled." },
         "untrustedCodeSinkFindings": { "type": ["integer", "null"], "description": "Since v0.3.0: the untrustedSinkFindings in a sink a shell or interpreter parses. Null when YML001 is disabled." },
         "repositories": {

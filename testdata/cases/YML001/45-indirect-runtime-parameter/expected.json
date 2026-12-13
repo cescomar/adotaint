@@ -1,0 +1,82 @@
+{
+  "description": "$(${{ parameters.x }}) with a runtime parameter of the entry file: whoever queues may pick any of its values, so Build.SourceBranchName (YML001) and System.AccessToken (YML009) are findings at the expression though the default is a safe variable. A runtime parameter without default still offers its values:; a whole script given by a runtime parameter is read in each of its values:.",
+  "entryPoints": [
+    {
+      "path": "azure-pipelines.yml",
+      "status": "Evaluated",
+      "reasons": []
+    }
+  ],
+  "rules": {
+    "YML001": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML002": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML008": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML009": {
+      "status": "Evaluated",
+      "reasons": []
+    }
+  },
+  "findings": [
+    {
+      "ruleId": "YML001",
+      "severity": "High",
+      "file": "azure-pipelines.yml",
+      "line": 21,
+      "column": 10,
+      "structuralPath": "parameters[body].values[1]",
+      "key": "InlineScript:Build.RequestedFor",
+      "source": "Build.RequestedFor",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML001",
+      "severity": "High",
+      "file": "azure-pipelines.yml",
+      "line": 27,
+      "column": 14,
+      "structuralPath": "steps[bash#0]",
+      "key": "InlineScript:${{parameters.x}}",
+      "source": "Build.SourceBranchName",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML009",
+      "severity": "Medium",
+      "file": "azure-pipelines.yml",
+      "line": 27,
+      "column": 14,
+      "structuralPath": "steps[bash#0]",
+      "key": "InlineScript:${{parameters.x}}",
+      "source": "System.AccessToken",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML001",
+      "severity": "High",
+      "file": "azure-pipelines.yml",
+      "line": 28,
+      "column": 14,
+      "structuralPath": "steps[bash#1]",
+      "key": "InlineScript:${{parameters.noDefault}}",
+      "source": "Build.SourceVersionMessage",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    }
+  ]
+}

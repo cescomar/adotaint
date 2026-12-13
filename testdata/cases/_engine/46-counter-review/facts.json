@@ -39,6 +39,9 @@
         "Build.SourceBranchName"
       ],
       "yamlVariables": [],
+      "undefinedVariablesInCodeSinks": [
+        "Build.SourceBranchName"
+      ],
       "untrustedSinkFindings": 1,
       "untrustedCodeSinkFindings": 1,
       "repositories": []
@@ -75,6 +78,7 @@
       "variablesInSinks": [],
       "variablesInCodeSinks": [],
       "yamlVariables": [],
+      "undefinedVariablesInCodeSinks": [],
       "untrustedSinkFindings": 0,
       "untrustedCodeSinkFindings": 0,
       "repositories": []
@@ -108,6 +112,9 @@
         "Build.SourceVersionMessage"
       ],
       "yamlVariables": [],
+      "undefinedVariablesInCodeSinks": [
+        "Build.SourceVersionMessage"
+      ],
       "untrustedSinkFindings": 1,
       "untrustedCodeSinkFindings": 1,
       "repositories": []
@@ -152,6 +159,9 @@
         "literal",
         "source"
       ],
+      "undefinedVariablesInCodeSinks": [
+        "Build.SourceBranchName"
+      ],
       "untrustedSinkFindings": 1,
       "untrustedCodeSinkFindings": 1,
       "repositories": []
@@ -181,6 +191,7 @@
       "variablesInSinks": [],
       "variablesInCodeSinks": [],
       "yamlVariables": [],
+      "undefinedVariablesInCodeSinks": [],
       "untrustedSinkFindings": 0,
       "untrustedCodeSinkFindings": 0,
       "repositories": []
@@ -212,6 +223,7 @@
       "variablesInSinks": [],
       "variablesInCodeSinks": [],
       "yamlVariables": [],
+      "undefinedVariablesInCodeSinks": [],
       "untrustedSinkFindings": 0,
       "untrustedCodeSinkFindings": 0,
       "repositories": []

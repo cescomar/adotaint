@@ -1,0 +1,7 @@
+parameters:
+- name: options
+  type: object
+
+${{ insert }}: ${{ parameters.options }}
+steps:
+- bash: echo $(fromExtends)

@@ -1,0 +1,75 @@
+{
+  "description": "A step template expands $(${{ parameters.x }}): the bound text becomes the macro name, with its own Key (parameters.<name>) so the occurrences of an existing finding of the same source keep their fingerprints; Build.BuildId is not a finding; an unbound parameter is DynamicValue for YML001, YML009 and the facts; facts list the bound names in variablesInCodeSinks.",
+  "entryPoints": [
+    {
+      "path": "azure-pipelines.yml",
+      "status": "Evaluated",
+      "reasons": []
+    }
+  ],
+  "rules": {
+    "YML001": {
+      "status": "Partial",
+      "reasons": [
+        "DynamicValue"
+      ]
+    },
+    "YML002": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML008": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML009": {
+      "status": "Partial",
+      "reasons": [
+        "DynamicValue"
+      ]
+    }
+  },
+  "findings": [
+    {
+      "ruleId": "YML001",
+      "severity": "High",
+      "file": "templates/both.yml",
+      "line": 7,
+      "column": 14,
+      "structuralPath": "steps[bash#0]",
+      "key": "InlineScript:${{parameters.x}}",
+      "source": "Build.SourceBranchName",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ],
+      "occurrence": 0
+    },
+    {
+      "ruleId": "YML001",
+      "severity": "High",
+      "file": "templates/both.yml",
+      "line": 7,
+      "column": 37,
+      "structuralPath": "steps[bash#0]",
+      "key": "InlineScript:Build.SourceBranchName",
+      "source": "Build.SourceBranchName",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ],
+      "occurrence": 0
+    },
+    {
+      "ruleId": "YML001",
+      "severity": "High",
+      "file": "templates/echo.yml",
+      "line": 6,
+      "column": 21,
+      "structuralPath": "steps[bash#0]",
+      "key": "InlineScript:${{parameters.variableName}}",
+      "source": "Build.SourceBranchName",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    }
+  ]
+}

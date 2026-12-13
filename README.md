@@ -9,8 +9,10 @@ conditional branch, and reports:
 
 | Rule | Severity | What |
 |---|---|---|
-| [YML001](docs/rules.md#yml001) | High | An untrusted predefined variable (branch name, commit message, author, PR source branch) expanded with `$(...)` into an inline script or shell-parsed arguments: command injection by whoever can push a branch or write a commit message |
+| [YML001](docs/rules.md#yml001) | High | An untrusted value (branch name, commit message, author, PR source branch, the branch of a pipeline resource, a run number built from the branch) expanded with `$(...)` into an inline script or shell-parsed arguments, directly, through variables, or set at runtime by an earlier step: command injection by whoever can push a branch or write a commit message |
 | [YML002](docs/rules.md#yml002) | Medium | A `checkout` with `persistCredentials: true`: the job token stays in `.git/config` for every later step |
+| [YML008](docs/rules.md#yml008) | Medium | A script downloaded and piped into an interpreter (`curl … \| bash`, `iwr … \| iex`) with no verification |
+| [YML009](docs/rules.md#yml009) | Medium | `$(System.AccessToken)` written into script text instead of mapped through `env:` |
 
 What it cannot analyze (a template in another repository, a dynamic structure, an unknown task
 version) is reported as a coverage gap, never as clean. No network access, no execution, and
@@ -83,9 +85,9 @@ repository), not from the pull request being scanned. As a pull request gate:
 ```yaml
 steps:
 - script: |
-    curl -sSfL -o adotaint.tar.gz https://github.com/cescomar/adotaint/releases/download/v0.5.0/adotaint_v0.5.0_linux_amd64.tar.gz
+    curl -sSfL -o adotaint.tar.gz https://github.com/cescomar/adotaint/releases/download/v0.6.0/adotaint_v0.6.0_linux_amd64.tar.gz
     echo "<sha256 from checksums.txt>  adotaint.tar.gz" | sha256sum -c -
-    tar -xzf adotaint.tar.gz --strip-components=1 adotaint_v0.5.0_linux_amd64/adotaint
+    tar -xzf adotaint.tar.gz --strip-components=1 adotaint_v0.6.0_linux_amd64/adotaint
     mkdir -p "$(Build.ArtifactStagingDirectory)/sarif"
     ./adotaint scan --sarif "$(Build.ArtifactStagingDirectory)/sarif/adotaint.sarif"
   displayName: adotaint
@@ -105,7 +107,7 @@ Each release ships `checksums.txt`, a CycloneDX SBOM and a build provenance atte
 
 ```sh
 sha256sum -c checksums.txt --ignore-missing   # macOS: shasum -a 256 -c checksums.txt --ignore-missing
-gh attestation verify adotaint_v0.5.0_linux_amd64.tar.gz --repo cescomar/adotaint
+gh attestation verify adotaint_v0.6.0_linux_amd64.tar.gz --repo cescomar/adotaint
 ```
 
 ## License

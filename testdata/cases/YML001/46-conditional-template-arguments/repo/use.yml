@@ -1,0 +1,7 @@
+parameters:
+- name: body
+  type: string
+  default: echo hello
+
+steps:
+- bash: ${{ parameters.body }}

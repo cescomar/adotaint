@@ -159,6 +159,19 @@
         "DuplicateKey"
       ],
       "status": "Partial"
+    },
+    "YML008": {
+      "reasons": [
+        "DuplicateKey"
+      ],
+      "status": "Partial"
+    },
+    "YML009": {
+      "reasons": [
+        "DuplicateKey",
+        "DynamicValue"
+      ],
+      "status": "Partial"
     }
   }
 }

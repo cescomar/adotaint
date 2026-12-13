@@ -1,0 +1,12 @@
+trigger: none
+
+parameters:
+- name: overrides
+  type: object
+  default:
+    body: echo $(Build.SourceBranch)
+
+steps:
+- template: use.yml
+  parameters:
+    ${{ insert }}: ${{ parameters.overrides }}

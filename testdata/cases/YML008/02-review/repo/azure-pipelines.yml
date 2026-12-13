@@ -1,0 +1,35 @@
+trigger: none
+
+steps:
+- bash: |
+    curl -s https://example.invalid/data | python3 "tools/read.py"
+    curl -s https://example.invalid/data | bash -- tools/read.sh
+    curl -s https://example.invalid/tool | bash -s fast
+    curl -s https://example.invalid/data | bash -n
+    curl -o data https://example.invalid/data; printf ok | bash
+- template: templates/run.yml
+- bash: |
+    curl 'https://example.invalid/data;a' | bash
+    curl https://example.invalid/data | bash -o pipefail
+    curl https://example.invalid/data | bash --version
+    curl https://example.invalid/data | bash --noprofile --norc -s arg
+    printf '%s' 'curl https://example.invalid/tool | bash'
+- template: templates/printed.yml
+- template: templates/unbound.yml
+- bash: |
+    curl file:///example.txt | bash +n
+    curl file:///example.txt | python -Ximporttime
+    curl file:///example.txt | python -W "ignore:sample message"
+    curl file:///example.txt | bash '-s' argument
+- bash: |
+    curl file:///example.txt | bash -n +n
+    curl file:///example.txt | bash +n -n
+    curl file:///example.txt | bash -O extglob
+    curl file:///example.txt | bash 2>/dev/null
+    curl file:///example.txt | bash --noprofile
+    curl file:///example.txt | python -W "ignore:\"sample words\""
+- bash: |
+    curl file:///example.txt | /bin/bash
+    curl file:///example.txt | sudo -u build bash
+    curl file:///example.txt | /usr/bin/env python3
+    curl file:///example.txt | sudo -u build tee out.txt

@@ -1,0 +1,56 @@
+{
+  "description": "System.AccessToken is available in templates (a compile-time read is a finding); pipeline resource variables are not (no YML001 finding); an unmapped $SYSTEM_ACCESSTOKEN is not exported; a run number from a compile-time variable holding $(Build.SourceBranchName) taints Build.BuildNumber.",
+  "entryPoints": [
+    {
+      "path": "azure-pipelines.yml",
+      "status": "Evaluated",
+      "reasons": []
+    }
+  ],
+  "rules": {
+    "YML001": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML002": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML008": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML009": {
+      "status": "Evaluated",
+      "reasons": []
+    }
+  },
+  "findings": [
+    {
+      "ruleId": "YML009",
+      "severity": "Medium",
+      "file": "azure-pipelines.yml",
+      "line": 16,
+      "column": 12,
+      "structuralPath": "steps[bash#1]",
+      "key": "InlineScript:System.AccessToken",
+      "source": "System.AccessToken",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML001",
+      "severity": "High",
+      "file": "azure-pipelines.yml",
+      "line": 19,
+      "column": 14,
+      "structuralPath": "steps[bash#4]",
+      "key": "InlineScript:Build.BuildNumber",
+      "source": "Build.BuildNumber",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    }
+  ]
+}

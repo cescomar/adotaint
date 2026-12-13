@@ -88,6 +88,9 @@
         "c8",
         "c9"
       ],
+      "undefinedVariablesInCodeSinks": [
+        "Build.SourceBranchName"
+      ],
       "untrustedSinkFindings": 1,
       "untrustedCodeSinkFindings": 1,
       "repositories": []
@@ -173,6 +176,7 @@
         "d8",
         "d9"
       ],
+      "undefinedVariablesInCodeSinks": [],
       "untrustedSinkFindings": 0,
       "untrustedCodeSinkFindings": 0,
       "repositories": []
@@ -215,6 +219,7 @@
       "variablesInSinks": [],
       "variablesInCodeSinks": [],
       "yamlVariables": [],
+      "undefinedVariablesInCodeSinks": [],
       "untrustedSinkFindings": 0,
       "untrustedCodeSinkFindings": 0,
       "repositories": []
@@ -246,6 +251,7 @@
       ],
       "variablesInCodeSinks": [],
       "yamlVariables": [],
+      "undefinedVariablesInCodeSinks": [],
       "untrustedSinkFindings": 1,
       "untrustedCodeSinkFindings": 0,
       "repositories": []
@@ -279,6 +285,9 @@
         "Build.SourceBranchName"
       ],
       "yamlVariables": [],
+      "undefinedVariablesInCodeSinks": [
+        "Build.SourceBranchName"
+      ],
       "untrustedSinkFindings": 1,
       "untrustedCodeSinkFindings": 1,
       "repositories": []
@@ -324,6 +333,9 @@
         "fromJob",
         "isMain"
       ],
+      "undefinedVariablesInCodeSinks": [
+        "Build.SourceBranch"
+      ],
       "untrustedSinkFindings": 1,
       "untrustedCodeSinkFindings": 1,
       "repositories": []
@@ -353,6 +365,7 @@
       "variablesInSinks": [],
       "variablesInCodeSinks": [],
       "yamlVariables": [],
+      "undefinedVariablesInCodeSinks": [],
       "untrustedSinkFindings": 0,
       "untrustedCodeSinkFindings": 0,
       "repositories": []
@@ -389,6 +402,7 @@
       "variablesInSinks": [],
       "variablesInCodeSinks": [],
       "yamlVariables": [],
+      "undefinedVariablesInCodeSinks": [],
       "untrustedSinkFindings": 0,
       "untrustedCodeSinkFindings": 0,
       "repositories": []
@@ -430,6 +444,9 @@
         "Build.SourceVersionMessage"
       ],
       "yamlVariables": [],
+      "undefinedVariablesInCodeSinks": [
+        "Build.SourceVersionMessage"
+      ],
       "untrustedSinkFindings": 1,
       "untrustedCodeSinkFindings": 1,
       "repositories": []

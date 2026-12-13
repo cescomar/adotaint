@@ -1,0 +1,8 @@
+trigger: none
+
+extends:
+  template: extends-template.yml
+  parameters:
+    options:
+      variables:
+        flavor: vanilla

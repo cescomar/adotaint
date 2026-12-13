@@ -1,0 +1,7 @@
+parameters:
+- name: x
+  type: string
+  default: Build.SourceBranchName
+
+steps:
+- bash: echo $(${{ parameters.x }}) $(Build.SourceBranchName)

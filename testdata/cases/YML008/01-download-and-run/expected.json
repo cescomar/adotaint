@@ -1,0 +1,90 @@
+{
+  "description": "A downloaded script piped into bash, sudo sh -s, process substitution, iex and iex DownloadString is a finding; curl into python -c, jq, a download to a file and Invoke-WebRequest -OutFile are not.",
+  "entryPoints": [
+    {
+      "path": "azure-pipelines.yml",
+      "status": "Evaluated",
+      "reasons": []
+    }
+  ],
+  "rules": {
+    "YML001": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML002": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML008": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML009": {
+      "status": "Evaluated",
+      "reasons": []
+    }
+  },
+  "findings": [
+    {
+      "ruleId": "YML008",
+      "severity": "Medium",
+      "file": "azure-pipelines.yml",
+      "line": 5,
+      "column": 5,
+      "structuralPath": "steps[bash#0]",
+      "key": "InlineScript:bash",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML008",
+      "severity": "Medium",
+      "file": "azure-pipelines.yml",
+      "line": 6,
+      "column": 5,
+      "structuralPath": "steps[bash#0]",
+      "key": "InlineScript:sh",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML008",
+      "severity": "Medium",
+      "file": "azure-pipelines.yml",
+      "line": 10,
+      "column": 5,
+      "structuralPath": "steps[bash#0]",
+      "key": "InlineScript:bash",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML008",
+      "severity": "Medium",
+      "file": "azure-pipelines.yml",
+      "line": 12,
+      "column": 5,
+      "structuralPath": "steps[pwsh#0]",
+      "key": "InlineScript:iex",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML008",
+      "severity": "Medium",
+      "file": "azure-pipelines.yml",
+      "line": 13,
+      "column": 5,
+      "structuralPath": "steps[pwsh#0]",
+      "key": "InlineScript:iex",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    }
+  ]
+}

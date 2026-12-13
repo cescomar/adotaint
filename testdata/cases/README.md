@@ -20,18 +20,19 @@ are compared; everything else (titles, details, fingerprints, timestamps) is not
 | `args.repositories` | Optional: `{alias: dir}` passed as `--repository alias=<case>/dir`; findings in it are named `alias:path` |
 | `exitCode` | Optional: exit code with the defaults (`--fail-on High`); it must follow from the findings and statuses |
 | `entryPoints` | Every entry point with `status` (`Evaluated`, `Partial`, `NotEvaluated`) and `reasons` (SPEC reason codes) |
-| `rules` | Status of YML001 and YML002 with `reasons` (sorted, distinct; empty when `Evaluated`) |
+| `rules` | Status of every rule of the catalog with `reasons` (sorted, distinct; empty when `Evaluated`) |
 | `findings` | Exact list; order: file, line, column, ruleId |
 
 A finding lists `ruleId`, `severity`, `file`, `line`, `column`, `structuralPath`, `key`,
-`entryPoints` (only those through which the source reaches the sink) and, for YML001,
+`entryPoints` (only those through which the source reaches the sink) and, for YML001 and YML009,
 `source` (canonical predefined variable), `via` (variable it flowed through, when any) and
 `conditional` (`{file, line}` of the enclosing `${{ if/elseif/else/each }}`, when any).
 Fields not listed for a finding are `null` in the report. `occurrence` is compared only when
 the case lists it.
 
 `line`/`column` are 1-based, columns in UTF-16 code units, and point at the `$` of the
-`$(...)` occurrence for YML001 and at the `persistCredentials` key for YML002.
+`$(...)` occurrence for YML001 and YML009, at the `persistCredentials` key for YML002 and at
+the start of the matched command for YML008.
 
 Some inputs are intentionally rejected by Azure Pipelines (`_engine/18` anchors, `_engine/21`
 and `22` several documents, `_engine/25` duplicate keys); every other input is meant to be a

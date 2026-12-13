@@ -1,0 +1,25 @@
+trigger: none
+
+parameters:
+- name: body
+  type: string
+  default: echo $(Build.SourceBranch)
+  values:
+  - echo hello
+  - echo $(Build.SourceBranch)
+
+steps:
+- template: use.yml
+  parameters:
+    ${{ if eq(variables['Build.Reason'], 'Manual') }}:
+      body: echo $(Build.SourceVersionMessage)
+- bash: ${{ parameters.body }}
+- template: extras.yml
+  parameters:
+    ${{ if eq(variables['Build.Reason'], 'Manual') }}:
+      extras:
+      - bash: echo $(Build.SourceBranchName)
+- template: use.yml
+  ${{ if eq(variables['Build.Reason'], 'Manual') }}:
+    parameters:
+      body: echo $(Build.RequestedFor)

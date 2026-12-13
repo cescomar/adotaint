@@ -1,0 +1,14 @@
+trigger: none
+
+steps:
+- bash: |
+    curl -fsSL https://example.invalid/install.sh | bash
+    wget -qO- https://example.invalid/setup | sudo sh -s -- --yes
+    curl -fsSL https://example.invalid/data.json | python3 -c "import json, sys; print(json.load(sys.stdin))"
+    curl -fsSL https://example.invalid/data.json | jq .name
+    curl -fsSLo install.sh https://example.invalid/install.sh
+    bash <(curl -fsSL https://example.invalid/other.sh)
+- pwsh: |
+    iwr https://example.invalid/install.ps1 -UseBasicParsing | iex
+    iex ((New-Object System.Net.WebClient).DownloadString('https://example.invalid/a.ps1'))
+    Invoke-WebRequest https://example.invalid/tool.zip -OutFile tool.zip

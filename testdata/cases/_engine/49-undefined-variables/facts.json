@@ -1,0 +1,201 @@
+{
+  "tool": "adotaint",
+  "kind": "PipelineFacts",
+  "schemaVersion": 1,
+  "repository": {
+    "provider": null,
+    "projectId": null,
+    "repositoryId": null,
+    "revision": null
+  },
+  "entryPointSource": "Discovered",
+  "pipelines": [
+    {
+      "entryPoint": "azure-pipelines.yml",
+      "coverage": {
+        "status": "Partial",
+        "reasons": [
+          "TemplateNotFound"
+        ]
+      },
+      "triggers": {
+        "ci": "None",
+        "pr": "Default",
+        "schedules": "Absent"
+      },
+      "pools": [
+        {
+          "kind": "Default",
+          "name": null,
+          "file": "azure-pipelines.yml",
+          "line": 8,
+          "persistCredentials": null
+        },
+        {
+          "kind": "Default",
+          "name": null,
+          "file": "azure-pipelines.yml",
+          "line": 13,
+          "persistCredentials": null
+        },
+        {
+          "kind": "Default",
+          "name": null,
+          "file": "azure-pipelines.yml",
+          "line": 19,
+          "persistCredentials": null
+        },
+        {
+          "kind": "Default",
+          "name": null,
+          "file": "azure-pipelines.yml",
+          "line": 24,
+          "persistCredentials": null
+        },
+        {
+          "kind": "Default",
+          "name": null,
+          "file": "azure-pipelines.yml",
+          "line": 31,
+          "persistCredentials": null
+        },
+        {
+          "kind": "Default",
+          "name": null,
+          "file": "azure-pipelines.yml",
+          "line": 40,
+          "persistCredentials": null
+        },
+        {
+          "kind": "Default",
+          "name": null,
+          "file": "azure-pipelines.yml",
+          "line": 47,
+          "persistCredentials": null
+        },
+        {
+          "kind": "Default",
+          "name": null,
+          "file": "azure-pipelines.yml",
+          "line": 52,
+          "persistCredentials": null
+        },
+        {
+          "kind": "Default",
+          "name": null,
+          "file": "azure-pipelines.yml",
+          "line": 64,
+          "persistCredentials": null
+        }
+      ],
+      "environments": [],
+      "persistCredentials": null,
+      "variablesInSinks": [
+        "TARGET",
+        "argOnly",
+        "flavor",
+        "fromEach",
+        "fromGroup",
+        "fromMissing",
+        "fromSettings",
+        "fromTemplateName",
+        "leg",
+        "maybe",
+        "pipelineLevel"
+      ],
+      "variablesInCodeSinks": [
+        "TARGET",
+        "flavor",
+        "fromEach",
+        "fromGroup",
+        "fromMissing",
+        "fromSettings",
+        "fromTemplateName",
+        "leg",
+        "maybe",
+        "pipelineLevel"
+      ],
+      "yamlVariables": [
+        "pipelineLevel"
+      ],
+      "undefinedVariablesInCodeSinks": [
+        "fromSettings"
+      ],
+      "untrustedSinkFindings": 0,
+      "untrustedCodeSinkFindings": 0,
+      "repositories": []
+    },
+    {
+      "entryPoint": "extends-case.yml",
+      "coverage": {
+        "status": "Partial",
+        "reasons": [
+          "DynamicStructure"
+        ]
+      },
+      "triggers": {
+        "ci": "None",
+        "pr": "Default",
+        "schedules": "Absent"
+      },
+      "pools": [
+        {
+          "kind": "Default",
+          "name": null,
+          "file": "extends-template.yml",
+          "line": 6,
+          "persistCredentials": null
+        }
+      ],
+      "environments": [],
+      "persistCredentials": null,
+      "variablesInSinks": [
+        "fromExtends"
+      ],
+      "variablesInCodeSinks": [
+        "fromExtends"
+      ],
+      "yamlVariables": [],
+      "undefinedVariablesInCodeSinks": [],
+      "untrustedSinkFindings": 0,
+      "untrustedCodeSinkFindings": 0,
+      "repositories": []
+    },
+    {
+      "entryPoint": "extends-template.yml",
+      "coverage": {
+        "status": "Partial",
+        "reasons": [
+          "DynamicStructure"
+        ]
+      },
+      "triggers": {
+        "ci": "Default",
+        "pr": "Default",
+        "schedules": "Absent"
+      },
+      "pools": [
+        {
+          "kind": "Default",
+          "name": null,
+          "file": "extends-template.yml",
+          "line": 6,
+          "persistCredentials": null
+        }
+      ],
+      "environments": [],
+      "persistCredentials": null,
+      "variablesInSinks": [
+        "fromExtends"
+      ],
+      "variablesInCodeSinks": [
+        "fromExtends"
+      ],
+      "yamlVariables": [],
+      "undefinedVariablesInCodeSinks": [],
+      "untrustedSinkFindings": 0,
+      "untrustedCodeSinkFindings": 0,
+      "repositories": []
+    }
+  ]
+}

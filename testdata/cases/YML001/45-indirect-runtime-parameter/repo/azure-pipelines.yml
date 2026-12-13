@@ -1,0 +1,29 @@
+trigger: none
+
+parameters:
+- name: x
+  type: string
+  default: stable
+  values:
+  - stable
+  - Build.SourceBranchName
+  - System.AccessToken
+- name: noDefault
+  type: string
+  values:
+  - stable
+  - Build.SourceVersionMessage
+- name: body
+  type: string
+  default: echo hello
+  values:
+  - echo hello
+  - echo $(Build.RequestedFor)
+
+variables:
+  stable: fixed
+
+steps:
+- bash: echo $(${{ parameters.x }})
+- bash: echo $(${{ parameters.noDefault }})
+- bash: ${{ parameters.body }}

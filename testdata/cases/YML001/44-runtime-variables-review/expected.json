@@ -1,0 +1,326 @@
+{
+  "description": "Counter-review cases: a YAML variable that reads a runtime variable; a later write never clears an earlier one; enabled: false never runs; settableVariables patterns, hyphenated step names, and a target that forbids the name only in one branch; $(date) is command substitution (DynamicValue), $BUILD_BUILDID is a known value, $MY_BRANCH is the dotted variable my.branch, a secret is not exported; exports that collide after conversion are all followed, deterministically; an environment read joins a possible runtime reset with the YAML value; a secret setting does not feed the exported value; ##VSO in upper case and single quotes are not the emitted value; echo arguments after the closing quote are, an escaped dollar is literal, and an env: value keeps its macro beside an expression. Third round: colliding YAML exports are all followed; conditional env: entries inside one mapping; a quote mark ends the variable name ($VAR\"_suffix); a secret setting over a safe YAML value exports the YAML value; isOutput under conditional step names registers every name. Fourth round: an env: mapping given by a template parameter is read in its possible values; an output step name given by a template parameter registers its values; a name given by another expression is DynamicValue. Fifth round: in PowerShell a backslash is literal (it does not stop $env: expansion) and a backtick escapes. Sixth round: CmdLine and script may run cmd, where a backslash is literal and single quotes do not quote. Seventh round: cmd substitution %X:a=b% and delayed expansion !X!.",
+  "entryPoints": [
+    {
+      "path": "azure-pipelines.yml",
+      "status": "Evaluated",
+      "reasons": []
+    }
+  ],
+  "rules": {
+    "YML001": {
+      "status": "Partial",
+      "reasons": [
+        "DynamicValue"
+      ]
+    },
+    "YML002": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML008": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML009": {
+      "status": "Evaluated",
+      "reasons": []
+    }
+  },
+  "findings": [
+    {
+      "ruleId": "YML001",
+      "severity": "High",
+      "file": "azure-pipelines.yml",
+      "line": 11,
+      "column": 16,
+      "structuralPath": "jobs[alias].steps[bash#1]",
+      "key": "InlineScript:alias",
+      "source": "Build.SourceBranch",
+      "via": "alias",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML001",
+      "severity": "High",
+      "file": "azure-pipelines.yml",
+      "line": 17,
+      "column": 16,
+      "structuralPath": "jobs[branching].steps[bash#2]",
+      "key": "InlineScript:tag",
+      "source": "Build.SourceBranch",
+      "via": "tag",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML001",
+      "severity": "High",
+      "file": "azure-pipelines.yml",
+      "line": 26,
+      "column": 16,
+      "structuralPath": "jobs[names].steps[bash#1]",
+      "key": "InlineScript:releaseBranch",
+      "source": "Build.SourceBranch",
+      "via": "releaseBranch",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML001",
+      "severity": "High",
+      "file": "azure-pipelines.yml",
+      "line": 29,
+      "column": 16,
+      "structuralPath": "jobs[names].steps[bash#3]",
+      "key": "InlineScript:make-tag.out",
+      "source": "Build.SourceBranch",
+      "via": "make-tag.out",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML001",
+      "severity": "High",
+      "file": "azure-pipelines.yml",
+      "line": 37,
+      "column": 16,
+      "structuralPath": "jobs[values].steps[bash#5]",
+      "key": "InlineScript:dotted",
+      "source": "Build.SourceBranch",
+      "via": "dotted",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML001",
+      "severity": "High",
+      "file": "azure-pipelines.yml",
+      "line": 54,
+      "column": 16,
+      "structuralPath": "jobs[collisions].steps[bash#3]",
+      "key": "InlineScript:copy",
+      "source": "Build.SourceBranch",
+      "via": "copy",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML001",
+      "severity": "High",
+      "file": "azure-pipelines.yml",
+      "line": 62,
+      "column": 16,
+      "structuralPath": "jobs[yamlJoin].steps[bash#2]",
+      "key": "InlineScript:fromTag",
+      "source": "Build.SourceBranch",
+      "via": "fromTag",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML001",
+      "severity": "High",
+      "file": "azure-pipelines.yml",
+      "line": 80,
+      "column": 16,
+      "structuralPath": "jobs[conditionalTarget].steps[bash#1]",
+      "key": "InlineScript:releaseBranch",
+      "source": "Build.SourceBranch",
+      "via": "releaseBranch",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML001",
+      "severity": "High",
+      "file": "azure-pipelines.yml",
+      "line": 84,
+      "column": 16,
+      "structuralPath": "jobs[payloads].steps[bash#1]",
+      "key": "InlineScript:spaced",
+      "source": "Build.SourceBranch",
+      "via": "spaced",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML001",
+      "severity": "High",
+      "file": "azure-pipelines.yml",
+      "line": 90,
+      "column": 16,
+      "structuralPath": "jobs[payloads].steps[bash#5]",
+      "key": "InlineScript:mixedEnv",
+      "source": "Build.SourceBranch",
+      "via": "mixedEnv",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML001",
+      "severity": "High",
+      "file": "azure-pipelines.yml",
+      "line": 99,
+      "column": 16,
+      "structuralPath": "jobs[round3].steps[bash#1]",
+      "key": "InlineScript:collided",
+      "source": "Build.SourceBranch",
+      "via": "collided",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML001",
+      "severity": "High",
+      "file": "azure-pipelines.yml",
+      "line": 106,
+      "column": 16,
+      "structuralPath": "jobs[round3].steps[bash#3]",
+      "key": "InlineScript:nested",
+      "source": "Build.SourceBranch",
+      "via": "nested",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML001",
+      "severity": "High",
+      "file": "azure-pipelines.yml",
+      "line": 108,
+      "column": 16,
+      "structuralPath": "jobs[round3].steps[bash#5]",
+      "key": "InlineScript:suffixed",
+      "source": "Build.SourceBranch",
+      "via": "suffixed",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML001",
+      "severity": "High",
+      "file": "azure-pipelines.yml",
+      "line": 119,
+      "column": 16,
+      "structuralPath": "jobs[round3].steps[bash#10]",
+      "key": "InlineScript:one.out",
+      "source": "Build.SourceBranch",
+      "via": "one.out",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML001",
+      "severity": "High",
+      "file": "azure-pipelines.yml",
+      "line": 131,
+      "column": 23,
+      "structuralPath": "jobs[round5].steps[pwsh#1]",
+      "key": "InlineScript:dropPath",
+      "source": "Build.SourceBranchName",
+      "via": "dropPath",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML001",
+      "severity": "High",
+      "file": "azure-pipelines.yml",
+      "line": 140,
+      "column": 23,
+      "structuralPath": "jobs[round6].steps[pwsh#0]",
+      "key": "InlineScript:cmdPath",
+      "source": "Build.SourceBranchName",
+      "via": "cmdPath",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML001",
+      "severity": "High",
+      "file": "azure-pipelines.yml",
+      "line": 142,
+      "column": 23,
+      "structuralPath": "jobs[round6].steps[pwsh#1]",
+      "key": "InlineScript:scriptQuoted",
+      "source": "Build.SourceBranchName",
+      "via": "scriptQuoted",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML001",
+      "severity": "High",
+      "file": "azure-pipelines.yml",
+      "line": 149,
+      "column": 23,
+      "structuralPath": "jobs[round6].steps[pwsh#2]",
+      "key": "InlineScript:cmdTrimmed",
+      "source": "Build.SourceBranch",
+      "via": "cmdTrimmed",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML001",
+      "severity": "High",
+      "file": "azure-pipelines.yml",
+      "line": 149,
+      "column": 37,
+      "structuralPath": "jobs[round6].steps[pwsh#2]",
+      "key": "InlineScript:cmdDelayed",
+      "source": "Build.SourceBranchName",
+      "via": "cmdDelayed",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML001",
+      "severity": "High",
+      "file": "templates/env.yml",
+      "line": 13,
+      "column": 14,
+      "structuralPath": "steps[bash#1]",
+      "key": "InlineScript:fromEnvParam",
+      "source": "Build.SourceBranch",
+      "via": "fromEnvParam",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML001",
+      "severity": "High",
+      "file": "templates/env.yml",
+      "line": 16,
+      "column": 14,
+      "structuralPath": "steps[bash#3]",
+      "key": "InlineScript:make.out",
+      "source": "Build.SourceBranch",
+      "via": "make.out",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    }
+  ]
+}

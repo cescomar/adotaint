@@ -1,0 +1,6 @@
+parameters:
+- name: y
+  type: string
+
+steps:
+- bash: echo $(${{ parameters.y }})

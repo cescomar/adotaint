@@ -1,0 +1,30 @@
+trigger: none
+
+jobs:
+- job: build
+  steps:
+  - bash: echo "##vso[task.setvariable variable=br]$BUILD_SOURCEBRANCHNAME"
+  - bash: echo "$(br)"
+  - pwsh: Write-Host "##vso[task.setvariable variable=msg;isOutput=true]$(Build.SourceVersionMessage)"
+    name: commit
+  - script: echo $(commit.msg)
+  - bash: echo "##vso[task.setvariable variable=blocked]$(Build.SourceBranch)"
+    target:
+      settableVariables: none
+  - bash: echo "$(blocked)"
+  - bash: echo "##vso[task.setvariable variable=pinned;isreadonly=true]main"
+  - bash: echo "##vso[task.setvariable variable=pinned]$BUILD_SOURCEBRANCH"
+  - bash: echo "$(pinned)"
+  - bash: echo "##vso[task.setvariable variable=mapped]$AUTHOR"
+    env:
+      AUTHOR: $(Build.RequestedFor)
+  - bash: echo "$(mapped)"
+  - bash: echo "##vso[task.setvariable variable=version]1.2.3"
+  - bash: echo "$(version)"
+  - bash: |
+      v=$(cat version.txt)
+      echo "##vso[task.setvariable variable=computed]$v"
+  - bash: echo "$(computed)"
+- job: other
+  steps:
+  - bash: echo "$(br)"

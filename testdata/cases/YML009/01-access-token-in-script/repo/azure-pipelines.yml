@@ -1,0 +1,13 @@
+trigger: none
+
+variables:
+  token: $(System.AccessToken)
+
+steps:
+- bash: |
+    git -c http.extraheader="AUTHORIZATION: bearer $(System.AccessToken)" fetch origin
+- bash: |
+    git -c http.extraheader="AUTHORIZATION: bearer $SYSTEM_ACCESSTOKEN" fetch origin
+  env:
+    SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+- pwsh: ./publish.ps1 -Token $(token)

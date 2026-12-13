@@ -1,0 +1,236 @@
+{
+  "description": "Counter-review cases: an interpreter given a script operand, -- with an operand, -n, -s -n, --version, or a pipe after an unquoted ; is not a finding; bash -s with arguments, a quoted ; inside the URL, and -o with its value are; a script passed as a whole template parameter is read where it is written, a parameter inserted as data is not a script, and an unbound whole script is DynamicValue. Third round: +n, -Ximporttime, -W with a quoted value and a quoted -s all read stdin. Fourth round: the last of -n and +n wins, -O takes a value, a redirection is not an operand, an escaped quote stays inside a double-quoted word. Fifth round: an interpreter given by path, through env, or through sudo with an option value.",
+  "entryPoints": [
+    {
+      "path": "azure-pipelines.yml",
+      "status": "Evaluated",
+      "reasons": []
+    }
+  ],
+  "rules": {
+    "YML001": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML002": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML008": {
+      "status": "Partial",
+      "reasons": [
+        "DynamicValue"
+      ]
+    },
+    "YML009": {
+      "status": "Evaluated",
+      "reasons": []
+    }
+  },
+  "findings": [
+    {
+      "ruleId": "YML008",
+      "severity": "Medium",
+      "file": "azure-pipelines.yml",
+      "line": 7,
+      "column": 5,
+      "structuralPath": "steps[bash#0]",
+      "key": "InlineScript:bash",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML008",
+      "severity": "Medium",
+      "file": "azure-pipelines.yml",
+      "line": 12,
+      "column": 5,
+      "structuralPath": "steps[bash#1]",
+      "key": "InlineScript:bash",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML008",
+      "severity": "Medium",
+      "file": "azure-pipelines.yml",
+      "line": 13,
+      "column": 5,
+      "structuralPath": "steps[bash#1]",
+      "key": "InlineScript:bash",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML008",
+      "severity": "Medium",
+      "file": "azure-pipelines.yml",
+      "line": 15,
+      "column": 5,
+      "structuralPath": "steps[bash#1]",
+      "key": "InlineScript:bash",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML008",
+      "severity": "Medium",
+      "file": "azure-pipelines.yml",
+      "line": 20,
+      "column": 5,
+      "structuralPath": "steps[bash#2]",
+      "key": "InlineScript:bash",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML008",
+      "severity": "Medium",
+      "file": "azure-pipelines.yml",
+      "line": 21,
+      "column": 5,
+      "structuralPath": "steps[bash#2]",
+      "key": "InlineScript:python",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML008",
+      "severity": "Medium",
+      "file": "azure-pipelines.yml",
+      "line": 22,
+      "column": 5,
+      "structuralPath": "steps[bash#2]",
+      "key": "InlineScript:python",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML008",
+      "severity": "Medium",
+      "file": "azure-pipelines.yml",
+      "line": 23,
+      "column": 5,
+      "structuralPath": "steps[bash#2]",
+      "key": "InlineScript:bash",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML008",
+      "severity": "Medium",
+      "file": "azure-pipelines.yml",
+      "line": 25,
+      "column": 5,
+      "structuralPath": "steps[bash#3]",
+      "key": "InlineScript:bash",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML008",
+      "severity": "Medium",
+      "file": "azure-pipelines.yml",
+      "line": 27,
+      "column": 5,
+      "structuralPath": "steps[bash#3]",
+      "key": "InlineScript:bash",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML008",
+      "severity": "Medium",
+      "file": "azure-pipelines.yml",
+      "line": 28,
+      "column": 5,
+      "structuralPath": "steps[bash#3]",
+      "key": "InlineScript:bash",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML008",
+      "severity": "Medium",
+      "file": "azure-pipelines.yml",
+      "line": 29,
+      "column": 5,
+      "structuralPath": "steps[bash#3]",
+      "key": "InlineScript:bash",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML008",
+      "severity": "Medium",
+      "file": "azure-pipelines.yml",
+      "line": 30,
+      "column": 5,
+      "structuralPath": "steps[bash#3]",
+      "key": "InlineScript:python",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML008",
+      "severity": "Medium",
+      "file": "azure-pipelines.yml",
+      "line": 32,
+      "column": 5,
+      "structuralPath": "steps[bash#4]",
+      "key": "InlineScript:bash",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML008",
+      "severity": "Medium",
+      "file": "azure-pipelines.yml",
+      "line": 33,
+      "column": 5,
+      "structuralPath": "steps[bash#4]",
+      "key": "InlineScript:bash",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML008",
+      "severity": "Medium",
+      "file": "azure-pipelines.yml",
+      "line": 34,
+      "column": 5,
+      "structuralPath": "steps[bash#4]",
+      "key": "InlineScript:python3",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML008",
+      "severity": "Medium",
+      "file": "templates/run.yml",
+      "line": 4,
+      "column": 13,
+      "structuralPath": "parameters[body].default",
+      "key": "InlineScript:bash",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    }
+  ]
+}

@@ -71,6 +71,18 @@
         "DynamicValue"
       ],
       "status": "Partial"
+    },
+    "YML008": {
+      "reasons": [
+        "DynamicValue"
+      ],
+      "status": "Partial"
+    },
+    "YML009": {
+      "reasons": [
+        "DynamicValue"
+      ],
+      "status": "Partial"
     }
   }
 }

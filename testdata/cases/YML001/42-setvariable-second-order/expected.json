@@ -1,0 +1,114 @@
+{
+  "description": "Variables set at runtime with ##vso[task.setvariable] reach later steps of the same job: from an environment variable, an isOutput variable read as step.name, an env: mapping; settableVariables none blocks the command; isreadonly is not honored (enforced by the agent only behind a server flag); a literal value is safe, a computed one is DynamicValue (YML001 only); another job does not see them.",
+  "entryPoints": [
+    {
+      "path": "azure-pipelines.yml",
+      "status": "Evaluated",
+      "reasons": []
+    }
+  ],
+  "rules": {
+    "YML001": {
+      "status": "Partial",
+      "reasons": [
+        "DynamicValue"
+      ]
+    },
+    "YML002": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML008": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML009": {
+      "status": "Evaluated",
+      "reasons": []
+    }
+  },
+  "findings": [
+    {
+      "ruleId": "YML001",
+      "severity": "High",
+      "file": "azure-pipelines.yml",
+      "line": 7,
+      "column": 17,
+      "structuralPath": "jobs[build].steps[bash#1]",
+      "key": "InlineScript:br",
+      "source": "Build.SourceBranchName",
+      "via": "br",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML001",
+      "severity": "High",
+      "file": "azure-pipelines.yml",
+      "line": 8,
+      "column": 73,
+      "structuralPath": "jobs[build].steps[commit]",
+      "key": "InlineScript:Build.SourceVersionMessage",
+      "source": "Build.SourceVersionMessage",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML001",
+      "severity": "High",
+      "file": "azure-pipelines.yml",
+      "line": 10,
+      "column": 18,
+      "structuralPath": "jobs[build].steps[script#0]",
+      "key": "InlineScript:commit.msg",
+      "source": "Build.SourceVersionMessage",
+      "via": "commit.msg",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML001",
+      "severity": "High",
+      "file": "azure-pipelines.yml",
+      "line": 11,
+      "column": 57,
+      "structuralPath": "jobs[build].steps[bash#2]",
+      "key": "InlineScript:Build.SourceBranch",
+      "source": "Build.SourceBranch",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML001",
+      "severity": "High",
+      "file": "azure-pipelines.yml",
+      "line": 17,
+      "column": 17,
+      "structuralPath": "jobs[build].steps[bash#6]",
+      "key": "InlineScript:pinned",
+      "source": "Build.SourceBranch",
+      "via": "pinned",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML001",
+      "severity": "High",
+      "file": "azure-pipelines.yml",
+      "line": 21,
+      "column": 17,
+      "structuralPath": "jobs[build].steps[bash#8]",
+      "key": "InlineScript:mapped",
+      "source": "Build.RequestedFor",
+      "via": "mapped",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    }
+  ]
+}

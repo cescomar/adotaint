@@ -34,21 +34,26 @@ type Facts struct {
 }
 
 // PipelineFacts are the facts of one entry point. VariablesInCodeSinks,
-// UntrustedCodeSinkFindings and PoolFact.PersistCredentials were added in v0.3.0 (still
-// schema 1: a reader that finds them absent uses the pipeline-wide fields).
+// UntrustedCodeSinkFindings and PoolFact.PersistCredentials were added in v0.3.0,
+// YamlVariables in v0.5.0, UndefinedVariablesInCodeSinks in v0.6.0 (still schema 1: a reader
+// that finds them absent uses the pipeline-wide fields or knows less).
 type PipelineFacts struct {
-	EntryPoint                string            `json:"entryPoint"`
-	Coverage                  FactsCoverage     `json:"coverage"`
-	Triggers                  Triggers          `json:"triggers"`
-	Pools                     []PoolFact        `json:"pools"`
-	Environments              []EnvironmentFact `json:"environments"`
-	PersistCredentials        *bool             `json:"persistCredentials"`
-	VariablesInSinks          []string          `json:"variablesInSinks"`
-	VariablesInCodeSinks      []string          `json:"variablesInCodeSinks"`
-	YamlVariables             []string          `json:"yamlVariables"`             // pipeline-level YAML definitions outside conditionals: not settable at queue time
-	UntrustedSinkFindings     *int              `json:"untrustedSinkFindings"`     // null when YML001 is disabled
-	UntrustedCodeSinkFindings *int              `json:"untrustedCodeSinkFindings"` // the same, in sinks a shell or interpreter parses
-	Repositories              []RepositoryFact  `json:"repositories"`
+	EntryPoint           string            `json:"entryPoint"`
+	Coverage             FactsCoverage     `json:"coverage"`
+	Triggers             Triggers          `json:"triggers"`
+	Pools                []PoolFact        `json:"pools"`
+	Environments         []EnvironmentFact `json:"environments"`
+	PersistCredentials   *bool             `json:"persistCredentials"`
+	VariablesInSinks     []string          `json:"variablesInSinks"`
+	VariablesInCodeSinks []string          `json:"variablesInCodeSinks"`
+	YamlVariables        []string          `json:"yamlVariables"` // pipeline-level YAML definitions outside conditionals: not settable at queue time
+	// Names a code sink reads (directly or through YAML variables) that no YAML definition
+	// visible from the step gives, in a step that links no variable group: their value comes
+	// from the pipeline settings, queue time or the system.
+	UndefinedVariablesInCodeSinks []string         `json:"undefinedVariablesInCodeSinks"`
+	UntrustedSinkFindings         *int             `json:"untrustedSinkFindings"`     // null when YML001 is disabled
+	UntrustedCodeSinkFindings     *int             `json:"untrustedCodeSinkFindings"` // the same, in sinks a shell or interpreter parses
+	Repositories                  []RepositoryFact `json:"repositories"`
 }
 
 // FactsCoverage is the entry point's coverage plus what the facts could not decide.
@@ -166,7 +171,7 @@ func pipelineFacts(ep engine.EntryPoint, ctx *model.Context, undecided []string)
 				p.Triggers.Schedules = "Unknown" // null, an expression or another shape
 			}
 		}
-		all, byJob, p.VariablesInSinks, p.VariablesInCodeSinks = steps(ctx, gap)
+		all, byJob, p.VariablesInSinks, p.VariablesInCodeSinks, p.UndefinedVariablesInCodeSinks = steps(ctx, gap)
 		for _, s := range ctx.Environments {
 			if name, ok := environmentName(s.Value); ok {
 				p.Environments = append(p.Environments, EnvironmentFact{Name: name, File: s.File.Path, Line: s.Key.Line})
@@ -213,6 +218,7 @@ func pipelineFacts(ep engine.EntryPoint, ctx *model.Context, undecided []string)
 	p.Environments = slices.Compact(p.Environments)
 	p.Pools, p.Environments, p.Repositories, p.YamlVariables = nonNil(p.Pools), nonNil(p.Environments), nonNil(p.Repositories), nonNil(p.YamlVariables)
 	p.VariablesInSinks, p.VariablesInCodeSinks = sortedSet(p.VariablesInSinks), nonNil(sortedSet(p.VariablesInCodeSinks))
+	p.UndefinedVariablesInCodeSinks = nonNil(sortedSet(p.UndefinedVariablesInCodeSinks))
 	return p
 }
 
@@ -247,7 +253,7 @@ func mergePersist(a, b *bool) *bool {
 // steps reads the checkouts and sinks of every step reached from the entry point: whether
 // credentials persist in the entry point and in each job, and the variables in every sink
 // and in sinks a shell or interpreter parses.
-func steps(ctx *model.Context, gap func(string)) (all persistence, byJob map[*model.Job]persistence, names, code []string) {
+func steps(ctx *model.Context, gap func(string)) (all persistence, byJob map[*model.Job]persistence, names, code, undefined []string) {
 	byJob = map[*model.Job]persistence{}
 	for _, s := range ctx.Steps {
 		if rules.ChecksOut(s) {
@@ -263,25 +269,28 @@ func steps(ctx *model.Context, gap func(string)) (all persistence, byJob map[*mo
 			byJob[s.Job] = job
 			all.yes, all.unknown = all.yes || job.yes, all.unknown || job.unknown
 		}
-		codeRefs, argvRefs, unknowns := rules.SinkVariables(s)
+		codeRefs, argvRefs, unknowns := rules.SinkVariables(ctx, s)
 		for _, reason := range unknowns {
 			gap(reason)
 		}
-		inCode := closure(codeRefs, s.Scope, gap)
+		inCode, undefinedHere := closure(codeRefs, s.Scope, gap)
 		code = append(code, inCode...)
+		undefined = append(undefined, undefinedHere...)
 		names = append(names, inCode...)
-		names = append(names, closure(argvRefs, s.Scope, gap)...)
+		inArgv, _ := closure(argvRefs, s.Scope, gap)
+		names = append(names, inArgv...)
 	}
-	return all, byJob, names, code
+	return all, byJob, names, code, undefined
 }
 
 // closure adds the variables that referenced variables reference, as the agent expands them
 // at job start (compile-time ${{ variables.X }} in the declaring scope), through every value a
 // conditionally defined variable may have. Cycles stop. An unvisited variable still to expand
 // after maxVariableHops is a gap (PropagationDepth); an expression that cannot be followed is
-// DynamicValue: never a complete list.
-func closure(names []string, scope *model.Scope, gap func(string)) []string {
-	out := slices.Clone(names)
+// DynamicValue: never a complete list. undefined are the runtime references no YAML
+// definition at all gives, in a scope whose names are all known (model.Scope.Open).
+func closure(names []string, scope *model.Scope, gap func(string)) (out, undefined []string) {
+	out = slices.Clone(names)
 	frontier := make([]rules.Reference, len(names))
 	for i, n := range names {
 		frontier[i] = rules.Reference{Name: n}
@@ -296,6 +305,9 @@ func closure(names []string, scope *model.Scope, gap func(string)) []string {
 			}
 			v := lookup.Lookup(r.Name)
 			if v == nil {
+				if r.Scope == nil && !scope.Open() {
+					undefined = append(undefined, r.Name)
+				}
 				continue
 			}
 			for _, alt := range v.All() {
@@ -318,7 +330,7 @@ func closure(names []string, scope *model.Scope, gap func(string)) []string {
 		}
 		frontier = next
 	}
-	return out
+	return out, undefined
 }
 
 func trigger(root *yaml.Node, key string) string {

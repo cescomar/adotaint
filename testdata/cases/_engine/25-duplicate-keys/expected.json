@@ -4,7 +4,9 @@
   "entryPoints": [ { "path": "azure-pipelines.yml", "status": "Partial", "reasons": [ "DuplicateKey" ] } ],
   "rules": {
     "YML001": { "status": "Partial", "reasons": [ "DuplicateKey" ] },
-    "YML002": { "status": "Partial", "reasons": [ "DuplicateKey" ] }
+    "YML002": { "status": "Partial", "reasons": [ "DuplicateKey" ] },
+    "YML008": { "status": "Partial", "reasons": [ "DuplicateKey" ] },
+    "YML009": { "status": "Partial", "reasons": [ "DuplicateKey" ] }
   },
   "findings": [
     {

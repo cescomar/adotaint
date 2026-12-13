@@ -1,0 +1,69 @@
+{
+  "description": "Derived sources: the branch and requester of a pipeline resource (alias with a hyphen) and Build.BuildNumber when the run number format includes $(SourceBranchName); runID is safe.",
+  "entryPoints": [
+    {
+      "path": "azure-pipelines.yml",
+      "status": "Evaluated",
+      "reasons": []
+    }
+  ],
+  "rules": {
+    "YML001": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML002": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML008": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML009": {
+      "status": "Evaluated",
+      "reasons": []
+    }
+  },
+  "findings": [
+    {
+      "ruleId": "YML001",
+      "severity": "High",
+      "file": "azure-pipelines.yml",
+      "line": 12,
+      "column": 15,
+      "structuralPath": "steps[bash#0]",
+      "key": "InlineScript:resources.pipeline.up-stream.sourceBranch",
+      "source": "resources.pipeline.up-stream.sourceBranch",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML001",
+      "severity": "High",
+      "file": "azure-pipelines.yml",
+      "line": 12,
+      "column": 63,
+      "structuralPath": "steps[bash#0]",
+      "key": "InlineScript:resources.pipeline.up-stream.requestedFor",
+      "source": "resources.pipeline.up-stream.requestedFor",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML001",
+      "severity": "High",
+      "file": "azure-pipelines.yml",
+      "line": 14,
+      "column": 19,
+      "structuralPath": "steps[bash#2]",
+      "key": "InlineScript:Build.BuildNumber",
+      "source": "Build.BuildNumber",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    }
+  ]
+}

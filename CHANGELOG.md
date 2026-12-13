@@ -5,6 +5,41 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-13
+
+Read together with adoscope v0.12.0, which will use `undefinedVariablesInCodeSinks`. The facts
+schema is still 1.
+
+Expect new YML001 findings and new Partial results against an existing baseline, and two new
+rules.
+
+### Added
+
+- YML008 (Medium): a script downloaded and piped into an interpreter (`curl … | bash`,
+  `iwr … | iex`, `iex` of `DownloadString`, `bash <(curl …)`) runs whatever the server returns.
+- YML009 (Medium): `$(System.AccessToken)` written into script text or arguments, directly,
+  through variables or at compile time, puts the job token in the generated script or the
+  process arguments; map it through `env:`.
+- YML001 follows variables set at runtime with `##vso[task.setvariable]` to the later steps of
+  the same job (also `isOutput`, from an environment variable or an `env:` mapping, and YAML
+  variables that read them), honoring `settableVariables` and `enabled: false`. A command
+  only adds possibilities: a later safe value never clears an earlier one. A value it cannot
+  classify makes the later read `DynamicValue` instead of clean; facts coverage reports it the
+  same way.
+- YML001 derived sources (runtime only): the branch and requester of each pipeline resource
+  (`resources.pipeline.<alias>.sourceBranch`, `.requestedFor`), and `Build.BuildNumber` when the
+  run number format includes the branch, also through a compile-time variable.
+- YML001 and facts read `$(${{ parameters.x }})`: the bound name is the macro, with its own
+  Key so existing fingerprints do not move; every `values:` choice of a runtime parameter is
+  followed, and an unbound or free parameter is `DynamicValue`.
+- A `${{ parameters.x }}` inserted into a sink from a runtime parameter of the entry file is read
+  in every one of its `values:`, not only the default: whoever queues the run picks it.
+  Template arguments passed under `${{ if }}` keys are followed too.
+- Facts (still schema 1, an addition): `undefinedVariablesInCodeSinks` lists the names a code
+  sink reads that no YAML definition visible from the step gives, in steps whose variable
+  scopes are fully known (no variable group, matrix or unread template), so adoscope can tell a
+  queue-time value from a stage or job definition.
+
 ## [0.5.0] - 2026-12-12
 
 Read together with adoscope v0.11.0, which uses `yamlVariables`. The facts schema is still 1.
