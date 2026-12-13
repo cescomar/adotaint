@@ -130,3 +130,77 @@ Units a tool got wrong:
 | Case | Entry point | Category | Truth | Wrong |
 |---|---|---|---|---|
 | azure-pipelines-1.yml | azure-pipelines.yml | pipeToShell | positive | pipeline-check |
+
+# Real-world study
+
+`realworld.py` clones the YAML files of each repository in `realworld-repos.txt` at the
+commit pinned there (raw results are not committed: reports from real repositories never are), runs adotaint in discovery mode,
+then poutine and pipeline-check on the first 15 discovered entry points of each repository,
+given explicitly as above. Run on 2026-12-13 with the versions above.
+
+Sample: a convenience sample, not a random one. 20 large open-source projects known to use
+Azure Pipelines (Microsoft, .NET, Azure SDKs, scientific Python) and the 60 most-starred
+repositories with the GitHub topic `azure-pipelines` pushed since 2024. 54 of the 80 have at
+least one pipeline.
+
+## Coverage: how often adotaint says Partial
+
+2420 discovered entry points: 1417 Evaluated, 1001 Partial, 2 NotEvaluated. Partial is
+concentrated (Azure SDK for JS 255, dotnet/runtime 203, then 83 and below). Discovery also
+keeps templates that only other repositories include, whose parameters are unknown by
+design. Among entry points with a top-level `trigger`, `pr`, `schedules`, `resources` or
+`extends` (pipelines, not templates), 562 of 1610 (35%) are Partial.
+
+| Partial reason | Entry points |
+|---|---|
+| DynamicStructure | 724 |
+| UnresolvedTemplatePath | 202 |
+| ExternalTemplate | 98 |
+| TemplateNotFound | 15 |
+| DuplicateKey | 12 |
+| PathOutsideRoot | 10 |
+| UnsupportedYaml | 2 |
+| LimitInclusions | 1 |
+
+The report names the reason, not where it comes from, so the constructs behind them were
+estimated from the entry point files and confirmed by minimal reproductions:
+
+- `${{ each p in parameters.x }}: ${{ p.key }}: ${{ p.value }}` (copying a mapping parameter
+  into a job, the .NET Arcade and 1ES idiom): in 36% of DynamicStructure entry point files,
+  2% of Evaluated ones. Reproduced: with a literal binding it is DynamicStructure.
+- `template: ${{ parameters.x }}`: 49 of the 69 expression template paths in
+  UnresolvedTemplatePath files. Reproduced: a path bound to a literal is still unresolved,
+  and the findings of the template it names are missed.
+
+## Findings and disagreements
+
+358 entry points compared (at most 15 per repository).
+
+| Category | adotaint | poutine | pipeline-check | Units where they disagree |
+|---|---|---|---|---|
+| injection | 6 | 2 | 17 | 19 |
+| persistCredentials | 15 | no rule | 8 | 7 |
+| pipeToShell | 5 | 0 | 2 | 6 |
+| tokenInScript | 15 | no rule | no rule | 0 |
+
+Every disagreement was checked by hand at the reported line:
+
+- **Injection, adotaint only (4):** all true. `"$(Build.SourceBranch)"` in a PowerShell string
+  (microsoft/terminal), `-e BUILD_BRANCH=$(Build.SourceBranch)` in a template's docker command
+  (onnxruntime), `-SourceBranch '$(Build.SourceBranchName)'` in task arguments (Azure SDK for
+  JS), a PR source branch through `setvariable` in a template (satrapu/aspnet-core-logging).
+- **Injection, pipeline-check only (15):** one false positive (`$(Build.SourceVersion)`, a
+  commit SHA, which pipeline-check counts as untrusted with pull request ids and numbers).
+  The other 14 are its second check: a free-form `string` template or runtime parameter
+  spliced into a script. No predefined untrusted value is involved, so it is not YML001.
+  adotaint marks YML001 Partial (`DynamicValue`) there and never reports them clean.
+  Parameters chosen at queue time are adotaint's backlog YML003.
+- **persistCredentials, adotaint only (7):** all true, in templates (vscode, terminal) that
+  pipeline-check does not follow.
+- **pipeToShell (6):** adotaint only, 3 true (`bash -c "$(curl …)"` in a shared azure-cli
+  template) and 1 debatable (`curl … | sh` inside an exported string that cibuildwheel runs
+  later, wheelwright). adotaint and pipeline-check, 1 true (poutine misses `| sudo bash`).
+  pipeline-check only, 1 on a CircleCI orb file that adotaint discovers as a Partial entry
+  point: neither is an Azure pipeline finding, and the file should not have been discovered.
+- adotaint's positives without a competitor rule (tokenInScript, and the injections and
+  pipeToShell findings the others also report) were checked too: all match the rule.

@@ -12,3 +12,4 @@ baseline*.json
 *.sarif
 !testdata/**
 !docs/schema/*.json
+__pycache__/
