@@ -173,7 +173,7 @@ estimated from the entry point files:
   UnresolvedTemplatePath files. Reproduced: a path bound to a literal is still unresolved,
   and the findings of the template it names are missed.
 
-## After located gaps, each-copy and the discovery fix (unreleased)
+## After located gaps, each-copy and the discovery fix (0.7.0)
 
 With `gaps` in the report (file, line, column of every gap), each gap was classified by the
 construct on its line. The largest group was not a construct at all: 331 discovered "entry
@@ -199,7 +199,7 @@ ${{ parameter.key }}: ${{ parameter.value }}` (a template forwarding all its own
 another, 230 of the 252 places, .NET Arcade `eng/common`), then template paths from a
 parameter bound to a literal.
 
-## After parameter forwarding and open parameter bags (unreleased)
+## After parameter forwarding and open parameter bags (0.7.0)
 
 `${{ each parameter in parameters }}` among template arguments is now modeled as explicit
 forwarding, templates without declarations (most Arcade wrappers) receive every argument, and
@@ -209,6 +209,17 @@ build: no finding lost, no entry point worse, 47 templates dropped from discover
 now-Evaluated pipeline expands them (none had a finding of its own). Remaining largest causes:
 template paths from an expression (202 entry points) and other DynamicStructure shapes (248).
 
+## After nested extends (0.7.0)
+
+An extends template's own `extends:` is now followed; before, it was ignored and the entry
+point could be Evaluated with nothing modeled. Same 80 repositories and commits: 2057 entry
+points, 704 Evaluated, 1351 Partial (66%, was 28%), 2 NotEvaluated. `diffruns.py` against the
+previous build: no finding lost or gained in the repositories, 763 entry points Evaluated to
+Partial, 17 templates back in discovery. 754 of the 763 are azure-sdk-for-js and -python
+pipelines whose archetype extends `1es-redirect.yml`, which picks a 1ES Pipeline Template in
+another repository: these were false cleans. Template paths from an expression, tried on a
+branch, removed that gap from about 120 entry points but changed no finding and one entry
+point status, so they are not in this release.
 
 ## Diffing two builds
 

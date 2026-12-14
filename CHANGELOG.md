@@ -5,6 +5,13 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-14
+
+The facts schema is still 1. Expect many entry points to turn from `Evaluated` to `Partial`
+against an existing baseline: pipelines extending a template that itself extends another
+(often a template in another repository, such as the 1ES Pipeline Templates) were read as
+clean without being modeled. Defaults that no execution can use are no longer findings.
+
 ### Added
 
 - The JSON report locates coverage gaps: each entry point and rule has `gaps`, a list of
