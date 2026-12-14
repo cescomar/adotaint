@@ -1,0 +1,28 @@
+{
+  "description": "${{ each property in parameters.jobProperties }} copying an object parameter that has no default and no argument: its entries are unknown, DynamicStructure located at the each key (never clean); the job's own step is still reported.",
+  "args": { "entryPoints": [ "a.yml" ] },
+  "entryPoints": [
+    {
+      "path": "a.yml", "status": "Partial", "reasons": [ "DynamicStructure" ],
+      "gaps": [ { "reason": "DynamicStructure", "file": "templates/job.yml", "line": 7, "column": 3 } ]
+    }
+  ],
+  "rules": {
+    "YML001": {
+      "status": "Partial", "reasons": [ "DynamicStructure" ],
+      "gaps": [ { "reason": "DynamicStructure", "file": "templates/job.yml", "line": 7, "column": 3 } ]
+    },
+    "YML002": { "status": "Partial", "reasons": [ "DynamicStructure" ] },
+    "YML008": { "status": "Partial", "reasons": [ "DynamicStructure" ] },
+    "YML009": { "status": "Partial", "reasons": [ "DynamicStructure" ] }
+  },
+  "findings": [
+    {
+      "ruleId": "YML001", "severity": "High",
+      "file": "templates/job.yml", "line": 10, "column": 16,
+      "structuralPath": "jobs[build].steps[bash#0]",
+      "key": "InlineScript:Build.SourceBranchName", "source": "Build.SourceBranchName",
+      "entryPoints": [ "a.yml" ]
+    }
+  ]
+}

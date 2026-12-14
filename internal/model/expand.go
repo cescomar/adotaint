@@ -1,6 +1,7 @@
 package model
 
 import (
+	"cmp"
 	"regexp"
 	"slices"
 	"strconv"
@@ -15,7 +16,7 @@ import (
 type expander struct {
 	b          *Builder
 	ctx        *Context
-	reasons    map[string]bool
+	gaps       map[Gap]bool
 	files      map[string]bool
 	inclusions int64
 	stack      []string // files being expanded, for cycles and depth
@@ -39,12 +40,159 @@ func (fr frame) with(file *yamlx.File, params map[string]*Binding) frame {
 	return frame{file: file, params: params, loops: fr.loops, scope: fr.scope, pooled: fr.pooled, inherit: fr.inherit, job: fr.job}
 }
 
-func (e *expander) gap(reason string) { e.reasons[reason] = true }
+// at returns the frame and structural path prefix an entry of a mapping is read with: the
+// mapping's, or those of the binding a copied pair physically is in (SPEC §6.3).
+func (fr frame) at(en yamlx.Entry, prefix string) (frame, string) {
+	if en.File == nil {
+		return fr, prefix
+	}
+	return fr.with(en.File, fr.params), en.Path + "."
+}
+
+// entries is yamlx.Entries with the pairs `${{ each }}` copies from a parameter (copied). A key
+// set unconditionally more than once (written and copied, or by two copies) keeps every value:
+// each copied one is an alternative, conditional on its `each` key, so neither the written
+// value nor the copied one is dropped (SPEC §6.3).
+func (e *expander) entries(fr frame, m *yaml.Node) ([]yamlx.Entry, *yaml.Node) {
+	var eachOf map[*yaml.Node]*yaml.Node // copied key -> the each key that copied it
+	entries, dynamic := yamlx.EntriesWith(m, func(key, value, cond *yaml.Node) ([]yamlx.Entry, *yaml.Node, bool) {
+		pairs, d, ok := e.copied(fr.params, key, value, cond)
+		for _, p := range pairs {
+			if eachOf == nil {
+				eachOf = map[*yaml.Node]*yaml.Node{}
+			}
+			eachOf[p.Key] = key
+		}
+		return pairs, d, ok
+	})
+	if eachOf == nil {
+		return entries, dynamic
+	}
+	set := map[string]int{}
+	for _, en := range entries {
+		if en.Cond == nil {
+			set[strings.ToLower(en.Key.Value)]++
+		}
+	}
+	for i, en := range entries {
+		if en.File != nil && en.Cond == nil && set[strings.ToLower(en.Key.Value)] > 1 {
+			entries[i].Cond = eachOf[en.Key]
+		}
+	}
+	return entries, dynamic
+}
+
+// copiedKeys records DynamicStructure at every one of keys an `${{ each }}` copy supplies to m,
+// where it is written: the model reads these keys as written in m (template, deployment,
+// extends, ...), so a copied one would be dropped without a trace. Names are compared ignoring
+// case: a copy is never trusted to differ from them by case alone.
+func (e *expander) copiedKeys(fr frame, m *yaml.Node, keys ...string) {
+	entries, _ := e.entries(fr, m)
+	for _, en := range entries {
+		if en.File != nil && slices.ContainsFunc(keys, func(k string) bool { return strings.EqualFold(k, en.Key.Value) }) {
+			e.gap(ReasonDynamicStructure, en.File, en.Key)
+		}
+	}
+}
+
+// copied expands `${{ each v in parameters.x }}: {${{ v.key }}: ${{ v.value }}}` (the pair
+// possibly under one `${{ if }}` that reads only v.key, kept as the pairs' conditional): the
+// pairs of every literal mapping x may hold, where they are written. They are unconditional
+// when x has one value whatever the conditions, else conditional on the each key. ok is false
+// for any other shape. dynamic is the each key when x is unbound, too deep, or a value that is
+// not a literal mapping (that value is also a gap where it is written).
+func (e *expander) copied(params map[string]*Binding, key, value, cond *yaml.Node) (entries []yamlx.Entry, dynamic *yaml.Node, ok bool) {
+	param, filter := copyOf(key, value)
+	if param == "" {
+		return nil, nil, false
+	}
+	bs, tooDeep := ResolveAll(params[param])
+	if tooDeep || len(bs) == 0 {
+		dynamic = key
+	}
+	switch {
+	case filter != nil:
+		cond = filter
+	case !sole(params[param]):
+		cond = key
+	}
+	for _, b := range bs {
+		switch {
+		case b.Node.Kind == yaml.ScalarNode && b.Node.Tag == "!!null":
+		case b.Node.Kind != yaml.MappingNode || hasExpression(b.Node):
+			// ponytail: a template expression in the copied value would be read with this
+			// template's parameters, not the caller's; copy it once Entry carries the caller's.
+			e.gap(ReasonDynamicStructure, b.File, b.Node)
+			dynamic = key
+		default:
+			for i := 0; i+1 < len(b.Node.Content); i += 2 {
+				entries = append(entries, yamlx.Entry{Key: b.Node.Content[i], Value: b.Node.Content[i+1], Cond: cond, File: b.File, Path: b.Path})
+			}
+		}
+	}
+	return entries, dynamic, true
+}
+
+// copyOf matches the shape copied expands: the parameter's name ("" for another shape) and
+// the `${{ if }}` around the pair, if any.
+func copyOf(key, value *yaml.Node) (param string, filter *yaml.Node) {
+	loop := eachOverParam.FindStringSubmatch(key.Value)
+	if loop == nil || value.Kind != yaml.MappingNode || len(value.Content) != 2 {
+		return "", nil
+	}
+	k, v := value.Content[0], value.Content[1]
+	if c := ifKey.FindStringSubmatch(k.Value); c != nil && v.Kind == yaml.MappingNode && len(v.Content) == 2 {
+		// Only functions, quoted literals and v.key may remain in the condition.
+		rest := strings.ReplaceAll(quotedLiteral.ReplaceAllString(strings.ToLower(c[1]), ""), strings.ToLower(loop[1])+".key", "")
+		if strings.Trim(functionName.ReplaceAllString(rest, "("), " \t(),") != "" {
+			return "", nil
+		}
+		filter, k, v = k, v.Content[0], v.Content[1]
+	}
+	if !exprIs(k.Value, loop[1]+".key") || v.Kind != yaml.ScalarNode || !exprIs(v.Value, loop[1]+".value") {
+		return "", nil
+	}
+	return loop[2], filter
+}
+
+// exprIs reports whether s is exactly `${{ want }}` (property names are case-insensitive).
+func exprIs(s, want string) bool {
+	inner, ok := strings.CutPrefix(strings.TrimSpace(s), "${{")
+	inner, closed := strings.CutSuffix(inner, "}}")
+	return ok && closed && strings.EqualFold(strings.TrimSpace(inner), want)
+}
+
+// hasExpression reports whether a key or scalar under n holds a template expression.
+func hasExpression(n *yaml.Node) bool {
+	return strings.Contains(n.Value, "${{") || slices.ContainsFunc(n.Content, hasExpression)
+}
+
+// sole reports whether b is one value whatever the conditions: no caller along its forwarding
+// chain passes alternatives under `${{ if }}`.
+func sole(b *Binding) bool {
+	for range maxForwarding + 1 {
+		if b == nil || len(b.Alts) > 0 {
+			return false
+		}
+		v, ok := yamlx.Scalar(b.Node)
+		m := parameterRef.FindStringSubmatch(strings.TrimSpace(v))
+		if !ok || m == nil {
+			return true
+		}
+		b = b.Params[m[1]]
+	}
+	return false
+}
+
+// gap records reason at node n of file f: where the model stops (SPEC §7.2).
+func (e *expander) gap(reason string, f *yamlx.File, n *yaml.Node) {
+	e.gaps[GapAt(f, n, reason)] = true
+}
 
 func (e *expander) useFile(f *yamlx.File) {
 	e.files[f.Path] = true
-	if f.Duplicate {
-		e.gap(ReasonDuplicateKey)
+	if f.Duplicate != nil {
+		e.gap(ReasonDuplicateKey, f, f.Duplicate)
 	}
 }
 
@@ -53,10 +201,11 @@ func (e *expander) useFile(f *yamlx.File) {
 func (e *expander) pipeline(f *yamlx.File) {
 	scope := newScope(nil)
 	e.ctx.Variables = scope
-	openIfDynamic(scope, f.Root)
 	fr := frame{file: f, scope: scope}
 	fr.params = e.bind(fr, f, nil, "")
-	e.each(fr, f.Root, "variables", func(_, vars *yaml.Node, seg string) { e.variables(fr, vars, scope, seg != "") })
+	e.openIfDynamic(fr, scope, f.Root)
+	e.each(fr, f.Root, "variables", "", func(vf frame, en yamlx.Entry, _ string) { e.variables(vf, en.Value, scope, en.Cond != nil) })
+	e.copiedKeys(fr, f.Root, "extends", "trigger", "pr", "schedules", "resources", "name")
 	if ext, _ := yamlx.Get(f.Root, "extends"); ext != nil {
 		fr.inherit, fr.pooled = e.settings(fr, f.Root, false) // a pool next to extends applies to the template's jobs
 		e.extends(fr, ext)
@@ -71,34 +220,35 @@ func (e *expander) body(fr frame, m *yaml.Node, prefix string) {
 	fr = fr.enclosing(e.settings(fr, m, false))
 	job := &Job{} // a steps body is one implicit job, whichever branch chooses it
 	for _, kind := range []string{"stages", "jobs", "steps"} {
-		e.each(fr, m, kind, func(key, list *yaml.Node, seg string) {
-			inner := fr
+		e.each(fr, m, kind, prefix, func(inner frame, en yamlx.Entry, p string) {
 			if kind == "steps" {
 				e.runOn(job, fr.inherit...)
 				if !fr.pooled {
-					e.runOn(job, Setting{File: fr.file, Key: key, Implicit: PoolDefault})
+					e.runOn(job, Setting{File: inner.file, Key: en.Key, Implicit: PoolDefault})
 				}
 				inner.job = job
 			}
-			e.list(inner, list, kind, prefix+seg)
+			e.list(inner, en.Value, kind, p)
 		})
 	}
 }
 
 // each calls f for every value of key in mapping m: the last unconditional one (a repeated key
 // keeps its last value, SPEC §6.1) and every conditional branch, with the branch's `${{ if }}`
-// as the innermost conditional and seg its structural path segment ("if#0." ...; "" when
-// unconditional). A computed key is DynamicStructure.
-func (e *expander) each(fr frame, m *yaml.Node, key string, f func(k, v *yaml.Node, seg string)) (found bool) {
+// as the innermost conditional. f gets the frame and the structural path prefix of the mapping
+// holding the value: fr and base with the branch's segment ("if#0." ...), or, for a pair
+// copied from a parameter, those of the binding it physically is in. A computed key is
+// DynamicStructure.
+func (e *expander) each(fr frame, m *yaml.Node, key, base string, f func(fr frame, en yamlx.Entry, prefix string)) (found bool) {
 	if m != nil && m.Kind != yaml.MappingNode {
 		// An expression (or another shape) where a mapping must be: `strategy: ${{ parameters.x }}`,
 		// a hook or `on:` taken from a parameter. Its content is not modeled: never clean.
-		e.gap(ReasonDynamicStructure)
+		e.gap(ReasonDynamicStructure, fr.file, m)
 		return false
 	}
-	entries, dynamic := yamlx.Entries(m)
-	if dynamic {
-		e.gap(ReasonDynamicStructure)
+	entries, dynamic := e.entries(fr, m)
+	if dynamic != nil {
+		e.gap(ReasonDynamicStructure, fr.file, dynamic)
 	}
 	last := -1
 	for i, en := range entries {
@@ -111,12 +261,16 @@ func (e *expander) each(fr frame, m *yaml.Node, key string, f func(k, v *yaml.No
 			continue
 		}
 		found = true
+		in, prefix := fr.at(en, base)
 		if en.Cond == nil {
-			f(en.Key, en.Value, "")
+			f(in, en, prefix)
 			continue
 		}
+		if en.File == nil {
+			prefix += condSegment(m, en.Cond)
+		}
 		e.conds = append(e.conds, &Conditional{File: fr.file.Path, Line: en.Cond.Line})
-		f(en.Key, en.Value, condSegment(m, en.Cond))
+		f(in, en, prefix)
 		e.conds = e.conds[:len(e.conds)-1]
 	}
 	return found
@@ -186,19 +340,19 @@ func (fr frame) enclosing(pools []Setting, pooled bool) frame {
 // pool is set unconditionally, or in every branch of an `${{ if }}` / `${{ elseif }}` /
 // `${{ else }}` chain of the mapping that ends with an else.
 func (e *expander) settings(fr frame, m *yaml.Node, deployment bool) (pools []Setting, pooled bool) {
-	entries, _ := yamlx.Entries(m)
+	entries, _ := e.entries(fr, m)
 	branches := map[*yaml.Node]bool{}
 	for _, en := range entries {
 		switch {
 		case en.Key.Value == "pool":
-			pools = append(pools, Setting{File: fr.file, Key: en.Key, Value: en.Value, Cond: en.Cond})
+			pools = append(pools, Setting{File: cmp.Or(en.File, fr.file), Key: en.Key, Value: en.Value, Cond: en.Cond})
 			if en.Cond == nil {
 				pooled = true
 			} else {
 				branches[en.Cond] = true
 			}
 		case en.Key.Value == "environment" && deployment:
-			e.ctx.Environments = append(e.ctx.Environments, Setting{File: fr.file, Key: en.Key, Value: en.Value})
+			e.ctx.Environments = append(e.ctx.Environments, Setting{File: cmp.Or(en.File, fr.file), Key: en.Key, Value: en.Value})
 		}
 	}
 	if pooled || len(branches) == 0 {
@@ -223,44 +377,45 @@ func (e *expander) settings(fr frame, m *yaml.Node, deployment bool) (pools []Se
 }
 
 func (e *expander) extends(fr frame, ext *yaml.Node) {
+	e.copiedKeys(fr, ext, "template", "parameters")
 	ref, _ := yamlx.Get(ext, "template")
-	refValue, ok := yamlx.Scalar(ref)
-	if !ok {
-		e.gap(ReasonDynamicStructure)
+	if _, ok := yamlx.Scalar(ref); !ok {
+		e.gap(ReasonDynamicStructure, fr.file, cmp.Or(ref, ext))
 		return
 	}
 	args := argsOf(ext)
-	e.include(fr, refValue, args, "extends", func(tf frame, root *yaml.Node) {
-		openIfDynamic(tf.scope, root)
-		e.each(tf, root, "variables", func(_, vars *yaml.Node, seg string) { e.variables(tf, vars, tf.scope, seg != "") })
+	e.include(fr, ref, args, "extends", func(tf frame, root *yaml.Node) {
+		e.openIfDynamic(tf, tf.scope, root)
+		e.each(tf, root, "variables", "", func(vf frame, en yamlx.Entry, _ string) { e.variables(vf, en.Value, tf.scope, en.Cond != nil) })
 		e.body(tf, root, "")
 	})
 }
 
 // include reads a template, binds its parameters and calls expand with the template's frame.
-// argsPath is the structural path, in the caller's file, of the item holding `parameters`.
-func (e *expander) include(fr frame, ref string, args *yaml.Node, argsPath string, expand func(frame, *yaml.Node)) {
-	target, alias, reason := e.b.resolveTemplate(relPath(fr.file), fr.file.Repo, ref)
+// ref is the scalar `template:` value, where every gap of the inclusion is located; argsPath
+// is the structural path, in the caller's file, of the item holding `parameters`.
+func (e *expander) include(fr frame, ref *yaml.Node, args *yaml.Node, argsPath string, expand func(frame, *yaml.Node)) {
+	target, alias, reason := e.b.resolveTemplate(relPath(fr.file), fr.file.Repo, ref.Value)
 	if reason != "" {
-		e.gap(reason)
+		e.gap(reason, fr.file, ref)
 		return
 	}
 	key := alias + "\x00" + target
 	switch {
 	case slices.Contains(e.stack, key):
-		e.gap(ReasonTemplateCycle)
+		e.gap(ReasonTemplateCycle, fr.file, ref)
 		return
 	case int64(len(e.stack)) > e.b.limits.NestingDepth:
-		e.gap(ReasonLimitDepth)
+		e.gap(ReasonLimitDepth, fr.file, ref)
 		return
 	}
 	e.inclusions++
 	if e.inclusions > e.b.limits.InclusionsPerEntryPoint {
-		e.gap(ReasonLimitInclusions)
+		e.gap(ReasonLimitInclusions, fr.file, ref)
 		return
 	}
 	if !e.files[display(target, alias)] && int64(len(e.files)) >= e.b.limits.FilesPerEntryPoint {
-		e.gap(ReasonLimitFileCount)
+		e.gap(ReasonLimitFileCount, fr.file, ref)
 		return
 	}
 	tf, reason := e.b.load(target, alias)
@@ -268,7 +423,7 @@ func (e *expander) include(fr frame, ref string, args *yaml.Node, argsPath strin
 		reason = yamlx.ReasonUnsupportedYaml
 	}
 	if reason != "" {
-		e.gap(reason)
+		e.gap(reason, fr.file, ref)
 		return
 	}
 	e.useFile(tf)
@@ -281,12 +436,12 @@ func (e *expander) include(fr frame, ref string, args *yaml.Node, argsPath strin
 func (e *expander) bind(caller frame, tf *yamlx.File, args *yaml.Node, argsPath string) map[string]*Binding {
 	out := map[string]*Binding{}
 	decl, _ := yamlx.Get(tf.Root, "parameters")
-	if decl == nil || !e.mapping(args) {
+	if decl == nil || !e.mapping(caller.file, args) {
 		return out // no declared parameters, or arguments from an expression: none are known
 	}
-	entries, dynamic := yamlx.Entries(args)
-	if dynamic {
-		e.gap(ReasonDynamicStructure) // `${{ insert }}: ${{ parameters.x }}` among the arguments: any may be overridden
+	entries, dynamic := e.entries(caller, args)
+	if dynamic != nil {
+		e.gap(ReasonDynamicStructure, caller.file, dynamic) // `${{ insert }}: ${{ parameters.x }}` among the arguments: any may be overridden
 	}
 	declare := func(name string, def *yaml.Node, defPath string) {
 		var main *Binding
@@ -296,6 +451,9 @@ func (e *expander) bind(caller frame, tf *yamlx.File, args *yaml.Node, argsPath 
 				continue
 			}
 			b := &Binding{File: caller.file, Node: en.Value, Path: argsPath + ".parameters[" + name + "]", Params: caller.params}
+			if en.File != nil { // copied from a parameter by `${{ each }}`: where it is written
+				b.File, b.Path = en.File, en.Path+"."+name
+			}
 			if en.Cond == nil {
 				main = b // a repeated key keeps its last value
 			} else {
@@ -339,13 +497,16 @@ var (
 	conditionalKey = regexp.MustCompile(`^\$\{\{\s*(if|elseif|else|each)\b`)
 	eachOverParam  = regexp.MustCompile(`^\$\{\{\s*each\s+([A-Za-z0-9_]+)\s+in\s+parameters\.([A-Za-z0-9_]+)\s*\}\}$`)
 	identifier     = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
+	ifKey          = regexp.MustCompile(`^\$\{\{\s*if\s(.*)\}\}$`)
+	quotedLiteral  = regexp.MustCompile(`'(?:[^']|'')*'`)
+	functionName   = regexp.MustCompile(`[a-z]+\s*\(`)
 )
 
 // list expands a stages, jobs or steps sequence. Item ids follow SPEC §10.2 and depend only
 // on the physical list, never on the inclusion context.
 func (e *expander) list(fr frame, seq *yaml.Node, kind, prefix string) {
 	if seq.Kind != yaml.SequenceNode {
-		e.gap(ReasonDynamicStructure)
+		e.gap(ReasonDynamicStructure, fr.file, seq)
 		return
 	}
 	counts := map[string]int{}
@@ -359,12 +520,12 @@ func (e *expander) list(fr frame, seq *yaml.Node, kind, prefix string) {
 		case item.Kind == yaml.ScalarNode:
 			e.insert(fr, item, kind)
 		case item.Kind != yaml.MappingNode:
-			e.gap(ReasonDynamicStructure)
-		case len(item.Content) == 2 && strings.HasPrefix(item.Content[0].Value, "${{"):
+			e.gap(ReasonDynamicStructure, fr.file, item)
+		case len(item.Content) == 2 && strings.HasPrefix(item.Content[0].Value, "${{") && !copies(item):
 			key := item.Content[0]
 			m := conditionalKey.FindStringSubmatch(key.Value)
 			if m == nil {
-				e.gap(ReasonDynamicStructure) // ${{ insert }} or another construct in a list
+				e.gap(ReasonDynamicStructure, fr.file, key) // ${{ insert }} or another construct in a list
 				continue
 			}
 			inners := []frame{fr}
@@ -393,30 +554,38 @@ func (e *expander) list(fr frame, seq *yaml.Node, kind, prefix string) {
 			}
 			e.conds = e.conds[:len(e.conds)-1]
 		default:
+			e.copiedKeys(fr, item, "template", "parameters", "deployment")
+			nx := next
+			if copies(item) {
+				// A copied item's id never depends on the binding: `each#<n>`, as the block it is
+				// written as (SPEC §10.2).
+				id := next("each")
+				nx = func(string) string { return id }
+			}
 			if ref, _ := yamlx.Get(item, "template"); ref != nil {
 				itemPath := prefix + kind + "[" + next("template") + "]"
-				refValue, ok := yamlx.Scalar(ref)
-				if !ok {
-					e.gap(ReasonDynamicStructure)
+				if _, ok := yamlx.Scalar(ref); !ok {
+					e.gap(ReasonDynamicStructure, fr.file, ref)
 					continue
 				}
 				args := argsOf(item)
-				e.include(fr, refValue, args, itemPath, func(tf frame, root *yaml.Node) {
+				e.include(fr, ref, args, itemPath, func(tf frame, root *yaml.Node) {
+					e.copiedKeys(tf, root, kind)
 					if inner, _ := yamlx.Get(root, kind); inner != nil {
 						e.list(tf, inner, kind, "")
 					} else {
-						e.gap(ReasonDynamicStructure) // not a template of this kind
+						e.gap(ReasonDynamicStructure, fr.file, ref) // not a template of this kind
 					}
 				})
 				continue
 			}
 			switch kind {
 			case "stages":
-				e.stage(fr, item, prefix, next)
+				e.stage(fr, item, prefix, nx)
 			case "jobs":
-				e.job(fr, item, prefix, next)
+				e.job(fr, item, prefix, nx)
 			case "steps":
-				e.step(fr, item, prefix, next)
+				e.step(fr, item, prefix, nx)
 			}
 		}
 	}
@@ -428,7 +597,7 @@ func (e *expander) list(fr frame, seq *yaml.Node, kind, prefix string) {
 func (e *expander) insert(fr frame, item *yaml.Node, kind string) {
 	m := insertion.FindStringSubmatch(item.Value)
 	if m == nil {
-		e.gap(ReasonDynamicStructure)
+		e.gap(ReasonDynamicStructure, fr.file, item)
 		return
 	}
 	var bs []*Binding
@@ -438,7 +607,7 @@ func (e *expander) insert(fr frame, item *yaml.Node, kind string) {
 		bs = []*Binding{loop}
 	}
 	if len(bs) == 0 {
-		e.gap(ReasonDynamicStructure)
+		e.gap(ReasonDynamicStructure, fr.file, item)
 	}
 	for _, b := range bs { // every list a caller may pass, also under ${{ if }}
 		switch {
@@ -446,9 +615,16 @@ func (e *expander) insert(fr frame, item *yaml.Node, kind string) {
 			e.list(fr.with(b.File, b.Params), b.Node, kind, b.Path+".")
 		case b.Node.Kind == yaml.ScalarNode && b.Node.Tag == "!!null":
 		default:
-			e.gap(ReasonDynamicStructure)
+			e.gap(ReasonDynamicStructure, b.File, b.Node)
 		}
 	}
+}
+
+// copies reports whether a list item is a mapping whose only key copies a parameter's pairs
+// (copied): a step, job or stage, not a block of items.
+func copies(item *yaml.Node) bool {
+	param, _ := copyOf(item.Content[0], item.Content[1])
+	return param != ""
 }
 
 func idOf(item *yaml.Node, key, fallback string) string {
@@ -461,12 +637,12 @@ func idOf(item *yaml.Node, key, fallback string) string {
 func (e *expander) stage(fr frame, item *yaml.Node, prefix string, next func(string) string) {
 	path := prefix + "stages[" + idOf(item, "stage", next("stage")) + "]"
 	scope := newScope(fr.scope)
-	openIfDynamic(scope, item)
+	e.openIfDynamic(fr, scope, item)
 	pools, pooled := e.settings(fr, item, false)
-	e.each(fr, item, "variables", func(_, vars *yaml.Node, seg string) { e.variables(fr, vars, scope, seg != "") })
+	e.each(fr, item, "variables", "", func(vf frame, en yamlx.Entry, _ string) { e.variables(vf, en.Value, scope, en.Cond != nil) })
 	inner := fr.enclosing(pools, pooled)
 	inner.scope = scope
-	e.each(fr, item, "jobs", func(_, jobs *yaml.Node, seg string) { e.list(inner, jobs, "jobs", path+"."+seg) })
+	e.each(inner, item, "jobs", path+".", func(jf frame, en yamlx.Entry, p string) { e.list(jf, en.Value, "jobs", p) })
 }
 
 var hooks = []string{"preDeploy", "deploy", "routeTraffic", "postRouteTraffic"}
@@ -484,16 +660,16 @@ func (e *expander) job(fr frame, item *yaml.Node, prefix string, next func(strin
 	scope := newScope(fr.scope)
 	own, ownPooled := e.settings(fr, item, deployment)
 	pooled := ownPooled || fr.pooled
-	e.each(fr, item, "variables", func(_, vars *yaml.Node, seg string) { e.variables(fr, vars, scope, seg != "") })
-	openIfDynamic(scope, item)
-	entries, _ := yamlx.Entries(item)
+	e.each(fr, item, "variables", "", func(vf frame, en yamlx.Entry, _ string) { e.variables(vf, en.Value, scope, en.Cond != nil) })
+	e.openIfDynamic(fr, scope, item)
+	entries, _ := e.entries(fr, item)
 	for _, en := range entries {
 		if en.Key.Value != "strategy" {
 			continue
 		}
 		// Each matrix leg defines variables (not modeled); an expression may hold a matrix.
-		inner, dynamic := yamlx.Entries(en.Value)
-		scope.open = scope.open || dynamic || en.Value.Kind != yaml.MappingNode || slices.ContainsFunc(inner, func(s yamlx.Entry) bool { return s.Key.Value == "matrix" })
+		inner, dynamic := e.entries(fr, en.Value)
+		scope.open = scope.open || dynamic != nil || en.Value.Kind != yaml.MappingNode || slices.ContainsFunc(inner, func(s yamlx.Entry) bool { return s.Key.Value == "matrix" })
 	}
 	jf := fr
 	jf.scope = scope
@@ -503,7 +679,7 @@ func (e *expander) job(fr frame, item *yaml.Node, prefix string, next func(strin
 	if !pooled {
 		implicitJob = &Setting{File: fr.file, Key: jobKey, Implicit: PoolDefault}
 	}
-	e.runSteps(fr, jf, item, own, ownPooled, fr.inherit, implicitJob, path+".")
+	e.runSteps(jf, item, own, ownPooled, fr.inherit, implicitJob, path+".")
 	if !deployment {
 		return
 	}
@@ -511,62 +687,59 @@ func (e *expander) job(fr frame, item *yaml.Node, prefix string, next func(strin
 	// environment may hold VM resources, on those machines (unknown here). Strategies, hooks
 	// and their steps may each sit under a conditional key.
 	implicit := PoolDefault
-	if mayTargetVMs(item) {
+	if mayTargetVMs(entries) {
 		implicit = PoolUnknown
 	}
 	// A hook inherits the job's pools, and through them the stage's and pipeline's.
 	jobPools := fr.enclosing(own, ownPooled).inherit
-	hook := func(h, hookKey *yaml.Node, hookPath string) {
-		hookOwn, hookSet := e.settings(fr, h, false)
+	hook := func(hf frame, h, hookKey *yaml.Node, hookPath string) {
+		hookOwn, hookSet := e.settings(hf, h, false)
 		var implicitHook *Setting
 		if !hookSet && !pooled {
-			implicitHook = &Setting{File: fr.file, Key: hookKey, Implicit: implicit}
+			implicitHook = &Setting{File: hf.file, Key: hookKey, Implicit: implicit}
 		}
-		e.runSteps(fr, jf, h, hookOwn, hookSet, jobPools, implicitHook, hookPath) // each hook runs as a job of its own
+		e.runSteps(hf, h, hookOwn, hookSet, jobPools, implicitHook, hookPath) // each hook runs as a job of its own
 	}
-	e.each(fr, item, "strategy", func(_, strategy *yaml.Node, seg string) {
+	e.each(jf, item, "strategy", path+".", func(sf frame, en yamlx.Entry, p string) {
+		strategy := en.Value
 		if strategy.Kind != yaml.MappingNode {
-			e.gap(ReasonDynamicStructure) // a strategy from an expression: its jobs are not modeled
+			e.gap(ReasonDynamicStructure, sf.file, strategy) // a strategy from an expression: its jobs are not modeled
 			return
 		}
-		strategies, dynamic := yamlx.Entries(strategy)
-		if dynamic {
-			e.gap(ReasonDynamicStructure)
+		strategies, dynamic := e.entries(sf, strategy)
+		if dynamic != nil {
+			e.gap(ReasonDynamicStructure, sf.file, dynamic)
 		}
 		for _, st := range strategies {
 			if !slices.Contains(strategyNames, st.Key.Value) {
-				e.gap(ReasonDynamicStructure) // not a deployment strategy: its text never reaches a path
+				e.gap(ReasonDynamicStructure, cmp.Or(st.File, sf.file), st.Key) // not a deployment strategy: its text never reaches a path
 				continue
 			}
-			base := path + "." + seg + st.Key.Value + "."
+			stf, base := sf.at(st, p)
+			base += st.Key.Value + "."
 			for _, h := range hooks {
-				e.each(fr, st.Value, h, func(k, v *yaml.Node, hseg string) { hook(v, k, base+hseg+h+".") })
+				e.each(stf, st.Value, h, base, func(hf frame, en yamlx.Entry, hp string) { hook(hf, en.Value, en.Key, hp+h+".") })
 			}
-			e.each(fr, st.Value, "on", func(_, on *yaml.Node, oseg string) {
+			e.each(stf, st.Value, "on", base, func(of frame, on yamlx.Entry, op string) {
 				for _, outcome := range []string{"failure", "success"} {
-					e.each(fr, on, outcome, func(k, v *yaml.Node, hseg string) { hook(v, k, base+oseg+"on."+hseg+outcome+".") })
+					e.each(of, on.Value, outcome, op+"on.", func(hf frame, en yamlx.Entry, hp string) { hook(hf, en.Value, en.Key, hp+outcome+".") })
 				}
 			})
 		}
 	})
 }
 
-// runSteps expands the steps of a job or deployment hook mapping m. Each steps branch is a job
-// of its own: it runs on m's pools except those in another branch of the same
+// runSteps expands the steps of a job or deployment hook mapping m with frame jf. Each steps
+// branch is a job of its own: it runs on m's pools except those in another branch of the same
 // `${{ if }}`/`${{ elseif }}`/`${{ else }}` chain of m (a pool and steps chosen together),
 // on the inherited pools unless m sets its own unconditionally, and on implicit when m has none.
-func (e *expander) runSteps(fr, jf frame, m *yaml.Node, own []Setting, ownSet bool, inherited []Setting, implicit *Setting, path string) {
-	entries, _ := yamlx.Entries(m)
-	condOf := map[*yaml.Node]*yaml.Node{}
-	for _, en := range entries {
-		condOf[en.Key] = en.Cond
-	}
+func (e *expander) runSteps(jf frame, m *yaml.Node, own []Setting, ownSet bool, inherited []Setting, implicit *Setting, path string) {
 	exclusive := chains(m)
-	e.each(fr, m, "steps", func(k, steps *yaml.Node, seg string) {
+	e.each(jf, m, "steps", path, func(sf frame, en yamlx.Entry, p string) {
 		job := &Job{}
-		for _, p := range own {
-			if !exclusive(p.Cond, condOf[k]) {
-				e.runOn(job, p)
+		for _, s := range own {
+			if !exclusive(s.Cond, en.Cond) {
+				e.runOn(job, s)
 			}
 		}
 		if !ownSet {
@@ -575,9 +748,8 @@ func (e *expander) runSteps(fr, jf frame, m *yaml.Node, own []Setting, ownSet bo
 		if implicit != nil {
 			e.runOn(job, *implicit)
 		}
-		sf := jf
 		sf.job = job
-		e.list(sf, steps, "steps", path+seg)
+		e.list(sf, en.Value, "steps", p)
 	})
 }
 
@@ -607,11 +779,10 @@ func chains(m *yaml.Node) func(a, b *yaml.Node) bool {
 	}
 }
 
-// mayTargetVMs: some `environment:` of the job (in any branch) is `env.resource` (resource
-// type unknown here), an expression, or a mapping selecting a resource (resourceName or
-// resourceId) that is a virtual machine or of unknown type.
-func mayTargetVMs(job *yaml.Node) bool {
-	entries, _ := yamlx.Entries(job)
+// mayTargetVMs: some `environment:` among a job's entries (in any branch) is `env.resource`
+// (resource type unknown here), an expression, or a mapping selecting a resource (resourceName
+// or resourceId) that is a virtual machine or of unknown type.
+func mayTargetVMs(entries []yamlx.Entry) bool {
 	for _, en := range entries {
 		if en.Key.Value != "environment" {
 			continue
@@ -645,9 +816,9 @@ func mayTargetVMs(job *yaml.Node) bool {
 var stepKinds = []string{"script", "bash", "pwsh", "powershell", "checkout", "task", "download", "downloadBuild", "getPackage", "publish", "reviewApp"}
 
 func (e *expander) step(fr frame, item *yaml.Node, prefix string, next func(string) string) {
-	entries, dynamic := yamlx.Entries(item)
-	if dynamic {
-		e.gap(ReasonDynamicStructure)
+	entries, dynamic := e.entries(fr, item)
+	if dynamic != nil {
+		e.gap(ReasonDynamicStructure, fr.file, dynamic)
 	}
 	s := &Step{File: fr.file, Node: item, Entries: entries, Scope: fr.scope, Params: fr.params, TaskMajor: -1, Job: fr.job}
 	for _, k := range stepKinds {
@@ -657,7 +828,7 @@ func (e *expander) step(fr frame, item *yaml.Node, prefix string, next func(stri
 		}
 	}
 	if s.Kind == "" {
-		e.gap(ReasonDynamicStructure)
+		e.gap(ReasonDynamicStructure, fr.file, item)
 		return
 	}
 	s.Path = prefix + "steps[" + idOf(item, "name", next(s.Kind)) + "]"
@@ -674,15 +845,19 @@ func (e *expander) step(fr frame, item *yaml.Node, prefix string, next func(stri
 		}
 		s.Inputs = map[string]*Input{}
 		for _, in := range s.All("inputs") {
-			if !e.mapping(in.Value) {
+			inFile := cmp.Or(in.File, fr.file) // the inputs mapping may itself be copied
+			if !e.mapping(inFile, in.Value) {
 				continue
 			}
-			pairs, dynamic := yamlx.Entries(in.Value)
-			if dynamic {
-				e.gap(ReasonDynamicStructure)
+			pairs, dynamic := e.entries(fr, in.Value)
+			if dynamic != nil {
+				e.gap(ReasonDynamicStructure, inFile, dynamic)
 			}
 			unconditional := map[string]int{} // input -> index of its unconditional value
 			for _, p := range pairs {
+				if p.File == nil { // the inputs mapping may itself be copied
+					p.File, p.Path = in.File, in.Path
+				}
 				name := strings.ToLower(p.Key.Value)
 				if s.Inputs[name] == nil {
 					s.Inputs[name] = &Input{}
@@ -690,8 +865,8 @@ func (e *expander) step(fr frame, item *yaml.Node, prefix string, next func(stri
 				in := s.Inputs[name]
 				if p.Cond == nil {
 					if i, dup := unconditional[name]; dup {
-						e.gap(ReasonDuplicateKey) // Script and script are the same input
-						in.Values[i] = p          // the last value is used
+						e.gap(ReasonDuplicateKey, cmp.Or(p.File, fr.file), p.Key) // Script and script are the same input
+						in.Values[i] = p                                          // the last value is used
 						continue
 					}
 					unconditional[name] = len(in.Values)
@@ -709,13 +884,13 @@ func (e *expander) step(fr frame, item *yaml.Node, prefix string, next func(stri
 func (e *expander) variables(fr frame, n *yaml.Node, scope *Scope, conditional bool) {
 	switch n.Kind {
 	case yaml.MappingNode:
-		pairs, dynamic := yamlx.Entries(n)
-		if dynamic {
-			e.gap(ReasonDynamicStructure)
+		pairs, dynamic := e.entries(fr, n)
+		if dynamic != nil {
+			e.gap(ReasonDynamicStructure, fr.file, dynamic)
 			scope.open = true
 		}
 		for _, p := range pairs {
-			scope.set(&Variable{Name: p.Key.Value, File: fr.file, Value: scalarOrNil(p.Value)}, conditional || p.Cond != nil)
+			scope.set(&Variable{Name: p.Key.Value, File: cmp.Or(p.File, fr.file), Value: scalarOrNil(p.Value)}, conditional || p.Cond != nil)
 		}
 	case yaml.SequenceNode:
 		for _, item := range n.Content {
@@ -729,15 +904,15 @@ func (e *expander) variables(fr frame, n *yaml.Node, scope *Scope, conditional b
 					continue
 				}
 				// `value:` may be chosen by ${{ if }} keys inside the item: every value is possible.
-				entries, dynamic := yamlx.Entries(item)
-				if dynamic {
-					e.gap(ReasonDynamicStructure)
+				entries, dynamic := e.entries(fr, item)
+				if dynamic != nil {
+					e.gap(ReasonDynamicStructure, fr.file, dynamic)
 					scope.open = true
 				}
 				first := true
 				for _, en := range entries {
 					if en.Key.Value == "value" {
-						scope.set(&Variable{Name: name, File: fr.file, Value: scalarOrNil(en.Value)}, conditional || !first || en.Cond != nil)
+						scope.set(&Variable{Name: name, File: cmp.Or(en.File, fr.file), Value: scalarOrNil(en.Value)}, conditional || !first || en.Cond != nil)
 						first = false
 					}
 				}
@@ -750,19 +925,23 @@ func (e *expander) variables(fr frame, n *yaml.Node, scope *Scope, conditional b
 				scope.open = true
 				continue
 			}
-			if ref, ok := yamlx.Scalar(firstValue(item, "template")); ok {
+			if ref := firstValue(item, "template"); ref != nil && ref.Kind == yaml.ScalarNode {
+				e.copiedKeys(fr, item, "parameters")
 				args := argsOf(item)
 				read := false
 				e.include(fr, ref, args, "variables", func(tf frame, root *yaml.Node) {
+					e.copiedKeys(tf, root, "stages", "jobs", "steps", "extends")
 					for _, k := range []string{"stages", "jobs", "steps", "extends"} {
 						if v, _ := yamlx.Get(root, k); v != nil {
-							e.gap(ReasonDynamicStructure) // not a variables template: its content is not expanded here
+							e.gap(ReasonDynamicStructure, fr.file, ref) // not a variables template: its content is not expanded here
 							return
 						}
 					}
 					read = true
-					openIfDynamic(scope, root)
-					e.each(tf, root, "variables", func(_, vars *yaml.Node, seg string) { e.variables(tf, vars, scope, conditional || seg != "") })
+					e.openIfDynamic(tf, scope, root)
+					e.each(tf, root, "variables", "", func(vf frame, en yamlx.Entry, _ string) {
+						e.variables(vf, en.Value, scope, conditional || en.Cond != nil)
+					})
 				})
 				scope.open = scope.open || !read
 				continue
@@ -770,7 +949,7 @@ func (e *expander) variables(fr frame, n *yaml.Node, scope *Scope, conditional b
 			scope.open = true // an item of another shape (an expression such as ${{ item }}): its names are unknown
 		}
 	default:
-		if !e.mapping(n) { // an expression where definitions must be: never clean
+		if !e.mapping(fr.file, n) { // an expression where definitions must be: never clean
 			scope.open = true
 		}
 	}
@@ -779,11 +958,11 @@ func (e *expander) variables(fr frame, n *yaml.Node, scope *Scope, conditional b
 // mapping reports whether n can be read as a mapping (absent or null is an empty one). Any
 // other shape, such as an expression for task inputs, variables or template arguments
 // (`inputs: ${{ parameters.x }}`), is DynamicStructure: what it holds is not modeled.
-func (e *expander) mapping(n *yaml.Node) bool {
+func (e *expander) mapping(f *yamlx.File, n *yaml.Node) bool {
 	if n == nil || n.Kind == yaml.MappingNode || n.Kind == yaml.ScalarNode && n.Tag == "!!null" {
 		return true
 	}
-	e.gap(ReasonDynamicStructure)
+	e.gap(ReasonDynamicStructure, f, n)
 	return false
 }
 
@@ -796,8 +975,8 @@ func scalarOrNil(n *yaml.Node) *yaml.Node {
 
 // openIfDynamic marks a scope open when its mapping has keys given by an expression
 // (`${{ insert }}: ${{ parameters.x }}`): they may define variables.
-func openIfDynamic(scope *Scope, m *yaml.Node) {
-	if _, dynamic := yamlx.Entries(m); dynamic {
+func (e *expander) openIfDynamic(fr frame, scope *Scope, m *yaml.Node) {
+	if _, dynamic := e.entries(fr, m); dynamic != nil {
 		scope.open = true
 	}
 }

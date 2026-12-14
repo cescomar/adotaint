@@ -209,7 +209,9 @@ An entry point is a pipeline definition file, as opposed to a template. Sources,
    is a mapping with at least one of `trigger`, `pr`, `schedules`, `resources`, `stages`,
    `jobs`, `steps`, `extends`, **in the Azure Pipelines form** (`stages`, `jobs`, `steps` are
    sequences; a GitHub Actions workflow has a `jobs` *mapping* and an `on` key and is not a
-   pipeline). Every such file is modeled; one that another discovered entry point expands as
+   pipeline; `extends` is a mapping or a `${{ }}` expression, so another tool's scalar
+   `extends`, such as Vale's `extends: existence` or yamllint's `extends: default`, does not
+   count). Every such file is modeled; one that another discovered entry point expands as
    a template is then dropped, but only when that entry point is fully modeled (`Evaluated`,
    so the template's content was expanded where it is included) and the two do not reach each
    other (an inclusion cycle). Inclusion syntax alone never makes a file a template: a
@@ -315,6 +317,28 @@ each the references of its value), `Parameters` (name, type, whether `values:` i
   a reference to it is never promoted to a known source. Exception: `${{ each s in
   parameters.list }}` with `- ${{ s }}` as the body inserts the caller's bound list (its
   steps keep the caller's positions); the `each` key is their conditional.
+- `${{ each v in parameters.x }}:` as a key **inside a mapping** (the pipeline, a stage, a job,
+  a deployment hook or strategy, a step, `inputs:`, `variables:`, template `parameters:`) whose
+  value is exactly `${{ v.key }}: ${{ v.value }}`, possibly under one `${{ if }}` whose
+  condition reads only `v.key` (functions, quoted literals, `v.key`), copies x: for every value
+  x may hold (the binding, a default, values a caller passes under `${{ if }}`, forwarded as
+  `${{ parameters.y }}`), a literal mapping's entries are merged at that point as if written
+  there, each where it physically is (the caller's file and the binding's path, so a finding in
+  a copied value is located at the binding). The `${{ if }}` is the copied entries'
+  conditional; without it they are unconditional when x has one value whatever the
+  conditions, else the `each` key is their conditional. A copied key that is also set
+  unconditionally by a key written in the mapping (or by another copy; names compared
+  case-insensitively) never replaces it: both values are kept, the copied one conditional on
+  its `each` key, as branches are (the run would use one, or reject the duplicate). A null value
+  copies nothing. A single-key list item of that shape is a step, job or stage, not a block of
+  items. A copy that supplies a key the model reads only as written is `DynamicStructure` at
+  the copied key, in the caller's file: `template`, `parameters` and `deployment` of a list
+  item, `template` and `parameters` of `extends`, `extends`, `trigger`, `pr`, `schedules`,
+  `resources` and `name` at the pipeline root, the `stages`, `jobs` or `steps` a template is
+  included for (and `stages`, `jobs`, `steps`, `extends` of a variables template) at its root.
+  x unbound, too deep, any other value (a list, a
+  scalar, a mapping holding a template expression) or any other body or `each` is
+  `DynamicStructure`.
 - `${{ insert }}`: the inserted mapping is merged at that point.
 - Expression keys **inside a mapping** (the pipeline, a stage, a job, a step, `variables:`,
   `inputs:`, checkout options) are flattened the same way: every branch's entries are kept,
@@ -363,7 +387,7 @@ each the references of its value), `Parameters` (name, type, whether `values:` i
 | `template: path.yml@alias` (alias not mapped) | **not fetched**: entry point `Partial` with `ExternalTemplate` |
 | path containing `${{`, `$(` or `$[` | `UnresolvedTemplatePath`, entry point `Partial` (runtime paths are never expanded) |
 | local file missing / unreadable | `TemplateNotFound` / `Unreadable`, entry point `Partial` |
-| `- ${{ parameters.x }}` with no list bound (a binding forwarded as `${{ parameters.y }}` is followed), `${{ insert }}` in a list, a template of another kind (a jobs template used as steps, a file with `stages`, `jobs`, `steps` or `extends` used as a variables template), an item that is neither a step, a job nor a stage, an expression where a mapping must be (`inputs:`, `variables:`, template `parameters:`, `strategy:` given as `${{ parameters.x }}`) | `DynamicStructure`, entry point `Partial`: the structure is not guessed, and template arguments from an expression bind no parameter (defaults are not assumed) |
+| `- ${{ parameters.x }}` with no list bound (a binding forwarded as `${{ parameters.y }}` is followed), `${{ insert }}` in a list, a template of another kind (a jobs template used as steps, a file with `stages`, `jobs`, `steps` or `extends` used as a variables template), an item that is neither a step, a job nor a stage, an expression where a mapping must be (`inputs:`, `variables:`, template `parameters:`, `strategy:` given as `${{ parameters.x }}`), an `${{ each }}` copy (§6.3) of a value that is not a literal mapping | `DynamicStructure`, entry point `Partial`: the structure is not guessed, and template arguments from an expression bind no parameter (defaults are not assumed) |
 | `extends: template: ...` | resolved as above; the extended template becomes the body |
 
 Template kinds: stage, job, step and variable templates; parameters of type `stepList`,
@@ -479,6 +503,19 @@ Two levels, kept separate:
 `reasons` is the sorted, distinct union of the reason codes behind the status (entry point
 gaps, run-level gaps, the rule's own unknowns). Only the human message truncates (three
 reasons, then a count); JSON keeps them all.
+
+`gaps` says where each reason arises: `{reason, file, line, column}` (file named as findings
+name it, column in UTF-16 code units), sorted by file, line, column, reason and distinct. A
+model gap is located at the YAML node that caused it: the computed key, the expression where a
+mapping or list must be, the `template:` value (unresolved, external, missing or unsupported
+template, cycle, limits), the repeated key, the `${{ each }}` key of a copy (§6.3) that cannot
+be expanded and also, when the value bound is not a literal mapping, that value where it is
+written, a copied key the model reads only as written (§6.3) where the caller wrote it; an
+entry file that cannot be read at all at line 1,
+column 1. A rule's own unknown is located at the sink, the value or the step where the rule
+gave up; a rule's `gaps` also hold those of its entry points that are not `Evaluated`.
+Run-level reasons (`DiscoveryIncomplete`, `NoEntryPoints`) have no location. The console shows
+up to three locations as `file:line (Reason)`, then a count.
 
 ### 7.3 v1 rules
 
@@ -900,7 +937,13 @@ array is serialized as compact UTF-8 JSON without HTML escaping (Go:
   `jobs[<id>]` and a stage in a stage template at `stages[<id>]`, without the caller's
   prefix. A step supplied by the caller through a `stepList`/`jobList`/`stageList` parameter
   keeps the caller's file and the physical path of the binding:
-  `extends.parameters[pre].steps[prep]`.
+  `extends.parameters[pre].steps[prep]`. A value copied by `${{ each }}` (§6.3) is likewise
+  in the binding: a step's copied entries have the binding's path
+  (`steps[template#0].parameters[testStep]`), and what a copied entry contains continues from
+  it (`jobs[template#0].parameters[jobProperties].steps[bash#0]`); a step's own `<id>` never
+  reads a copied `name:`. A list item that is only such a copy is named `each#<n>` like the
+  block it is written as (`steps[each#0]`), whatever the caller binds, so the ids of the
+  steps, jobs and stages around it never depend on the binding.
 - `occurrence`: the same **physical** occurrence — identified internally by file and byte
   offset of the reference, because two macros in one folded scalar share the displayed
   position — reached through several inclusion contexts is **one** finding: entry points
@@ -918,12 +961,12 @@ path difference, template reached by two entry points, order of entry points irr
 
 `tool`, `schemaVersion`, `version`, `generatedAt`, `scope`
 (`root` as a label only — never an absolute path, which leaks user names —,
-`repository` as in §9, `entryPointSource`), `entryPoints` with coverage status and reasons
-(the one canonical list), `rules` (id, effective parameters, severity, status, reasons,
-message), `findings`, `suppressions` (rule, fingerprint, reason, expires, state, in config
+`repository` as in §9, `entryPointSource`), `entryPoints` with coverage status, reasons
+(the one canonical list) and gaps (§7.2), `rules` (id, effective parameters, severity, status,
+reasons, gaps, message), `findings`, `suppressions` (rule, fingerprint, reason, expires, state, in config
 order) and `baseline` (`new`, `existing`, `resolved`, `unverified`, `expires`, `expired`;
-`null` without `--baseline`). Set-like lists (reasons, entry points of a finding) are sorted
-and distinct. Schema: `docs/schema/report.schema.json`, checked against every golden case.
+`null` without `--baseline`). Set-like lists (reasons, gaps, entry points of a finding) are
+sorted and distinct. Schema: `docs/schema/report.schema.json`, checked against every golden case.
 
 ### 10.4 Baseline
 

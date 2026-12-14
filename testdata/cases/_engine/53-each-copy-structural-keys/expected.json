@@ -1,0 +1,23 @@
+{
+  "description": "An ${{ each }} copy that supplies a key the model reads as written (deployment: of a job, Template: of a jobs item in any case, extends: at the pipeline root) is DynamicStructure located at the copied key in the caller's file, never a plain job, an empty item or a body read as clean.",
+  "args": { "entryPoints": [ "a.yml", "b.yml", "c.yml" ] },
+  "entryPoints": [
+    { "path": "a.yml", "status": "Partial", "reasons": [ "DynamicStructure" ], "gaps": [ { "reason": "DynamicStructure", "file": "a.yml", "line": 8, "column": 7 } ] },
+    { "path": "b.yml", "status": "Partial", "reasons": [ "DynamicStructure" ], "gaps": [ { "reason": "DynamicStructure", "file": "b.yml", "line": 8, "column": 7 } ] },
+    { "path": "c.yml", "status": "Partial", "reasons": [ "DynamicStructure" ], "gaps": [ { "reason": "DynamicStructure", "file": "c.yml", "line": 5, "column": 5 } ] }
+  ],
+  "rules": {
+    "YML001": {
+      "status": "Partial", "reasons": [ "DynamicStructure" ],
+      "gaps": [
+        { "reason": "DynamicStructure", "file": "a.yml", "line": 8, "column": 7 },
+        { "reason": "DynamicStructure", "file": "b.yml", "line": 8, "column": 7 },
+        { "reason": "DynamicStructure", "file": "c.yml", "line": 5, "column": 5 }
+      ]
+    },
+    "YML002": { "status": "Partial", "reasons": [ "DynamicStructure" ] },
+    "YML008": { "status": "Partial", "reasons": [ "DynamicStructure" ] },
+    "YML009": { "status": "Partial", "reasons": [ "DynamicStructure" ] }
+  },
+  "findings": []
+}

@@ -1,0 +1,6 @@
+parameters:
+- name: x
+  type: object
+  default: {}
+
+extends: ${{ parameters.x }}

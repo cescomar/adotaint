@@ -1,0 +1,9 @@
+trigger:
+- main
+
+jobs:
+- template: templates/job.yml
+  parameters:
+    cfg:
+      deployment: web
+      environment: prod

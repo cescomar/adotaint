@@ -144,7 +144,7 @@ func runScan(args []string, stdout, stderr io.Writer) int {
 		st := res.Rules[i]
 		rep.Rules = append(rep.Rules, report.RuleEntry{
 			ID: r.ID, Severity: cfg.EffectiveSeverity(r), Parameters: cfg.EffectiveParameters(r),
-			Status: st.Status, Reasons: st.Reasons, Message: st.Message,
+			Status: st.Status, Reasons: st.Reasons, Gaps: st.Gaps, Message: st.Message,
 		})
 	}
 

@@ -2,6 +2,7 @@ package model
 
 import (
 	"fmt"
+	"maps"
 	"path"
 	"slices"
 	"strings"
@@ -172,7 +173,8 @@ func dropReached(run *Run) {
 var pipelineKeys = []string{"trigger", "pr", "schedules", "resources", "stages", "jobs", "steps", "extends"}
 
 // looksLikePipeline: a mapping with a pipeline key, where stages/jobs/steps are sequences
-// (a GitHub Actions workflow has an `on` key and a `jobs` mapping).
+// (a GitHub Actions workflow has an `on` key and a `jobs` mapping). A scalar `extends` (Vale,
+// yamllint) is not one; an `extends` expression may insert a mapping, so it still counts.
 func looksLikePipeline(root *yaml.Node) bool {
 	if root == nil || root.Kind != yaml.MappingNode {
 		return false
@@ -185,6 +187,9 @@ func looksLikePipeline(root *yaml.Node) bool {
 		}
 		if slices.Contains([]string{"stages", "jobs", "steps"}, key) && value.Kind != yaml.SequenceNode {
 			return false
+		}
+		if key == "extends" && value.Kind != yaml.MappingNode && !strings.HasPrefix(value.Value, "${{") {
+			continue
 		}
 		found = found || slices.Contains(pipelineKeys, key)
 	}
@@ -233,18 +238,21 @@ func (b *Builder) model(run *Run, entry string) {
 		reason = yamlx.ReasonUnsupportedYaml
 	}
 	if reason != "" {
-		run.Entries = append(run.Entries, EntryCoverage{Path: entry, Status: NotEvaluated, Reasons: []string{reason}})
+		// The whole file is unusable: located at its start.
+		gap := Gap{Reason: reason, File: entry, Line: 1, Column: 1}
+		run.Entries = append(run.Entries, EntryCoverage{Path: entry, Status: NotEvaluated, Reasons: []string{reason}, Gaps: []Gap{gap}})
 		return
 	}
-	e := &expander{b: b, ctx: &Context{Entry: entry, File: f}, reasons: map[string]bool{}, files: map[string]bool{}}
+	e := &expander{b: b, ctx: &Context{Entry: entry, File: f}, gaps: map[Gap]bool{}, files: map[string]bool{}}
 	e.useFile(f)
 	e.stack = []string{"\x00" + entry}
 	e.pipeline(f)
-	cov := EntryCoverage{Path: entry, Status: Evaluated, Files: e.files}
-	for r := range e.reasons {
-		cov.Reasons = append(cov.Reasons, r)
+	cov := EntryCoverage{Path: entry, Status: Evaluated, Files: e.files, Gaps: SortGaps(slices.Collect(maps.Keys(e.gaps)))}
+	for _, g := range cov.Gaps {
+		cov.Reasons = append(cov.Reasons, g.Reason)
 	}
 	slices.Sort(cov.Reasons)
+	cov.Reasons = slices.Compact(cov.Reasons)
 	if len(cov.Reasons) > 0 {
 		cov.Status = Partial
 	}

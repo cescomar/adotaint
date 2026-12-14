@@ -1,0 +1,15 @@
+parameters:
+- name: cfg
+  type: object
+  default: {}
+
+jobs:
+- pool:
+    vmImage: ubuntu-latest
+  ${{ each p in parameters.cfg }}:
+    ${{ p.key }}: ${{ p.value }}
+  strategy:
+    runOnce:
+      deploy:
+        steps:
+        - bash: echo $(Build.SourceBranchName)

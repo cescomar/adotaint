@@ -1,0 +1,8 @@
+trigger:
+- main
+
+steps:
+- template: templates/step.yml
+  parameters:
+    s:
+      bash: echo $(Build.SourceVersionMessage)

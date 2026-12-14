@@ -6,6 +6,7 @@
 package model
 
 import (
+	"cmp"
 	"regexp"
 	"slices"
 	"strings"
@@ -40,7 +41,36 @@ type EntryCoverage struct {
 	Path    string
 	Status  string
 	Reasons []string
+	Gaps    []Gap // where each reason arises (SPEC §10.3), sorted and distinct
 	Files   map[string]bool
+}
+
+// Gap is a reason code and the position of the YAML node that caused it, in a file named as
+// findings name it (its path, or `alias:path`). Columns count UTF-16 code units (SPEC §10.1).
+type Gap struct {
+	Reason string `json:"reason"`
+	File   string `json:"file"`
+	Line   int    `json:"line"`
+	Column int    `json:"column"`
+}
+
+// GapAt locates reason at node n of file f.
+func GapAt(f *yamlx.File, n *yaml.Node, reason string) Gap {
+	p := f.PositionOf(n)
+	return Gap{Reason: reason, File: f.Path, Line: p.Line, Column: p.Column}
+}
+
+// SortGaps sorts gaps by file, line, column and reason, drops repeats, and never returns nil.
+func SortGaps(gaps []Gap) []Gap {
+	out := slices.Clone(gaps)
+	slices.SortFunc(out, func(a, b Gap) int {
+		return cmp.Or(strings.Compare(a.File, b.File), cmp.Compare(a.Line, b.Line), cmp.Compare(a.Column, b.Column), strings.Compare(a.Reason, b.Reason))
+	})
+	out = slices.Compact(out)
+	if out == nil {
+		return []Gap{}
+	}
+	return out
 }
 
 // Run is the model of one scan.
@@ -200,6 +230,15 @@ func (s *Step) ConditionalOf(e yamlx.Entry) *Conditional {
 		return &Conditional{File: s.File.Path, Line: e.Cond.Line}
 	}
 	return s.Conditional
+}
+
+// At returns where an entry of the step physically is: the step's file and path, or, for a
+// pair copied from a parameter by `${{ each }}`, the binding's (SPEC §6.3).
+func (s *Step) At(e yamlx.Entry) (*yamlx.File, string) {
+	if e.File != nil {
+		return e.File, e.Path
+	}
+	return s.File, s.Path
 }
 
 // Variable is a variable definition visible in a scope. Prev is the definition it may leave

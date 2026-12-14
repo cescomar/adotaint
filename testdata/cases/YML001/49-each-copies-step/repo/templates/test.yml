@@ -1,0 +1,9 @@
+parameters:
+- name: testStep
+  type: step
+
+steps:
+- ${{ each pair in parameters.testStep }}:
+    ${{ if ne(pair.key, 'condition') }}:
+      ${{ pair.key }}: ${{ pair.value }}
+  condition: and(succeeded(), eq(variables['Agent.OS'], 'Linux'))

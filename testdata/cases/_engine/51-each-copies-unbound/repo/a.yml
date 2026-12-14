@@ -1,0 +1,5 @@
+trigger:
+- main
+
+jobs:
+- template: templates/job.yml

@@ -1,0 +1,9 @@
+trigger:
+- main
+
+steps:
+- template: templates/test.yml
+  parameters:
+    testStep:
+      bash: echo $(Build.SourceBranchName)
+      displayName: Test

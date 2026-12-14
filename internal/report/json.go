@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/cescomar/adotaint/internal/engine"
+	"github.com/cescomar/adotaint/internal/model"
 	"github.com/cescomar/adotaint/internal/rules"
 )
 
@@ -39,6 +40,7 @@ type RuleEntry struct {
 	Parameters map[string]any `json:"parameters"`
 	Status     engine.Status  `json:"status"`
 	Reasons    []string       `json:"reasons"`
+	Gaps       []model.Gap    `json:"gaps"`
 	Message    string         `json:"message"`
 }
 
@@ -65,7 +67,7 @@ type Report struct {
 func WriteJSON(w io.Writer, r Report) error { return encode(w, normalized(r)) }
 
 // normalized is the order every output uses: entry points, rules and findings sorted,
-// set-like lists (reasons, entry points of a finding) sorted and distinct, empty lists as []
+// set-like lists (reasons, gaps, entry points of a finding) sorted and distinct, empty lists as []
 // (never null), time in UTC seconds. The caller's report is not modified.
 func normalized(r Report) Report {
 	r.GeneratedAt = r.GeneratedAt.UTC().Truncate(time.Second)
@@ -73,11 +75,13 @@ func normalized(r Report) Report {
 	r.EntryPoints = slices.Clone(r.EntryPoints)
 	for i := range r.EntryPoints {
 		r.EntryPoints[i].Reasons = sortedSet(r.EntryPoints[i].Reasons)
+		r.EntryPoints[i].Gaps = model.SortGaps(r.EntryPoints[i].Gaps)
 	}
 	slices.SortFunc(r.EntryPoints, func(a, b engine.EntryPoint) int { return cmp.Compare(a.Path, b.Path) })
 	r.Rules = slices.Clone(r.Rules)
 	for i := range r.Rules {
 		r.Rules[i].Reasons = sortedSet(r.Rules[i].Reasons)
+		r.Rules[i].Gaps = model.SortGaps(r.Rules[i].Gaps)
 		if r.Rules[i].Parameters == nil {
 			r.Rules[i].Parameters = map[string]any{}
 		}

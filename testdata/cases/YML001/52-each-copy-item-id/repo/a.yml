@@ -1,0 +1,12 @@
+trigger:
+- main
+
+steps:
+- template: templates/inner.yml
+  parameters:
+    s:
+      bash: echo one
+- template: templates/inner.yml
+  parameters:
+    s:
+      pwsh: echo two

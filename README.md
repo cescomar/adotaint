@@ -45,6 +45,8 @@ adotaint rules --config adotaint.yml            # validate a config, show its ef
 Exit codes: 0 ok, 1 an open finding at or above `--fail-on` (default High), 2 incomplete
 coverage (a rule could not analyze everything; `--allow-incomplete-coverage` accepts it),
 3 error. A real finding always wins over a coverage gap.
+Each coverage gap names where it arises (`file:line (Reason)` on the console, `gaps` in the
+JSON report), so a Partial result can be traced to the construct that caused it.
 
 Facts identify the repository by `--repository-id` (and `--revision`): in Azure Pipelines they
 default to the pipeline's own checkout only. For another repository checked out in the same

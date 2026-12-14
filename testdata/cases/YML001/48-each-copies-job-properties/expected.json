@@ -1,0 +1,20 @@
+{
+  "description": "A job template copies a mapping parameter into the job with ${{ each property in parameters.jobProperties }}: ${{ property.key }}: ${{ property.value }}; the caller binds a literal mapping, so every entry is known: Evaluated, the job's step is still reported and the copied pool is the job's only pool, located at the caller's binding (facts).",
+  "exitCode": 1,
+  "entryPoints": [ { "path": "a.yml", "status": "Evaluated", "reasons": [] } ],
+  "rules": {
+    "YML001": { "status": "Evaluated", "reasons": [] },
+    "YML002": { "status": "Evaluated", "reasons": [] },
+    "YML008": { "status": "Evaluated", "reasons": [] },
+    "YML009": { "status": "Evaluated", "reasons": [] }
+  },
+  "findings": [
+    {
+      "ruleId": "YML001", "severity": "High",
+      "file": "templates/job.yml", "line": 11, "column": 16,
+      "structuralPath": "jobs[build].steps[bash#0]",
+      "key": "InlineScript:Build.SourceBranchName", "source": "Build.SourceBranchName",
+      "entryPoints": [ "a.yml" ]
+    }
+  ]
+}

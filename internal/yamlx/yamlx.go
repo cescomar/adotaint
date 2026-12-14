@@ -28,8 +28,8 @@ type File struct {
 	Repo       string // alias of the mapped checkout the file comes from, "" for the scanned one
 	Data       []byte
 	Root       *yaml.Node
-	MultiDoc   bool // more than one document: never a pipeline
-	Duplicate  bool // a mapping repeats a key; the last value is used
+	MultiDoc   bool       // more than one document: never a pipeline
+	Duplicate  *yaml.Node // the first repeated key of a mapping (the last value is used), nil when none
 	lineStarts []int
 }
 
@@ -88,8 +88,8 @@ func (f *File) check(n *yaml.Node, count *int64, maxNodes int64) string {
 			if k.Kind != yaml.ScalarNode || (k.Value == "<<" && k.Tag == "!!merge") {
 				return ReasonUnsupportedYaml
 			}
-			if seen[k.Value] {
-				f.Duplicate = true
+			if seen[k.Value] && f.Duplicate == nil {
+				f.Duplicate = k
 			}
 			seen[k.Value] = true
 		}
@@ -125,18 +125,27 @@ func Get(m *yaml.Node, key string) (value, keyNode *yaml.Node) {
 }
 
 // Entry is a key/value pair of a mapping. Cond is the innermost ${{ if/elseif/else/each }}
-// key that contains the pair, nil when the pair is unconditional.
+// key that contains the pair, nil when the pair is unconditional. File and Path are where a
+// pair copied from another mapping (a parameter's value merged by `${{ each }}`, SPEC §6.3)
+// physically is: nil and "" for the mapping's own pairs.
 type Entry struct {
 	Key, Value, Cond *yaml.Node
+	File             *File
+	Path             string
 }
 
 var expressionKey = regexp.MustCompile(`^\$\{\{\s*(if|elseif|else|each|insert)\b`)
 
 // Entries flattens a mapping: pairs under ${{ if }}, ${{ elseif }}, ${{ else }}, ${{ each }}
 // and ${{ insert }} keys are returned with every branch (expressions are not evaluated,
-// SPEC §6.3). dynamic is true when a key is another expression (a computed key), which
-// cannot be modeled.
-func Entries(m *yaml.Node) (entries []Entry, dynamic bool) {
+// SPEC §6.3). dynamic is the first key that is another expression (a computed key), which
+// cannot be modeled; nil when none.
+func Entries(m *yaml.Node) (entries []Entry, dynamic *yaml.Node) { return EntriesWith(m, nil) }
+
+// EntriesWith is Entries where expand may stand for the pairs of an `${{ each }}` key (ok
+// true), cond being the conditional key around it; its dynamic (a node of m) counts as a
+// computed key.
+func EntriesWith(m *yaml.Node, expand func(key, value, cond *yaml.Node) (copied []Entry, dynamic *yaml.Node, ok bool)) (entries []Entry, dynamic *yaml.Node) {
 	var walk func(m, cond *yaml.Node)
 	walk = func(m, cond *yaml.Node) {
 		if m == nil || m.Kind != yaml.MappingNode {
@@ -150,8 +159,19 @@ func Entries(m *yaml.Node) (entries []Entry, dynamic bool) {
 			}
 			kind := expressionKey.FindStringSubmatch(k.Value)
 			if kind == nil || v.Kind != yaml.MappingNode {
-				dynamic = true
+				if dynamic == nil {
+					dynamic = k
+				}
 				continue
+			}
+			if kind[1] == "each" && expand != nil {
+				if copied, d, ok := expand(k, v, cond); ok {
+					entries = append(entries, copied...)
+					if dynamic == nil {
+						dynamic = d
+					}
+					continue
+				}
 			}
 			inner := k
 			if kind[1] == "insert" {

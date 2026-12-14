@@ -129,7 +129,9 @@ func NewFacts(run *model.Run, r Report) Facts {
 			if yml001.Status == engine.StatusDisabled {
 				params = rule.Parameters // only the reason codes are used
 			}
-			undecided = rule.Test(&model.Run{Contexts: []*model.Context{ctx}}, params).Unknowns
+			for _, u := range rule.Test(&model.Run{Contexts: []*model.Context{ctx}}, params).Unknowns {
+				undecided = append(undecided, u.Reason)
+			}
 		}
 		p := pipelineFacts(ep, ctx, undecided)
 		if usable && yml001.Status != engine.StatusDisabled {

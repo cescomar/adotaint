@@ -1,0 +1,9 @@
+parameters:
+- name: s
+  type: object
+  default: {}
+
+steps:
+- ${{ each p in parameters.s }}:
+    ${{ p.key }}: ${{ p.value }}
+- bash: echo $(Build.SourceBranchName)

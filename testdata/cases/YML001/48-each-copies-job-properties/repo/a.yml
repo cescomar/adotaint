@@ -1,0 +1,10 @@
+trigger:
+- main
+
+jobs:
+- template: templates/job.yml
+  parameters:
+    jobProperties:
+      timeoutInMinutes: 30
+      pool:
+        vmImage: ubuntu-latest

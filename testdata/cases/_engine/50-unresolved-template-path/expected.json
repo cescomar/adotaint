@@ -1,0 +1,15 @@
+{
+  "description": "A template path built from a parameter is not resolved (the queue-time value is unknown): UnresolvedTemplatePath, located at the template reference; the template is still a pipeline of its own.",
+  "exitCode": 2,
+  "entryPoints": [
+    { "path": "azure-pipelines.yml", "status": "Partial", "reasons": [ "UnresolvedTemplatePath" ], "gaps": [ { "reason": "UnresolvedTemplatePath", "file": "azure-pipelines.yml", "line": 8, "column": 13 } ] },
+    { "path": "steps-linux.yml", "status": "Evaluated", "reasons": [], "gaps": [] }
+  ],
+  "rules": {
+    "YML001": { "status": "Partial", "reasons": [ "UnresolvedTemplatePath" ], "gaps": [ { "reason": "UnresolvedTemplatePath", "file": "azure-pipelines.yml", "line": 8, "column": 13 } ] },
+    "YML002": { "status": "Partial", "reasons": [ "UnresolvedTemplatePath" ] },
+    "YML008": { "status": "Partial", "reasons": [ "UnresolvedTemplatePath" ] },
+    "YML009": { "status": "Partial", "reasons": [ "UnresolvedTemplatePath" ] }
+  },
+  "findings": []
+}

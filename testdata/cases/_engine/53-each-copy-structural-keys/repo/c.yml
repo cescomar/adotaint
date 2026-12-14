@@ -1,0 +1,9 @@
+parameters:
+- name: cfg
+  type: object
+  default:
+    extends:
+      template: templates/base.yml
+
+${{ each p in parameters.cfg }}:
+  ${{ p.key }}: ${{ p.value }}

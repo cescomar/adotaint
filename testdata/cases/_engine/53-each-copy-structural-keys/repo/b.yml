@@ -1,0 +1,8 @@
+trigger:
+- main
+
+jobs:
+- template: templates/item.yml
+  parameters:
+    cfg:
+      Template: real.yml

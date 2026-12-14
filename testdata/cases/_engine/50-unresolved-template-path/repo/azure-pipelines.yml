@@ -1,0 +1,8 @@
+parameters:
+- name: flavor
+  type: string
+  default: linux
+
+steps:
+- bash: echo local
+- template: steps-${{ parameters.flavor }}.yml

@@ -1,0 +1,20 @@
+{
+  "description": "A list item that is only an ${{ each }} copy is named each#<n> whatever the caller binds: the written step after it keeps steps[bash#0] when the template is included with a bash and with a pwsh binding, so the one physical occurrence is one finding (and counted once in the facts).",
+  "exitCode": 1,
+  "entryPoints": [ { "path": "a.yml", "status": "Evaluated", "reasons": [] } ],
+  "rules": {
+    "YML001": { "status": "Evaluated", "reasons": [] },
+    "YML002": { "status": "Evaluated", "reasons": [] },
+    "YML008": { "status": "Evaluated", "reasons": [] },
+    "YML009": { "status": "Evaluated", "reasons": [] }
+  },
+  "findings": [
+    {
+      "ruleId": "YML001", "severity": "High",
+      "file": "templates/inner.yml", "line": 9, "column": 14,
+      "structuralPath": "steps[bash#0]",
+      "key": "InlineScript:Build.SourceBranchName", "source": "Build.SourceBranchName",
+      "entryPoints": [ "a.yml" ]
+    }
+  ]
+}

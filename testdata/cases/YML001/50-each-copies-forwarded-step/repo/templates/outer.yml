@@ -1,0 +1,8 @@
+parameters:
+- name: step
+  type: step
+
+steps:
+- template: inner.yml
+  parameters:
+    testStep: ${{ parameters.step }}

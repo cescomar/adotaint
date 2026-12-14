@@ -220,7 +220,7 @@ func sinkTexts(ctx *model.Context, step *model.Step, sk sink) (texts []located, 
 	case strings.HasPrefix(whole, "${{") && strings.HasSuffix(whole, "}}") && strings.Count(whole, "${{") == 1:
 		return nil, []string{"DynamicValue"} // a function computes the whole script
 	}
-	return []located{{step.File, sk.node, step.Path}}, nil
+	return []located{{sk.file, sk.node, sk.path}}, nil
 }
 
 // choices returns the texts a template parameter may hold, where they are written: the bound
@@ -321,7 +321,7 @@ func firstOf(m *yaml.Node, key string) *yaml.Node {
 // reference that reaches a source: directly, through YAML variables, through a template
 // parameter, or through a variable an earlier step of the same job may have set at runtime.
 // It returns the reason codes of what could not be followed.
-func scanSources(run *model.Run, sourcesOf func(*model.Context) sources, found func(hit)) (unknowns []string) {
+func scanSources(run *model.Run, sourcesOf func(*model.Context) sources, found func(hit)) (unknowns []model.Gap) {
 	for _, ctx := range run.Contexts {
 		src := sourcesOf(ctx)
 		set := map[*model.Job]map[string]*runtimeVar{}
@@ -332,27 +332,28 @@ func scanSources(run *model.Run, sourcesOf func(*model.Context) sources, found f
 				set[step.Job] = rt
 			}
 			sinks, u := stepSinks(step)
-			unknowns = append(unknowns, u...)
-			here := place{step.File, step.Path}
+			unknowns = append(unknowns, gapsAt(step.File, step.Node, u...)...)
+			gap := func(sk sink, reason string) { unknowns = append(unknowns, model.GapAt(sk.file, sk.node, reason)) }
 			read := func(sk sink, at place, ref yamlx.Ref, name, key string) {
 				source, via, depth, dynamic, setBy := trace(name, step.Scope, src, rt)
 				switch {
 				case source != "": // a concrete route to a source, however many variables it crosses
 					found(hit{ctx.Entry, step, sk, at, ref, source, via, src.reason(source), setBy, key})
 				case depth > maxPropagation:
-					unknowns = append(unknowns, "PropagationDepth")
+					gap(sk, "PropagationDepth")
 				case dynamic:
-					unknowns = append(unknowns, "DynamicValue")
+					gap(sk, "DynamicValue")
 				}
 			}
 			for _, sk := range sinks {
-				for _, ref := range step.File.Macros(sk.node) {
+				here := place{sk.file, sk.path}
+				for _, ref := range sk.file.Macros(sk.node) {
 					read(sk, here, ref, ref.Name, "")
 				}
-				for _, ref := range step.File.Find(sk.node, indirectMacro) {
+				for _, ref := range sk.file.Find(sk.node, indirectMacro) {
 					names, unknown := indirectNames(ctx, step, ref.Name)
 					if unknown != "" {
-						unknowns = append(unknowns, unknown)
+						gap(sk, unknown)
 					}
 					for _, name := range names {
 						// Its own Key, in a spelling no macro can have: a finding at a form earlier
@@ -362,17 +363,17 @@ func scanSources(run *model.Run, sourcesOf func(*model.Context) sources, found f
 				}
 				// Template expressions are replaced before the job runs: whatever they insert
 				// is then macro-expanded in the script (SPEC §6.3).
-				for _, expr := range step.File.Expressions(sk.node) {
+				for _, expr := range sk.file.Expressions(sk.node) {
 					switch p, v := paramExpr.FindStringSubmatch(expr.Name), varExpr.FindStringSubmatch(expr.Name); {
 					case p != nil:
 						texts, _, tooDeep := choices(ctx, step, p[1])
 						if tooDeep {
-							unknowns = append(unknowns, "PropagationDepth")
+							gap(sk, "PropagationDepth")
 						}
 						// No text: a queue-time parameter without default, YML003, not a predefined variable.
 						for _, t := range texts {
 							if value, ok := yamlx.Scalar(t.node); !ok || strings.Contains(value, "${{") {
-								unknowns = append(unknowns, "DynamicValue")
+								unknowns = append(unknowns, model.GapAt(t.file, t.node, "DynamicValue")) // the value given
 								continue
 							}
 							for _, ref := range t.file.Macros(t.node) {
@@ -384,7 +385,7 @@ func scanSources(run *model.Run, sourcesOf func(*model.Context) sources, found f
 						if variable := step.Scope.Lookup(name); variable != nil {
 							for _, alt := range variable.All() {
 								if alt.Value == nil || yamlx.IsExpression(alt.Value.Value) {
-									unknowns = append(unknowns, "DynamicValue")
+									gap(sk, "DynamicValue")
 									break
 								}
 							}
@@ -394,11 +395,11 @@ func scanSources(run *model.Run, sourcesOf func(*model.Context) sources, found f
 							read(sk, here, expr, name, "")
 						}
 					default:
-						unknowns = append(unknowns, "DynamicValue")
+						gap(sk, "DynamicValue")
 					}
 				}
 			}
-			unknowns = append(unknowns, setVariables(ctx, step, sinks, src, rt)...)
+			unknowns = append(unknowns, gapsAt(step.File, step.Node, setVariables(ctx, step, sinks, src, rt)...)...)
 		}
 	}
 	return unknowns
@@ -647,7 +648,7 @@ func envTaint(ctx *model.Context, env string, step *model.Step, src sources, rt 
 	}
 	for _, mp := range mappings {
 		entries, dynamic := yamlx.Entries(mp.node)
-		t.dynamic = t.dynamic || dynamic
+		t.dynamic = t.dynamic || dynamic != nil
 		for _, en := range entries {
 			if !strings.EqualFold(en.Key.Value, env) {
 				continue

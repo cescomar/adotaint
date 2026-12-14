@@ -17,10 +17,13 @@ const (
 	SinkArguments    = "Arguments"
 )
 
-// sink is a value whose text an interpreter parses.
+// sink is a value whose text an interpreter parses, with where it physically is (the step, or
+// the binding a pair copied by `${{ each }}` comes from).
 type sink struct {
 	node     *yaml.Node
 	cond     *yaml.Node // ${{ if }} key around the value inside the step, if any
+	file     *yamlx.File
+	path     string
 	kind     string
 	severity Severity
 	argv     bool // arguments split into the program's argv, no shell: they can add or change arguments, not run commands
@@ -44,7 +47,8 @@ func stepSinks(s *model.Step) (sinks []sink, unknowns []string) {
 	switch s.Kind {
 	case "script", "bash", "pwsh", "powershell":
 		for _, e := range s.All(s.Kind) {
-			sinks = append(sinks, sink{node: e.Value, cond: e.Cond, kind: SinkInlineScript, severity: High})
+			file, path := s.At(e)
+			sinks = append(sinks, sink{node: e.Value, cond: e.Cond, file: file, path: path, kind: SinkInlineScript, severity: High})
 		}
 		return sinks, nil
 	case "task":
@@ -54,7 +58,8 @@ func stepSinks(s *model.Step) (sinks []sink, unknowns []string) {
 	add := func(input string, kind string, sev Severity) {
 		if in := s.Input(input); in != nil {
 			for _, v := range in.Values {
-				sinks = append(sinks, sink{node: v.Value, cond: v.Cond, kind: kind, severity: sev})
+				file, path := s.At(v)
+				sinks = append(sinks, sink{node: v.Value, cond: v.Cond, file: file, path: path, kind: kind, severity: sev})
 			}
 		}
 	}
@@ -236,17 +241,17 @@ func SinkVariables(ctx *model.Context, s *model.Step) (code, argv, unknowns []st
 		if sk.argv {
 			names = &argv
 		}
-		for _, ref := range s.File.Macros(sk.node) {
+		for _, ref := range sk.file.Macros(sk.node) {
 			*names = append(*names, ref.Name)
 		}
-		for _, ref := range s.File.Find(sk.node, indirectMacro) {
+		for _, ref := range sk.file.Find(sk.node, indirectMacro) {
 			bound, unknown := indirectNames(ctx, s, ref.Name)
 			if unknown != "" {
 				unknowns = append(unknowns, unknown)
 			}
 			*names = append(*names, bound...)
 		}
-		for _, expr := range s.File.Expressions(sk.node) {
+		for _, expr := range sk.file.Expressions(sk.node) {
 			if p := paramExpr.FindStringSubmatch(expr.Name); p != nil {
 				texts, _, tooDeep := choices(ctx, s, p[1])
 				if tooDeep {

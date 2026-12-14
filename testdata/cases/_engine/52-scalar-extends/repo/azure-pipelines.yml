@@ -1,0 +1,5 @@
+trigger:
+- main
+
+extends:
+  template: t.yml

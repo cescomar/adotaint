@@ -135,13 +135,17 @@ func TestDiscovery(t *testing.T) {
 		"stages-as-mapping.yml":       "stages:\n  a: 1\n",
 		"other/release-pipeline.yaml": "trigger: none\njobs:\n- job: r\n  steps: []\n",
 		"big/huge.yml":                strings.Repeat("# filler\n", 200),
+		".vale/Acme/Simply.yml":       "extends: existence\ntokens: [simply]\n",
+		"extends-seq.yml":             "extends:\n- a\n",
+		"extends-expr.yml":            "extends: ${{ parameters.x }}\n",
+		"scalar-extends-trigger.yml":  "trigger: none\nextends: default\n",
 	})
 	run := builder(t, dir, roomy, 1024).BuildDiscovered(nil)
 	var entries []string
 	for _, e := range run.Entries {
 		entries = append(entries, e.Path)
 	}
-	if !slices.Equal(entries, []string{"azure-pipelines.yml", "other/release-pipeline.yaml"}) {
+	if !slices.Equal(entries, []string{"azure-pipelines.yml", "extends-expr.yml", "other/release-pipeline.yaml", "scalar-extends-trigger.yml"}) {
 		t.Fatalf("entries %v", entries)
 	}
 	if !slices.Contains(run.RunGaps, ReasonDiscoveryIncomplete) {
@@ -262,5 +266,57 @@ func TestResolveForwardingDepth(t *testing.T) {
 	}
 	if b, deep := Resolve(&Binding{Node: &yaml.Node{Kind: yaml.ScalarNode, Value: "${{ parameters.p }}"}}); deep || b != nil {
 		t.Errorf("unbound: got %v, tooDeep %v", b, deep)
+	}
+}
+
+// TestEachCopiesMapping pins SPEC §6.3: `${{ each p in parameters.s }}: {${{ p.key }}:
+// ${{ p.value }}}` merges the literal mapping s holds where the each key is (a key also written
+// there keeps both values, the copied one as an alternative), each value located where it is
+// written; any other value or shape stays DynamicStructure.
+func TestEachCopiesMapping(t *testing.T) {
+	const each = "${{ each p in parameters.s }}:\n"
+	const copy = each + "    ${{ p.key }}: ${{ p.value }}\n"
+	const filtered = each + "    ${{ if ne(p.key, 'condition') }}:\n      ${{ p.key }}: ${{ p.value }}\n"
+	const old = "bash: echo old\n  "
+	cases := map[string]struct {
+		step, args string
+		reasons    []string
+		bash       []string // file:text of every value the step's bash may take
+	}{
+		"literal":                {copy, "s: {bash: echo hi}", nil, []string{"p.yml:echo hi"}},
+		"written before":         {old + copy, "s: {bash: echo hi}", nil, []string{"t.yml:echo old", "p.yml:echo hi"}},
+		"written after":          {copy + "  bash: echo new\n", "s: {bash: echo hi}", nil, []string{"p.yml:echo hi", "t.yml:echo new"}},
+		"filter is conditional":  {old + filtered, "s: {bash: echo hi}", nil, []string{"t.yml:echo old", "p.yml:echo hi"}},
+		"conditional argument":   {old + copy, "${{ if eq(variables.x, 'y') }}:\n      s: {bash: echo hi}", nil, []string{"t.yml:echo old", "p.yml:echo hi"}},
+		"null":                   {old + copy, "s:", nil, []string{"t.yml:echo old"}},
+		"filter reads the value": {old + strings.ReplaceAll(filtered, "p.key,", "p.value,"), "s: {bash: echo hi}", []string{ReasonDynamicStructure}, []string{"t.yml:echo old"}},
+		"list":                   {old + copy, "s: [bash]", []string{ReasonDynamicStructure}, []string{"t.yml:echo old"}},
+		"expression inside":      {old + copy, "s: {bash: '${{ parameters.y }}'}", []string{ReasonDynamicStructure}, []string{"t.yml:echo old"}},
+		"other body":             {old + each + "    ${{ p.key }}: x\n", "s: {bash: echo hi}", []string{ReasonDynamicStructure}, []string{"t.yml:echo old"}},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			dir := repo(t, map[string]string{
+				"p.yml": "steps:\n- template: t.yml\n  parameters:\n    " + tc.args + "\n",
+				"t.yml": "parameters:\n- name: s\n  type: object\n  default: {}\nsteps:\n- " + tc.step,
+			})
+			run, err := builder(t, dir, roomy, 1<<20).BuildExplicit([]string{"p.yml"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := reasonsOf(t, run, "p.yml"); !slices.Equal(got, tc.reasons) {
+				t.Errorf("reasons %v, want %v", got, tc.reasons)
+			}
+			var bash []string
+			for _, s := range run.Contexts[0].Steps {
+				for _, e := range s.All("bash") {
+					file, _ := s.At(e)
+					bash = append(bash, file.Path+":"+e.Value.Value)
+				}
+			}
+			if !slices.Equal(bash, tc.bash) {
+				t.Errorf("bash %q, want %q", bash, tc.bash)
+			}
+		})
 	}
 }

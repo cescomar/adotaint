@@ -1,0 +1,10 @@
+parameters:
+- name: jobProperties
+  type: object
+
+jobs:
+- job: build
+  ${{ each property in parameters.jobProperties }}:
+    ${{ property.key }}: ${{ property.value }}
+  steps:
+  - bash: echo $(Build.SourceBranchName)

@@ -1,0 +1,38 @@
+{
+  "description": "A key copied by ${{ each }} that is also written in the same mapping never drops the written value: the written bash of a step and the written steps of a job keep their findings and identity, the copied value is kept as an alternative conditional on the each key (its finding located at the caller's binding).",
+  "exitCode": 1,
+  "entryPoints": [
+    { "path": "a.yml", "status": "Evaluated", "reasons": [] },
+    { "path": "b.yml", "status": "Evaluated", "reasons": [] }
+  ],
+  "rules": {
+    "YML001": { "status": "Evaluated", "reasons": [] },
+    "YML002": { "status": "Evaluated", "reasons": [] },
+    "YML008": { "status": "Evaluated", "reasons": [] },
+    "YML009": { "status": "Evaluated", "reasons": [] }
+  },
+  "findings": [
+    {
+      "ruleId": "YML001", "severity": "High",
+      "file": "a.yml", "line": 8, "column": 18,
+      "structuralPath": "steps[template#0].parameters[s]",
+      "key": "InlineScript:Build.SourceVersionMessage", "source": "Build.SourceVersionMessage",
+      "conditional": { "file": "templates/step.yml", "line": 8 },
+      "entryPoints": [ "a.yml" ]
+    },
+    {
+      "ruleId": "YML001", "severity": "High",
+      "file": "templates/job.yml", "line": 11, "column": 16,
+      "structuralPath": "jobs[build].steps[bash#0]",
+      "key": "InlineScript:Build.SourceBranchName", "source": "Build.SourceBranchName",
+      "entryPoints": [ "b.yml" ]
+    },
+    {
+      "ruleId": "YML001", "severity": "High",
+      "file": "templates/step.yml", "line": 7, "column": 14,
+      "structuralPath": "steps[bash#0]",
+      "key": "InlineScript:Build.SourceBranchName", "source": "Build.SourceBranchName",
+      "entryPoints": [ "a.yml" ]
+    }
+  ]
+}

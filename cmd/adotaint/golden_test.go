@@ -3,10 +3,10 @@ package main
 import (
 	"bytes"
 	"encoding/json"
-	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -22,12 +22,21 @@ type expectedCase struct {
 		Path    string   `json:"path"`
 		Status  string   `json:"status"`
 		Reasons []string `json:"reasons"`
+		Gaps    *[]gap   `json:"gaps"` // compared only when listed
 	} `json:"entryPoints"`
 	Rules map[string]struct {
 		Status  string   `json:"status"`
 		Reasons []string `json:"reasons"`
+		Gaps    *[]gap   `json:"gaps"` // compared only when listed
 	} `json:"rules"`
 	Findings []expectedFinding `json:"findings"`
+}
+
+type gap struct {
+	Reason string `json:"reason"`
+	File   string `json:"file"`
+	Line   int    `json:"line"`
+	Column int    `json:"column"`
 }
 
 type expectedFinding struct {
@@ -56,11 +65,13 @@ type reportProjection struct {
 		Path    string   `json:"path"`
 		Status  string   `json:"status"`
 		Reasons []string `json:"reasons"`
+		Gaps    []gap    `json:"gaps"`
 	} `json:"entryPoints"`
 	Rules []struct {
 		ID      string   `json:"id"`
 		Status  string   `json:"status"`
 		Reasons []string `json:"reasons"`
+		Gaps    []gap    `json:"gaps"`
 	} `json:"rules"`
 	Findings []struct {
 		RuleID   string `json:"ruleId"`
@@ -81,7 +92,9 @@ type reportProjection struct {
 }
 
 // TestGoldenCases scans every case of testdata/cases end to end and compares the report
-// with expected.json: entry points, rule statuses and reasons, findings, and the exit code.
+// with expected.json: entry points, rule statuses and reasons (and gaps where listed),
+// findings, and the exit code. Every reason of an entry point or rule must be located by a gap,
+// except the run-level ones (SPEC §7.2).
 func TestGoldenCases(t *testing.T) {
 	paths, err := filepath.Glob("../../testdata/cases/*/*/expected.json")
 	if err != nil || len(paths) == 0 {
@@ -125,13 +138,30 @@ func TestGoldenCases(t *testing.T) {
 			if want.ExitCode != nil && code != *want.ExitCode {
 				t.Errorf("exit code %d, want %d", code, *want.ExitCode)
 			}
-			if fmt.Sprint(got.EntryPoints) != fmt.Sprint(want.EntryPoints) {
+			if len(got.EntryPoints) != len(want.EntryPoints) {
 				t.Errorf("entry points:\n got %v\nwant %v", got.EntryPoints, want.EntryPoints)
 			}
+			for i, ep := range got.EntryPoints {
+				located(t, "entry point "+ep.Path, ep.Reasons, ep.Gaps)
+				if i >= len(want.EntryPoints) {
+					continue
+				}
+				w := want.EntryPoints[i]
+				if ep.Path != w.Path || ep.Status != w.Status || !reflect.DeepEqual(ep.Reasons, w.Reasons) {
+					t.Errorf("entry point %d: got %s %s %v, want %s %s %v", i, ep.Path, ep.Status, ep.Reasons, w.Path, w.Status, w.Reasons)
+				}
+				if w.Gaps != nil && !reflect.DeepEqual(ep.Gaps, *w.Gaps) {
+					t.Errorf("entry point %s gaps:\n got %v\nwant %v", ep.Path, ep.Gaps, *w.Gaps)
+				}
+			}
 			for _, r := range got.Rules {
+				located(t, "rule "+r.ID, r.Reasons, r.Gaps)
 				w := want.Rules[r.ID]
 				if r.Status != w.Status || !reflect.DeepEqual(r.Reasons, w.Reasons) {
 					t.Errorf("rule %s: got %s %v, want %s %v", r.ID, r.Status, r.Reasons, w.Status, w.Reasons)
+				}
+				if w.Gaps != nil && !reflect.DeepEqual(r.Gaps, *w.Gaps) {
+					t.Errorf("rule %s gaps:\n got %v\nwant %v", r.ID, r.Gaps, *w.Gaps)
 				}
 			}
 			var gotFindings []expectedFinding
@@ -149,6 +179,24 @@ func TestGoldenCases(t *testing.T) {
 				t.Errorf("findings:\n got %s\nwant %s", show(gotFindings), show(want.Findings))
 			}
 		})
+	}
+}
+
+// located checks that every reason has a gap with a position, except the run-level reasons,
+// and that every gap explains one of the reasons.
+func located(t *testing.T, what string, reasons []string, gaps []gap) {
+	t.Helper()
+	at := map[string]bool{}
+	for _, g := range gaps {
+		if g.File == "" || g.Line < 1 || g.Column < 1 || !slices.Contains(reasons, g.Reason) {
+			t.Errorf("%s: gap %v is not a located reason of %v", what, g, reasons)
+		}
+		at[g.Reason] = true
+	}
+	for _, r := range reasons {
+		if !at[r] && r != "DiscoveryIncomplete" && r != "NoEntryPoints" {
+			t.Errorf("%s: reason %s has no location in %v", what, r, gaps)
+		}
 	}
 }
 

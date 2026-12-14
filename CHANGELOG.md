@@ -5,6 +5,31 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- The JSON report locates coverage gaps: each entry point and rule has `gaps`, a list of
+  `{reason, file, line, column}` naming where each reason arises (the computed key, the
+  `template:` reference, the sink or value a rule could not decide). `reasons` is unchanged;
+  `schemaVersion` stays 1. The console shows up to three locations per Partial entry point or
+  rule.
+
+### Changed
+
+- `${{ each v in parameters.x }}: ${{ v.key }}: ${{ v.value }}` inside a pipeline, stage, job,
+  step, `inputs:`, `variables:` or template arguments (also filtered by an `${{ if }}` on
+  `v.key`, the vscode step form) merges the literal mapping x holds instead of being
+  `DynamicStructure`: entry points that copy job properties or a whole step from a parameter
+  can now be `Evaluated`, and findings in copied values are located at the caller's binding.
+  A copied key also written in the mapping keeps both values (the copied one conditional on
+  the `each` key); a list item that is only a copy is named `each#<n>`; a copy that supplies
+  `template`, `deployment`, `extends`, `parameters` or a root key read as written
+  (`trigger`, `resources`, ...) is `DynamicStructure` at the copied key. An unbound or
+  non-literal x is still `DynamicStructure`.
+- Discovery no longer takes another tool's YAML for a pipeline when its only pipeline key is a
+  scalar `extends` (Vale `extends: existence`, yamllint `extends: default`, warp configs):
+  Azure Pipelines requires a mapping there, so these files stop being `Partial` entry points.
+  An `extends: ${{ ... }}` expression still makes a file an entry point.
+
 ## [0.6.0] - 2026-12-13
 
 Read together with adoscope v0.12.0, which will use `undefinedVariablesInCodeSinks`. The facts

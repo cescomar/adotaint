@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/cescomar/adotaint/internal/model"
 	"github.com/cescomar/adotaint/internal/rules"
 )
 
@@ -17,12 +18,14 @@ const (
 	CoverageNotEvaluated Coverage = "NotEvaluated"
 )
 
-// EntryPoint is one pipeline definition file and its coverage. Files are the repository files
-// it reached (internal: a baseline finding is proven gone only where it could have been seen).
+// EntryPoint is one pipeline definition file and its coverage; Gaps locate its reasons.
+// Files are the repository files it reached (internal: a baseline finding is proven gone only
+// where it could have been seen).
 type EntryPoint struct {
 	Path    string          `json:"path"`
 	Status  Coverage        `json:"status"`
 	Reasons []string        `json:"reasons"`
+	Gaps    []model.Gap     `json:"gaps"`
 	Files   map[string]bool `json:"-"`
 }
 
@@ -37,11 +40,13 @@ const (
 	StatusDisabled     Status = "Disabled"
 )
 
-// RuleResult is the status of one rule.
+// RuleResult is the status of one rule. Gaps locate its reasons that have a position: the
+// rule's own unknowns and the gaps of the entry points that are not Evaluated.
 type RuleResult struct {
 	ID      string
 	Status  Status
 	Reasons []string
+	Gaps    []model.Gap
 	Message string
 }
 
@@ -57,12 +62,16 @@ func (r RuleResult) Incomplete() bool {
 // DiscoveryIncomplete; failed means the rule's test panicked.
 // Messages are fixed text plus reason codes: nothing a rule or a file produced is echoed.
 func RuleStatus(id string, disabled bool, eps []EntryPoint, runGaps []string, out rules.Output, failed bool) RuleResult {
-	res := RuleResult{ID: id, Reasons: []string{}}
+	res := RuleResult{ID: id, Reasons: []string{}, Gaps: []model.Gap{}}
 	if disabled {
 		res.Status, res.Message = StatusDisabled, "Disabled by config."
 		return res
 	}
-	reasons := slices.Concat(runGaps, out.Unknowns)
+	reasons := slices.Clone(runGaps)
+	for _, u := range out.Unknowns {
+		reasons = append(reasons, u.Reason)
+	}
+	gaps := slices.Clone(out.Unknowns)
 	modeled, gap := 0, len(eps) == 0 || len(reasons) > 0
 	for _, ep := range eps {
 		switch ep.Status {
@@ -76,6 +85,7 @@ func RuleStatus(id string, disabled bool, eps []EntryPoint, runGaps []string, ou
 		}
 		if ep.Status != CoverageEvaluated {
 			reasons = append(reasons, ep.Reasons...)
+			gaps = append(gaps, ep.Gaps...)
 		}
 	}
 	if len(eps) == 0 {
@@ -93,6 +103,7 @@ func RuleStatus(id string, disabled bool, eps []EntryPoint, runGaps []string, ou
 		return res
 	}
 	res.Reasons = distinctSorted(reasons)
+	res.Gaps = model.SortGaps(gaps)
 	switch {
 	case modeled == 0:
 		res.Status, res.Message = StatusNotEvaluated, withReasons("Nothing could be analyzed", res.Reasons)+"."

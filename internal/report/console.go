@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/cescomar/adotaint/internal/engine"
+	"github.com/cescomar/adotaint/internal/model"
 	"github.com/cescomar/adotaint/internal/rules"
 )
 
@@ -85,7 +86,7 @@ func WriteConsole(w io.Writer, r Report, o ConsoleOptions) error {
 	var gaps []string
 	for _, ep := range r.EntryPoints {
 		if ep.Status != engine.CoverageEvaluated {
-			gaps = append(gaps, fmt.Sprintf("  entry point %s: %s (%s)", ep.Path, ep.Status, strings.Join(ep.Reasons, ", ")))
+			gaps = append(gaps, fmt.Sprintf("  entry point %s: %s (%s)%s", ep.Path, ep.Status, strings.Join(ep.Reasons, ", "), at(" at ", ep.Gaps)))
 		}
 	}
 	evaluatedRules, enabled := 0, 0
@@ -96,7 +97,7 @@ func WriteConsole(w io.Writer, r Report, o ConsoleOptions) error {
 		case engine.StatusEvaluated:
 			evaluatedRules++
 		default:
-			gaps = append(gaps, fmt.Sprintf("  [%s] %s: %s", rule.ID, rule.Status, rule.Message))
+			gaps = append(gaps, fmt.Sprintf("  [%s] %s: %s%s", rule.ID, rule.Status, rule.Message, at(" Gaps at ", rule.Gaps)))
 		}
 		enabled++
 	}
@@ -163,4 +164,23 @@ func exitColor(code int) string {
 		return "33"
 	}
 	return "32"
+}
+
+// at lists up to three gap locations as `file:line (Reason)`, then how many more, after label.
+func at(label string, gaps []model.Gap) string {
+	if len(gaps) == 0 {
+		return ""
+	}
+	var b strings.Builder
+	b.WriteString(label)
+	for i, g := range gaps[:min(3, len(gaps))] {
+		if i > 0 {
+			b.WriteString(", ")
+		}
+		fmt.Fprintf(&b, "%s:%d (%s)", g.File, g.Line, g.Reason)
+	}
+	if len(gaps) > 3 {
+		fmt.Fprintf(&b, ", +%d more", len(gaps)-3)
+	}
+	return b.String()
 }

@@ -1,0 +1,8 @@
+parameters:
+- name: cfg
+  type: object
+  default: {}
+
+jobs:
+- ${{ each p in parameters.cfg }}:
+    ${{ p.key }}: ${{ p.value }}

@@ -1,5 +1,12 @@
 package rules
 
+import (
+	"go.yaml.in/yaml/v3"
+
+	"github.com/cescomar/adotaint/internal/model"
+	"github.com/cescomar/adotaint/internal/yamlx"
+)
+
 // Location is a 1-based position in a repository file; columns count UTF-16 code units
 // (SPEC §10.1).
 type Location struct {
@@ -48,8 +55,18 @@ type Finding struct {
 }
 
 // Output is what a rule's test returns: findings and the reason codes of what it could not
-// decide. Panics are recovered by the engine. Defined here so rules never import the engine.
+// decide, each at the value where the rule gave up. Panics are recovered by the engine.
+// Defined here so rules never import the engine.
 type Output struct {
 	Findings []Finding
-	Unknowns []string
+	Unknowns []model.Gap
+}
+
+// gapsAt locates every reason at node n of file f.
+func gapsAt(f *yamlx.File, n *yaml.Node, reasons ...string) []model.Gap {
+	out := make([]model.Gap, 0, len(reasons))
+	for _, r := range reasons {
+		out = append(out, model.GapAt(f, n, r))
+	}
+	return out
 }

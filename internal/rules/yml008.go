@@ -166,13 +166,13 @@ func testYML008(run *model.Run, _ map[string]any) Output {
 	for _, ctx := range run.Contexts {
 		for _, step := range ctx.Steps {
 			sinks, unknowns := stepSinks(step)
-			out.Unknowns = append(out.Unknowns, unknowns...)
+			out.Unknowns = append(out.Unknowns, gapsAt(step.File, step.Node, unknowns...)...)
 			for _, sk := range sinks {
 				if sk.argv || sk.kind != SinkInlineScript {
 					continue
 				}
 				texts, u := sinkTexts(ctx, step, sk)
-				out.Unknowns = append(out.Unknowns, u...)
+				out.Unknowns = append(out.Unknowns, gapsAt(sk.file, sk.node, u...)...)
 				for _, t := range texts {
 					text, _ := yamlx.Scalar(t.node)
 					for _, d := range downloadRun {

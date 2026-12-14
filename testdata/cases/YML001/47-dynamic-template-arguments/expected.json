@@ -6,7 +6,8 @@
       "status": "Partial",
       "reasons": [
         "DynamicStructure"
-      ]
+      ],
+      "gaps": [ { "reason": "DynamicStructure", "file": "azure-pipelines.yml", "line": 12, "column": 5 } ]
     },
     {
       "path": "use.yml",

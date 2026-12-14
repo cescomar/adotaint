@@ -162,15 +162,43 @@ design. Among entry points with a top-level `trigger`, `pr`, `schedules`, `resou
 | UnsupportedYaml | 2 |
 | LimitInclusions | 1 |
 
-The report names the reason, not where it comes from, so the constructs behind them were
-estimated from the entry point files and confirmed by minimal reproductions:
+The report named the reason, not where it came from, so the constructs behind them were first
+estimated from the entry point files:
 
 - `${{ each p in parameters.x }}: ${{ p.key }}: ${{ p.value }}` (copying a mapping parameter
-  into a job, the .NET Arcade and 1ES idiom): in 36% of DynamicStructure entry point files,
-  2% of Evaluated ones. Reproduced: with a literal binding it is DynamicStructure.
+  into a job, the .NET Arcade and 1ES idiom) appeared in 36% of DynamicStructure entry point
+  files and 2% of Evaluated ones. Reproduced: with a literal binding it is DynamicStructure.
+  The located gaps (below) showed that it was rarely the cause of their gap.
 - `template: ${{ parameters.x }}`: 49 of the 69 expression template paths in
   UnresolvedTemplatePath files. Reproduced: a path bound to a literal is still unresolved,
   and the findings of the template it names are missed.
+
+## After located gaps, each-copy and the discovery fix (unreleased)
+
+With `gaps` in the report (file, line, column of every gap), each gap was classified by the
+construct on its line. The largest group was not a construct at all: 331 discovered "entry
+points" were other tools' YAML whose only pipeline key is a scalar `extends` (Vale styles,
+yamllint, Azure SDK warp configs), which Azure Pipelines rejects. Discovery now skips them.
+The each-copy idiom is expanded when the parameter holds literal mappings.
+
+Same 80 repositories and commits: 2087 entry points, 1417 Evaluated, 668 Partial (32%, was
+41%), 2 NotEvaluated. The 333 entry points that disappeared are those 331 files and 2
+templates now expanded by a pipeline that became Evaluated. No finding of the compared entry
+points changed.
+
+| Gap reason | Construct at the gap | Distinct places | Entry points affected |
+|---|---|---|---|
+| DynamicStructure | value from an expression (`${{ v.key }}: ${{ v.value }}` and similar) | 252 | 302 |
+| DynamicStructure | other | 109 | 248 |
+| UnresolvedTemplatePath | template path from an expression | 61 | 202 |
+| ExternalTemplate | template of another repository | 95 | 98 |
+| DynamicStructure | `each` of another shape | 7 | 36 |
+
+Next candidates by entry points affected: `${{ each parameter in parameters }}:
+${{ parameter.key }}: ${{ parameter.value }}` (a template forwarding all its own parameters to
+another, 230 of the 252 places, .NET Arcade `eng/common`), then template paths from a
+parameter bound to a literal.
+
 
 ## Findings and disagreements
 

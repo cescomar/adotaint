@@ -1,0 +1,8 @@
+trigger:
+- main
+
+steps:
+- template: templates/outer.yml
+  parameters:
+    step:
+      pwsh: Write-Host "$(Build.SourceVersionMessage)"

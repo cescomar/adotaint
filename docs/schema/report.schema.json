@@ -36,12 +36,13 @@
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["path", "status", "reasons"],
+        "required": ["path", "status", "reasons", "gaps"],
         "additionalProperties": false,
         "properties": {
           "path": { "type": "string" },
           "status": { "enum": ["Evaluated", "Partial", "NotEvaluated"] },
-          "reasons": { "$ref": "#/$defs/strings" }
+          "reasons": { "$ref": "#/$defs/strings" },
+          "gaps": { "$ref": "#/$defs/gaps" }
         }
       }
     },
@@ -49,7 +50,7 @@
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["id", "severity", "parameters", "status", "reasons", "message"],
+        "required": ["id", "severity", "parameters", "status", "reasons", "gaps", "message"],
         "additionalProperties": false,
         "properties": {
           "id": { "type": "string" },
@@ -57,6 +58,7 @@
           "parameters": { "type": "object" },
           "status": { "enum": ["Evaluated", "Partial", "NotEvaluated", "Error", "Disabled"] },
           "reasons": { "$ref": "#/$defs/strings" },
+          "gaps": { "$ref": "#/$defs/gaps" },
           "message": { "type": "string" }
         }
       }
@@ -94,6 +96,21 @@
   },
   "$defs": {
     "strings": { "type": "array", "items": { "type": "string" } },
+    "gaps": {
+      "description": "Where each located reason arises, sorted by file, line, column, reason; distinct. Run-level reasons have none.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["reason", "file", "line", "column"],
+        "additionalProperties": false,
+        "properties": {
+          "reason": { "type": "string" },
+          "file": { "type": "string" },
+          "line": { "type": "integer" },
+          "column": { "type": "integer", "description": "1-based, in UTF-16 code units." }
+        }
+      }
+    },
     "severity": { "enum": ["Critical", "High", "Medium", "Low", "Info"] },
     "position": {
       "type": "object",

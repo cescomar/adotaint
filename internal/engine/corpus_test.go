@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/cescomar/adotaint/internal/model"
 	"github.com/cescomar/adotaint/internal/rules"
 )
 
@@ -23,8 +24,9 @@ type goldenCase struct {
 	ExitCode    *int         `json:"exitCode"`
 	EntryPoints []EntryPoint `json:"entryPoints"`
 	Rules       map[string]struct {
-		Status  Status   `json:"status"`
-		Reasons []string `json:"reasons"`
+		Status  Status      `json:"status"`
+		Reasons []string    `json:"reasons"`
+		Gaps    []model.Gap `json:"gaps"` // optional
 	} `json:"rules"`
 	Findings []struct {
 		RuleID         string          `json:"ruleId"`
@@ -77,6 +79,7 @@ func TestGoldenCorpusContract(t *testing.T) {
 					checkReason(t, r)
 					entryReasons[r] = true
 				}
+				checkGaps(t, "entry "+ep.Path, ep.Gaps, ep.Reasons)
 				if (ep.Status == CoverageEvaluated) != (len(ep.Reasons) == 0) {
 					t.Errorf("entry %s: status %s with reasons %v", ep.Path, ep.Status, ep.Reasons)
 				}
@@ -92,11 +95,12 @@ func TestGoldenCorpusContract(t *testing.T) {
 					t.Errorf("rule %s missing", r.ID)
 					continue
 				}
-				var unknowns []string
+				checkGaps(t, "rule "+r.ID, want.Gaps, want.Reasons)
+				var unknowns []model.Gap
 				for _, reason := range want.Reasons {
 					checkReason(t, reason)
 					if !entryReasons[reason] {
-						unknowns = append(unknowns, reason)
+						unknowns = append(unknowns, model.Gap{Reason: reason})
 					}
 				}
 				got := RuleStatus(r.ID, false, c.EntryPoints, nil, rules.Output{Unknowns: unknowns}, false)
@@ -149,6 +153,19 @@ func TestGoldenCorpusContract(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// checkGaps: listed gaps (optional) are sorted, distinct, positioned and explain listed reasons.
+func checkGaps(t *testing.T, what string, gaps []model.Gap, reasons []string) {
+	t.Helper()
+	if gaps != nil && !slices.Equal(gaps, model.SortGaps(gaps)) {
+		t.Errorf("%s: gaps not sorted by file, line, column, reason or not distinct", what)
+	}
+	for _, g := range gaps {
+		if g.File == "" || g.Line < 1 || g.Column < 1 || !slices.Contains(reasons, g.Reason) {
+			t.Errorf("%s: gap %v is not a positioned reason of %v", what, g, reasons)
+		}
 	}
 }
 

@@ -1,0 +1,7 @@
+parameters:
+- name: testStep
+  type: step
+
+steps:
+- ${{ each pair in parameters.testStep }}:
+    ${{ pair.key }}: ${{ pair.value }}

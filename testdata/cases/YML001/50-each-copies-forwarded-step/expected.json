@@ -1,0 +1,20 @@
+{
+  "description": "The step parameter copied by ${{ each pair in parameters.testStep }} is forwarded by a second template (testStep: ${{ parameters.step }}): the chain is followed to the caller's literal mapping, located there, unconditional.",
+  "exitCode": 1,
+  "entryPoints": [ { "path": "a.yml", "status": "Evaluated", "reasons": [] } ],
+  "rules": {
+    "YML001": { "status": "Evaluated", "reasons": [] },
+    "YML002": { "status": "Evaluated", "reasons": [] },
+    "YML008": { "status": "Evaluated", "reasons": [] },
+    "YML009": { "status": "Evaluated", "reasons": [] }
+  },
+  "findings": [
+    {
+      "ruleId": "YML001", "severity": "High",
+      "file": "a.yml", "line": 8, "column": 25,
+      "structuralPath": "steps[template#0].parameters[step]",
+      "key": "InlineScript:Build.SourceVersionMessage", "source": "Build.SourceVersionMessage",
+      "entryPoints": [ "a.yml" ]
+    }
+  ]
+}

@@ -21,6 +21,7 @@ are compared; everything else (titles, details, fingerprints, timestamps) is not
 | `exitCode` | Optional: exit code with the defaults (`--fail-on High`); it must follow from the findings and statuses |
 | `entryPoints` | Every entry point with `status` (`Evaluated`, `Partial`, `NotEvaluated`) and `reasons` (SPEC reason codes) |
 | `rules` | Status of every rule of the catalog with `reasons` (sorted, distinct; empty when `Evaluated`) |
+| `gaps` | Optional, on an entry point or rule: its exact `gaps` (`{reason, file, line, column}`, SPEC §7.2); compared only when listed |
 | `findings` | Exact list; order: file, line, column, ruleId |
 
 A finding lists `ruleId`, `severity`, `file`, `line`, `column`, `structuralPath`, `key`,
@@ -35,7 +36,7 @@ the case lists it.
 the start of the matched command for YML008.
 
 Some inputs are intentionally rejected by Azure Pipelines (`_engine/18` anchors, `_engine/21`
-and `22` several documents, `_engine/25` duplicate keys); every other input is meant to be a
+and `22` several documents, `_engine/25` duplicate keys, the scalar `extends` files of `_engine/52`); every other input is meant to be a
 valid pipeline or template.
 
 `cmd/adotaint/golden_test.go` scans every case end to end and compares the report with this

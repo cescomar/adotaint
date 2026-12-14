@@ -1,0 +1,13 @@
+parameters:
+- name: jobProperties
+  type: object
+  default: {}
+
+jobs:
+- job: build
+  pool:
+    vmImage: ubuntu-latest
+  steps:
+  - bash: echo $(Build.SourceBranchName)
+  ${{ each property in parameters.jobProperties }}:
+    ${{ property.key }}: ${{ property.value }}

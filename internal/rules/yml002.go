@@ -62,9 +62,10 @@ func testYML002(run *model.Run, _ map[string]any) Output {
 				continue
 			}
 			for _, entry := range step.All("persistCredentials") {
+				file, path := step.At(entry)
 				persist, unknown := PersistValue(entry.Value)
 				if unknown != "" {
-					out.Unknowns = append(out.Unknowns, unknown)
+					out.Unknowns = append(out.Unknowns, model.GapAt(file, entry.Value, unknown))
 				}
 				if !persist {
 					continue
@@ -75,12 +76,12 @@ func testYML002(run *model.Run, _ map[string]any) Output {
 						target = t
 					}
 				}
-				pos := step.File.PositionOf(entry.Key)
+				pos := file.PositionOf(entry.Key)
 				f := Finding{
 					EntryPoints:    []string{ctx.Entry},
-					Location:       Location{File: step.File.Path, Line: pos.Line, Column: pos.Column},
+					Location:       Location{File: file.Path, Line: pos.Line, Column: pos.Column},
 					SourceOffset:   pos.Offset,
-					StructuralPath: step.Path,
+					StructuralPath: path,
 					Key:            "checkout:" + target,
 					Detail:         fmt.Sprintf("Step %s checks out %s with persistCredentials: true; the job token stays in the Git configuration for the rest of the job.", step.Path, target),
 				}

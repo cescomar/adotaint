@@ -1,0 +1,23 @@
+{
+  "description": "Discovery ignores another tool's YAML whose only pipeline key is a scalar extends (Vale extends: existence, yamllint extends: default): Azure Pipelines requires a mapping. A pipeline with an extends mapping is an entry point, and an extends expression may insert one, so that file stays a candidate (Partial, never dropped).",
+  "exitCode": 1,
+  "entryPoints": [
+    { "path": "azure-pipelines.yml", "status": "Evaluated", "reasons": [], "gaps": [] },
+    { "path": "dynamic.yml", "status": "Partial", "reasons": [ "DynamicStructure" ], "gaps": [ { "reason": "DynamicStructure", "file": "dynamic.yml", "line": 6, "column": 10 } ] }
+  ],
+  "rules": {
+    "YML001": { "status": "Partial", "reasons": [ "DynamicStructure" ] },
+    "YML002": { "status": "Partial", "reasons": [ "DynamicStructure" ] },
+    "YML008": { "status": "Partial", "reasons": [ "DynamicStructure" ] },
+    "YML009": { "status": "Partial", "reasons": [ "DynamicStructure" ] }
+  },
+  "findings": [
+    {
+      "ruleId": "YML001", "severity": "High",
+      "file": "t.yml", "line": 2, "column": 16,
+      "structuralPath": "steps[build]",
+      "key": "InlineScript:Build.SourceBranchName", "source": "Build.SourceBranchName",
+      "entryPoints": [ "azure-pipelines.yml" ]
+    }
+  ]
+}

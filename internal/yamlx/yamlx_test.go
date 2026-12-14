@@ -36,7 +36,7 @@ func TestParseRejects(t *testing.T) {
 		t.Errorf("node limit: %q", reason)
 	}
 	f, reason := Parse("f.yml", []byte("a: 1\na: 2\n"), 1000)
-	if reason != "" || !f.Duplicate {
+	if reason != "" || f.Duplicate == nil {
 		t.Fatalf("duplicate keys: %q %v", reason, f.Duplicate)
 	}
 	if v, _ := Get(f.Root, "a"); v.Value != "2" {

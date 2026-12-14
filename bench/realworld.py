@@ -14,6 +14,7 @@ Usage: python bench/realworld.py --repos repos.txt --work DIR --out results.json
 """
 import argparse
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -60,10 +61,32 @@ def poutine_entries(exe, repo, entries):
         return found
 
 
+# Construct at a located gap (adotaint reports with `gaps`), from the text of its line.
+CONSTRUCTS = [
+    ('each', re.compile(r'\$\{\{\s*each\b')),
+    ('insert', re.compile(r'\$\{\{\s*insert\s*\}\}')),
+    ('template path from an expression', re.compile(r'template:\s*.*(\$\{\{|\$\(|\$\[)')),
+    ('list item from a parameter', re.compile(r'^\s*-\s*\$\{\{\s*parameters\.')),
+    ('value from an expression', re.compile(r':\s*\$\{\{')),
+    ('conditional key', re.compile(r'\$\{\{\s*(if|elseif|else)\b')),
+    ('template reference', re.compile(r'template:')),
+]
+
+
+def construct(root, gap):
+    try:
+        line = (Path(root) / gap['file']).read_text(encoding='utf-8-sig').splitlines()[gap['line'] - 1]
+    except (OSError, IndexError, UnicodeDecodeError):
+        return 'unreadable'
+    return next((name for name, rx in CONSTRUCTS if rx.search(line)), 'other')
+
+
 def study(repo, work, exes, max_entries, commit=None):
     path, sha = clone(repo, work, commit)
     report = run([exes['adotaint'], 'scan', '--format', 'json', '--root', str(path)])
-    statuses = {e['path']: {'status': e['status'], 'reasons': e['reasons']} for e in report['entryPoints']}
+    statuses = {e['path']: {'status': e['status'], 'reasons': e['reasons'],
+                            'gaps': [{**g, 'construct': construct(path, g)} for g in e.get('gaps') or []]}
+                for e in report['entryPoints']}
     adotaint = {e: set() for e in statuses}
     for f in report['findings']:
         for e in f['entryPoints'] or []:
@@ -86,11 +109,22 @@ def summary(results):
     entries = [s for r in results for s in r['entries'].values()]
     status = Counter(s['status'] for s in entries)
     reasons = Counter(x for s in entries if s['status'] == 'Partial' for x in set(s['reasons']))
+    # Each located gap once (a template shared by several entry points is one place to fix), and the entry points it affects.
+    places, affected = {}, Counter()
+    for r in results:
+        for s in r['entries'].values():
+            for g in s.get('gaps', []):
+                places[(r['repo'], g['file'], g['line'], g['column'], g['reason'])] = g['construct']
+            for rc in {(g['reason'], g['construct']) for g in s.get('gaps', [])}:
+                affected[rc] += 1
+    distinct = Counter((k[4], c) for k, c in places.items())
     units = [(r, u) for r in results for u in r['units']]
     out = [f'Repositories with at least one pipeline: {sum(1 for r in results if r["entries"])} of {len(results)}; '
            f'entry points: {len(entries)}; compared (at most the first per repository): {len(units)}.', '',
            '| Entry point status | Count |', '|---|---|', *[f'| {k} | {v} |' for k, v in status.most_common()], '',
            '| Partial reason | Entry points |', '|---|---|', *[f'| {k} | {v} |' for k, v in reasons.most_common()], '',
+           '| Gap reason | Construct | Distinct places | Entry points affected |', '|---|---|---|---|',
+           *[f'| {rc[0]} | {rc[1]} | {distinct[rc]} | {n} |' for rc, n in affected.most_common()], '',
            '| Category | ' + ' | '.join(TOOLS) + ' | Disagreements |', '|---|' + '---|' * (len(TOOLS) + 1)]
     disagreements = []
     for cat in CATEGORIES:
