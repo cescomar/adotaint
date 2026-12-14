@@ -1,0 +1,35 @@
+{
+  "description": "yamlVariables lists the unconditional pipeline-level variables of every extends level; a conditional redefinition in a deeper level keeps the name.",
+  "args": {
+    "entryPoints": [
+      "azure-pipelines.yml"
+    ]
+  },
+  "exitCode": 0,
+  "entryPoints": [
+    {
+      "path": "azure-pipelines.yml",
+      "status": "Evaluated",
+      "reasons": []
+    }
+  ],
+  "rules": {
+    "YML001": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML002": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML008": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML009": {
+      "status": "Evaluated",
+      "reasons": []
+    }
+  },
+  "findings": []
+}

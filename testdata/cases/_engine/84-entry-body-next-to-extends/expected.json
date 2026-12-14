@@ -1,0 +1,53 @@
+{
+  "description": "Steps next to the entry file's extends: DynamicStructure at the steps key (not run as written, not expanded); the extended template is the body.",
+  "args": {
+    "entryPoints": [
+      "azure-pipelines.yml"
+    ]
+  },
+  "exitCode": 2,
+  "entryPoints": [
+    {
+      "path": "azure-pipelines.yml",
+      "status": "Partial",
+      "reasons": [
+        "DynamicStructure"
+      ],
+      "gaps": [
+        {
+          "reason": "DynamicStructure",
+          "file": "azure-pipelines.yml",
+          "line": 4,
+          "column": 1
+        }
+      ]
+    }
+  ],
+  "rules": {
+    "YML001": {
+      "status": "Partial",
+      "reasons": [
+        "DynamicStructure"
+      ]
+    },
+    "YML002": {
+      "status": "Partial",
+      "reasons": [
+        "DynamicStructure"
+      ]
+    },
+    "YML008": {
+      "status": "Partial",
+      "reasons": [
+        "DynamicStructure"
+      ]
+    },
+    "YML009": {
+      "status": "Partial",
+      "reasons": [
+        "DynamicStructure"
+      ]
+    }
+  },
+  "findings": []
+}

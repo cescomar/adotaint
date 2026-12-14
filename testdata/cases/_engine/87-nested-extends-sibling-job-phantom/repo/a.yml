@@ -1,0 +1,10 @@
+variables:
+  branch: safe
+extends:
+  template: b.yml
+jobs:
+- job: old
+  variables:
+    other: x
+  steps:
+  - bash: echo $(branch) $(other)

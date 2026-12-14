@@ -1,0 +1,6 @@
+parameters:
+- name: cmd
+  type: string
+  default: safe
+steps:
+- bash: echo ${{ parameters.cmd }}

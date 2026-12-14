@@ -1,0 +1,8 @@
+steps:
+- template: t.yml
+  ${{ if eq(variables.x, 'a') }}:
+    parameters:
+      cmd: safe
+  ${{ else }}:
+    parameters:
+      cmd: safe

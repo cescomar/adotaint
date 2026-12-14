@@ -118,10 +118,11 @@ type Binding struct {
 	Path   string // structural path of the value in File
 	Params map[string]*Binding
 	// Alts are other values a caller passes in conditional branches (`${{ if }}` keys among the
-	// template arguments); the binding itself is the unconditional one, or the default.
+	// template arguments); the binding itself is the unconditional one, the default, or the
+	// first conditional one when every execution passes the name (SPEC §6.3).
 	Alts []*Binding
 	// Optional: an argument of a template without declarations that the caller passes only in
-	// conditional branches: in the others the name is absent (forwarding it is conditional).
+	// some conditional branches: in the others the name is absent (forwarding it is conditional).
 	Optional bool
 }
 
@@ -321,16 +322,24 @@ func (s *Scope) set(v *Variable, conditional bool) {
 	s.vars[strings.ToLower(v.Name)] = v
 }
 
-// Unconditional returns the names this scope defines outside any conditional branch, as
-// written, sorted. A later conditional redefinition keeps the name: some YAML value always
-// applies.
+// Unconditional returns the names this scope and its outer levels (the levels of nested
+// extends templates) define outside any conditional branch, as written, sorted: for each name,
+// the visible definition or one it may leave in place. A later conditional redefinition keeps
+// the name: some YAML value always applies.
 func (s *Scope) Unconditional() []string {
 	var out []string
-	for _, v := range s.vars {
-		for _, alt := range v.All() {
-			if !alt.Conditional && alt.Scope == s {
-				out = append(out, alt.Name)
-				break
+	seen := map[string]bool{}
+	for sc := s; sc != nil; sc = sc.parent {
+		for name := range sc.vars {
+			if seen[name] {
+				continue
+			}
+			seen[name] = true
+			for _, alt := range s.Lookup(name).All() {
+				if !alt.Conditional {
+					out = append(out, alt.Name)
+					break
+				}
 			}
 		}
 	}

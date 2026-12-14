@@ -1,0 +1,4 @@
+extends:
+  template: b.yml
+steps:
+- bash: echo $(Build.SourceBranchName)

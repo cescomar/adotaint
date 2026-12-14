@@ -1,0 +1,10 @@
+steps:
+- template: t.yml
+  parameters:
+    ${{ if eq(variables.x, 'a') }}:
+      ${{ if eq(variables.y, 'c') }}:
+        cmd: safe
+      ${{ else }}:
+        cmd: $(Build.RequestedFor)
+    ${{ else }}:
+      cmd: normal

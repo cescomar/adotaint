@@ -361,6 +361,34 @@ each the references of its value), `Parameters` (name, type, whether `values:` i
   declarations (`- name: ...`) bind declared names only: Azure Pipelines rejects any other
   argument. A finding keeps the spelling where its text is written (an argument's key, or the
   declared name for a default or a runtime `values:` entry).
+- **Template item keys:** the arguments of a template item (a `template:` list item, `extends`,
+  a variables template) are its `parameters:` mappings, read with the item's expression keys
+  as any mapping is: those under `${{ if }}`/`${{ elseif }}`/`${{ else }}` keys are
+  conditional, a literal `${{ insert }}` beside `template:` merges its `parameters:` where it
+  is. A repeated `parameters:` key keeps its last value (§6.1): a superseded mapping or
+  expression passes nothing and is no gap. An argument inserted unconditionally never
+  overrides one the mapping around the insert writes in its own `parameters:` (the written
+  value is kept; which one Azure Pipelines would use is not decided), and an inserted
+  `parameters:` expression beside a written `parameters:` does not hide it: either makes the
+  insert `DynamicStructure`. An inserted argument of another name is merged, and one under a
+  conditional key inside the insert is an alternative as any conditional argument. An item-level key that may pass arguments but
+  cannot be read (an `${{ insert }}` of an expression, an expression as a branch, a computed
+  key) is `DynamicStructure` at that key, the entry point `Partial`: the arguments that can be
+  read are still bound, and the defaults of the others stay possible.
+- **Defaults and conditional arguments:** a parameter's default is a possible value unless
+  the model has a sufficient syntactic proof that every execution passes the name; for an
+  undeclared name of an open bag the same proof rules out the name being absent (a declared
+  name, legacy form included, falls back to its default). The proof is an argument written
+  unconditionally, or an `${{ if }}`/`${{ elseif }}`/`${{ else }}` chain of adjacent keys among
+  the template arguments, or around the item's `parameters:` keys, that ends with
+  `${{ else }}` and whose every branch writes the name, in the branch's own arguments or
+  through such a chain nested in it. A plain key between the branches ends the chain; a null or
+  expression branch writes nothing. A name supplied only by `${{ insert }}`, an `${{ each }}`
+  copy or forwarding inside a branch does not count, so the default stays possible (an
+  unconditional one replaces the default as any argument does). A chain is not looked for
+  through an `${{ insert }}` wrapping it, even a literal unconditional one: the default stays
+  possible. When the default is excluded, the branches' values are kept in their written
+  order.
 - `${{ insert }}`: the inserted mapping is merged at that point.
 - Expression keys **inside a mapping** (the pipeline, a stage, a job, a step, `variables:`,
   `inputs:`, checkout options) are flattened the same way: every branch's entries are kept,
@@ -391,12 +419,16 @@ each the references of its value), `Parameters` (name, type, whether `values:` i
   literal or a reference; otherwise `Unknown`. A structure that cannot be modeled (a binding
   or insert built from an unknown value) is kept as `Unknown` with a reason, never dropped.
 - Variables are resolved per scope (pipeline, stage, job, variable templates in order); a
-  job variable shadows a pipeline variable of the same name. A variable defined inside a
-  conditional branch (also a list item whose `value:` is chosen by `${{ if }}`) may also keep
-  the value it had before: every value is followed, breadth first (the shortest route to a
-  source wins). `${{ variables.X }}` in a variable value is read in the scope that declares
-  the variable (it was replaced before the job's own variables existed); any other template
-  expression in a variable value is `DynamicValue` when the variable reaches a sink.
+  job variable shadows a pipeline variable of the same name. The template an extends template
+  extends (§6.4) defines its root variables in a pipeline level of its own, inside the
+  outer one: they shadow the outer levels' for that template and below, never for the body
+  kept next to the inner `extends` nor for the outer levels' `${{ variables.X }}`. A variable
+  defined inside a conditional branch (also a list item whose `value:` is chosen by
+  `${{ if }}`) may also keep the value it had before: every value is followed, breadth first
+  (the shortest route to a source wins). `${{ variables.X }}` in a variable value is read in
+  the scope that declares the variable (it was replaced before the job's own variables
+  existed); any other template expression in a variable value is `DynamicValue` when the
+  variable reaches a sink.
 
 ### 6.4 Template resolution
 
@@ -410,7 +442,7 @@ each the references of its value), `Parameters` (name, type, whether `values:` i
 | path containing `${{`, `$(` or `$[` | `UnresolvedTemplatePath`, entry point `Partial` (runtime paths are never expanded) |
 | local file missing / unreadable | `TemplateNotFound` / `Unreadable`, entry point `Partial` |
 | `- ${{ parameters.x }}` with no list bound (a binding forwarded as `${{ parameters.y }}` is followed), `${{ insert }}` in a list, a template of another kind (a jobs template used as steps, a file with `stages`, `jobs`, `steps` or `extends` used as a variables template), an item that is neither a step, a job nor a stage, an expression where a mapping must be (`inputs:`, `variables:`, template `parameters:`, `strategy:` given as `${{ parameters.x }}`), an `${{ each }}` copy (§6.3) of a value that is not a literal mapping, `${{ each v in parameters }}` outside template arguments | `DynamicStructure`, entry point `Partial`: the structure is not guessed, and template arguments from an expression bind no parameter (defaults are not assumed) |
-| `extends: template: ...` | resolved as above; the extended template becomes the body |
+| `extends: template: ...` | resolved as above; the extended template becomes the body. An extended template's own root `extends:` is followed the same way (cycle, depth and limits on the same inclusion stack; each level's `variables:` in a level of its own (§6.3), its arguments bound in its frame, a `pool:` next to it applying to the jobs below). Only an `extends` key written at the root is followed (the last one); one under a root `${{ if }}`, `${{ elseif }}`, `${{ else }}` or `${{ insert }}`, or copied by `${{ each }}` (of the entry file or of a template), is `DynamicStructure` at that key and never replaces the written one; without a written `extends`, the root's `stages`, `jobs` or `steps` are expanded. A root `stages`, `jobs` or `steps` next to a written `extends` (directly or under a root conditional) is `DynamicStructure` at that key: not run as written; in an extended template it is still expanded with the variables up to its level, so its findings are kept |
 
 Template kinds: stage, job, step and variable templates; parameters of type `stepList`,
 `jobList`, `stageList` are followed through the caller's binding. A step supplied by the
@@ -584,7 +616,8 @@ up to three locations as `file:line (Reason)`, then a count.
   `DynamicValue`). The same holds for every `${{ parameters.x }}` inserted into a sink: each
   `values:` entry of a runtime parameter is read where it is written. A template argument passed
   only under `${{ if }}` keys (inside `parameters:` or around it) is one more value the
-  parameter may hold, beside the default; a stepList passed that way is expanded too. Findings sit at
+  parameter may hold, beside the default unless every branch passes it (§6.3); a stepList
+  passed that way is expanded too. Findings sit at
   the expression with Key `<sink kind>:${{parameters.x}}`, a spelling no macro can have, so
   the occurrences and fingerprints of existing findings do not move. An unbound parameter, an
   expression or a chain too deep is `DynamicValue` / `PropagationDepth`, in the facts too.
@@ -837,7 +870,7 @@ incomplete, never as "none".
   only; a variable only in arguments split into argv without a shell (§6.5: PythonScript,
   AzureCLI with `bash`) is in `variablesInSinks` alone.
 - `yamlVariables` (since v0.5.0): names of the variables the YAML defines at pipeline level
-  (the entry file's root `variables:` and the extends template's, variable templates
+  (the entry file's root `variables:` and every extends level's, variable templates
   included), outside any `${{ if }}` branch, as written. Their value is fixed: Microsoft
   documents that a variable in the YAML `variables:` block cannot be overridden at queue
   time. Stage, job and conditional definitions are not listed (other jobs or branches still

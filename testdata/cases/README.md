@@ -36,7 +36,7 @@ the case lists it.
 the start of the matched command for YML008.
 
 Some inputs are intentionally rejected by Azure Pipelines (`_engine/18` anchors, `_engine/21`
-and `22` several documents, `_engine/25` duplicate keys, the scalar `extends` files of `_engine/52`); every other input is meant to be a
+and `22` several documents, `_engine/25` and `94` duplicate keys, the scalar `extends` files of `_engine/52`); every other input is meant to be a
 valid pipeline or template.
 
 `cmd/adotaint/golden_test.go` scans every case end to end and compares the report with this

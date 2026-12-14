@@ -42,6 +42,38 @@ versions follow [Semantic Versioning](https://semver.org/).
   Azure Pipelines requires a mapping there, so these files stop being `Partial` entry points.
   An `extends: ${{ ... }}` expression still makes a file an entry point.
 
+### Fixed
+
+- An extends template whose root has its own `extends:` (azure-sdk archetypes extending
+  `1es-redirect.yml`, dotnet/runtime `templateDispatch.yml`) is now followed: the template it
+  extends was ignored, so such entry points could be `Evaluated` with findings missing. Each
+  level binds its own arguments; the variables of a template reached through an inner
+  `extends` are a level of their own (a redefinition there changes neither a body kept next to
+  that `extends` nor an outer level's `${{ variables.X }}`; the entry file and the first
+  extends template share one level, as before; `yamlVariables` lists every level's). A pool
+  next to the inner `extends` applies, and cycles and limits are checked as for any
+  inclusion. An `extends` under a root `${{ if }}` or `${{ insert }}` (entry file or template)
+  and `stages`, `jobs` or `steps` next to an `extends` are `DynamicStructure` at their key
+  instead of silently ignored, followed or taken as run; an inserted `extends` never replaces
+  the written one.
+- A template parameter written in every branch of an `${{ if }}`/`${{ elseif }}`/`${{ else }}`
+  chain of template arguments (or around the item's `parameters:`) no longer takes its default
+  as a possible value: an untrusted default that can never be used is no longer reported
+  (since 0.6.0), and an undeclared argument of an open-bag template is no longer treated as
+  possibly absent. This is a syntactic proof: a chain without `${{ else }}`, a plain key
+  between its branches, a branch that is null, an expression or does not write the name, or a
+  name supplied in a branch only by `${{ insert }}`, an `${{ each }}` copy or forwarding keeps
+  the default possible. The other values keep their order, so existing findings keep their
+  occurrences and fingerprints.
+- A literal `${{ insert }}` beside `template:` (a template item, `extends`, a variables
+  template) holding `parameters:` now passes those arguments: they were ignored and the
+  parameters' defaults used instead, so a finding in them was missed or one reported in a
+  default the caller overrides. An argument inserted unconditionally and also written directly
+  in the item keeps the direct value, and the insert is `DynamicStructure` at its key (one
+  under `${{ if }}` stays an alternative, as before). An `${{ insert }}` of an
+  expression there, or another item-level key that cannot be read, is `DynamicStructure` at
+  that key: the run is `Partial` and the defaults stay possible.
+
 ## [0.6.0] - 2026-12-13
 
 Read together with adoscope v0.12.0, which will use `undefinedVariablesInCodeSinks`. The facts

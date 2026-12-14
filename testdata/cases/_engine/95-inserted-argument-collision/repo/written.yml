@@ -1,0 +1,5 @@
+steps:
+- template: t.yml
+  parameters: {cmd: $(Build.SourceBranchName)}
+  ${{ insert }}:
+    parameters: {cmd: safe}

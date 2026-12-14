@@ -1,0 +1,53 @@
+{
+  "description": "A literal root ${{ insert }} supplying an extends template's extends: DynamicStructure at the inserted key.",
+  "args": {
+    "entryPoints": [
+      "azure-pipelines.yml"
+    ]
+  },
+  "exitCode": 2,
+  "entryPoints": [
+    {
+      "path": "azure-pipelines.yml",
+      "status": "Partial",
+      "reasons": [
+        "DynamicStructure"
+      ],
+      "gaps": [
+        {
+          "reason": "DynamicStructure",
+          "file": "a.yml",
+          "line": 2,
+          "column": 3
+        }
+      ]
+    }
+  ],
+  "rules": {
+    "YML001": {
+      "status": "Partial",
+      "reasons": [
+        "DynamicStructure"
+      ]
+    },
+    "YML002": {
+      "status": "Partial",
+      "reasons": [
+        "DynamicStructure"
+      ]
+    },
+    "YML008": {
+      "status": "Partial",
+      "reasons": [
+        "DynamicStructure"
+      ]
+    },
+    "YML009": {
+      "status": "Partial",
+      "reasons": [
+        "DynamicStructure"
+      ]
+    }
+  },
+  "findings": []
+}

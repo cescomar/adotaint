@@ -1,0 +1,5 @@
+trigger: none
+extends:
+  template: a.yml
+  parameters:
+    cmd: echo $(Build.SourceBranch)

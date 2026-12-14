@@ -1,0 +1,84 @@
+{
+  "description": "An extends template with both extends and steps: the steps key is DynamicStructure (a body next to extends is not run as written), its finding is still reported, and the extended template is followed too.",
+  "args": {
+    "entryPoints": [
+      "azure-pipelines.yml"
+    ]
+  },
+  "exitCode": 1,
+  "entryPoints": [
+    {
+      "path": "azure-pipelines.yml",
+      "status": "Partial",
+      "reasons": [
+        "DynamicStructure"
+      ],
+      "gaps": [
+        {
+          "reason": "DynamicStructure",
+          "file": "a.yml",
+          "line": 3,
+          "column": 1
+        }
+      ]
+    }
+  ],
+  "rules": {
+    "YML001": {
+      "status": "Partial",
+      "reasons": [
+        "DynamicStructure"
+      ]
+    },
+    "YML002": {
+      "status": "Partial",
+      "reasons": [
+        "DynamicStructure"
+      ]
+    },
+    "YML008": {
+      "status": "Partial",
+      "reasons": [
+        "DynamicStructure"
+      ]
+    },
+    "YML009": {
+      "status": "Partial",
+      "reasons": [
+        "DynamicStructure"
+      ]
+    }
+  },
+  "findings": [
+    {
+      "ruleId": "YML001",
+      "severity": "High",
+      "file": "a.yml",
+      "line": 4,
+      "column": 14,
+      "structuralPath": "steps[bash#0]",
+      "key": "InlineScript:Build.SourceBranchName",
+      "source": "Build.SourceBranchName",
+      "via": null,
+      "conditional": null,
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML001",
+      "severity": "High",
+      "file": "b.yml",
+      "line": 2,
+      "column": 14,
+      "structuralPath": "steps[bash#0]",
+      "key": "InlineScript:Build.RequestedFor",
+      "source": "Build.RequestedFor",
+      "via": null,
+      "conditional": null,
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    }
+  ]
+}

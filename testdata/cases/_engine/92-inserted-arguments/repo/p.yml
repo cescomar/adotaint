@@ -1,0 +1,11 @@
+parameters:
+- name: opts
+  type: object
+  default: {}
+steps:
+- template: safe.yml
+  ${{ insert }}:
+    parameters:
+      cmd: $(Build.SourceBranchName)
+- template: risky.yml
+  ${{ insert }}: ${{ parameters.opts }}

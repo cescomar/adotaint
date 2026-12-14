@@ -1,0 +1,5 @@
+trigger: none
+variables:
+  v0: a
+extends:
+  template: a.yml

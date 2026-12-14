@@ -1,0 +1,4 @@
+variables:
+  v1: b
+extends:
+  template: b.yml

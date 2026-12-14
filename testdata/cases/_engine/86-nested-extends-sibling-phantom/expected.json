@@ -1,0 +1,53 @@
+{
+  "description": "Conditional steps kept next to an inner extends read their level's safe value: a source the extended template assigns to the same name does not reach them (no fabricated finding); the sibling body is DynamicStructure.",
+  "args": {
+    "entryPoints": [
+      "azure-pipelines.yml"
+    ]
+  },
+  "exitCode": 2,
+  "entryPoints": [
+    {
+      "path": "azure-pipelines.yml",
+      "status": "Partial",
+      "reasons": [
+        "DynamicStructure"
+      ],
+      "gaps": [
+        {
+          "reason": "DynamicStructure",
+          "file": "a.yml",
+          "line": 10,
+          "column": 3
+        }
+      ]
+    }
+  ],
+  "rules": {
+    "YML001": {
+      "status": "Partial",
+      "reasons": [
+        "DynamicStructure"
+      ]
+    },
+    "YML002": {
+      "status": "Partial",
+      "reasons": [
+        "DynamicStructure"
+      ]
+    },
+    "YML008": {
+      "status": "Partial",
+      "reasons": [
+        "DynamicStructure"
+      ]
+    },
+    "YML009": {
+      "status": "Partial",
+      "reasons": [
+        "DynamicStructure"
+      ]
+    }
+  },
+  "findings": []
+}

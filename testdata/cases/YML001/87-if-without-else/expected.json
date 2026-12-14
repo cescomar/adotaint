@@ -1,0 +1,50 @@
+{
+  "description": "An argument passed only under ${{ if }} without ${{ else }}: the untrusted default stays possible and is reported.",
+  "args": {
+    "entryPoints": [
+      "p.yml"
+    ]
+  },
+  "entryPoints": [
+    {
+      "path": "p.yml",
+      "status": "Evaluated",
+      "reasons": []
+    }
+  ],
+  "rules": {
+    "YML001": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML002": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML008": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML009": {
+      "status": "Evaluated",
+      "reasons": []
+    }
+  },
+  "findings": [
+    {
+      "ruleId": "YML001",
+      "severity": "High",
+      "file": "t.yml",
+      "line": 4,
+      "column": 12,
+      "structuralPath": "parameters[cmd].default",
+      "key": "InlineScript:Build.SourceBranch",
+      "source": "Build.SourceBranch",
+      "via": null,
+      "conditional": null,
+      "entryPoints": [
+        "p.yml"
+      ]
+    }
+  ]
+}

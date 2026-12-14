@@ -1,0 +1,217 @@
+{
+  "description": "A literal ${{ insert }} beside template: never overrides an argument written in the item's parameters: the written value is kept and the insert is DynamicStructure, also when it inserts a parameters: expression; an inserted argument of another name is merged without a gap, and one under a conditional key in the insert stays an alternative (in written order).",
+  "args": {
+    "entryPoints": [
+      "conditional.yml",
+      "disjoint.yml",
+      "expression.yml",
+      "written.yml"
+    ]
+  },
+  "entryPoints": [
+    {
+      "path": "conditional.yml",
+      "status": "Evaluated",
+      "reasons": []
+    },
+    {
+      "path": "disjoint.yml",
+      "status": "Evaluated",
+      "reasons": []
+    },
+    {
+      "path": "expression.yml",
+      "status": "Partial",
+      "reasons": [
+        "DynamicStructure"
+      ],
+      "gaps": [
+        {
+          "reason": "DynamicStructure",
+          "file": "expression.yml",
+          "line": 8,
+          "column": 3
+        }
+      ]
+    },
+    {
+      "path": "written.yml",
+      "status": "Partial",
+      "reasons": [
+        "DynamicStructure"
+      ],
+      "gaps": [
+        {
+          "reason": "DynamicStructure",
+          "file": "written.yml",
+          "line": 4,
+          "column": 3
+        }
+      ]
+    }
+  ],
+  "rules": {
+    "YML001": {
+      "status": "Partial",
+      "reasons": [
+        "DynamicStructure"
+      ],
+      "gaps": [
+        {
+          "reason": "DynamicStructure",
+          "file": "expression.yml",
+          "line": 8,
+          "column": 3
+        },
+        {
+          "reason": "DynamicStructure",
+          "file": "written.yml",
+          "line": 4,
+          "column": 3
+        }
+      ]
+    },
+    "YML002": {
+      "status": "Partial",
+      "reasons": [
+        "DynamicStructure"
+      ],
+      "gaps": [
+        {
+          "reason": "DynamicStructure",
+          "file": "expression.yml",
+          "line": 8,
+          "column": 3
+        },
+        {
+          "reason": "DynamicStructure",
+          "file": "written.yml",
+          "line": 4,
+          "column": 3
+        }
+      ]
+    },
+    "YML008": {
+      "status": "Partial",
+      "reasons": [
+        "DynamicStructure"
+      ],
+      "gaps": [
+        {
+          "reason": "DynamicStructure",
+          "file": "expression.yml",
+          "line": 8,
+          "column": 3
+        },
+        {
+          "reason": "DynamicStructure",
+          "file": "written.yml",
+          "line": 4,
+          "column": 3
+        }
+      ]
+    },
+    "YML009": {
+      "status": "Partial",
+      "reasons": [
+        "DynamicStructure"
+      ],
+      "gaps": [
+        {
+          "reason": "DynamicStructure",
+          "file": "expression.yml",
+          "line": 8,
+          "column": 3
+        },
+        {
+          "reason": "DynamicStructure",
+          "file": "written.yml",
+          "line": 4,
+          "column": 3
+        }
+      ]
+    }
+  },
+  "findings": [
+    {
+      "ruleId": "YML001",
+      "severity": "High",
+      "file": "conditional.yml",
+      "line": 5,
+      "column": 25,
+      "structuralPath": "steps[template#0].parameters[cmd]",
+      "key": "InlineScript:Build.SourceBranchName",
+      "source": "Build.SourceBranchName",
+      "via": null,
+      "conditional": null,
+      "entryPoints": [
+        "conditional.yml"
+      ],
+      "occurrence": 0
+    },
+    {
+      "ruleId": "YML001",
+      "severity": "High",
+      "file": "conditional.yml",
+      "line": 6,
+      "column": 21,
+      "structuralPath": "steps[template#0].parameters[cmd]",
+      "key": "InlineScript:Build.SourceBranchName",
+      "source": "Build.SourceBranchName",
+      "via": null,
+      "conditional": null,
+      "entryPoints": [
+        "conditional.yml"
+      ],
+      "occurrence": 1
+    },
+    {
+      "ruleId": "YML001",
+      "severity": "High",
+      "file": "disjoint.yml",
+      "line": 5,
+      "column": 21,
+      "structuralPath": "steps[template#0].parameters[cmd]",
+      "key": "InlineScript:Build.SourceBranchName",
+      "source": "Build.SourceBranchName",
+      "via": null,
+      "conditional": null,
+      "entryPoints": [
+        "disjoint.yml"
+      ],
+      "occurrence": 0
+    },
+    {
+      "ruleId": "YML001",
+      "severity": "High",
+      "file": "expression.yml",
+      "line": 7,
+      "column": 21,
+      "structuralPath": "steps[template#0].parameters[cmd]",
+      "key": "InlineScript:Build.SourceBranchName",
+      "source": "Build.SourceBranchName",
+      "via": null,
+      "conditional": null,
+      "entryPoints": [
+        "expression.yml"
+      ],
+      "occurrence": 0
+    },
+    {
+      "ruleId": "YML001",
+      "severity": "High",
+      "file": "written.yml",
+      "line": 3,
+      "column": 21,
+      "structuralPath": "steps[template#0].parameters[cmd]",
+      "key": "InlineScript:Build.SourceBranchName",
+      "source": "Build.SourceBranchName",
+      "via": null,
+      "conditional": null,
+      "entryPoints": [
+        "written.yml"
+      ],
+      "occurrence": 0
+    }
+  ]
+}

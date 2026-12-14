@@ -1,0 +1,87 @@
+{
+  "description": "A body under a root ${{ if }} of an extends template that also extends: DynamicStructure at the conditional stages key, its finding (conditional) kept, the extended template's finding reported.",
+  "args": {
+    "entryPoints": [
+      "azure-pipelines.yml"
+    ]
+  },
+  "exitCode": 1,
+  "entryPoints": [
+    {
+      "path": "azure-pipelines.yml",
+      "status": "Partial",
+      "reasons": [
+        "DynamicStructure"
+      ],
+      "gaps": [
+        {
+          "reason": "DynamicStructure",
+          "file": "a.yml",
+          "line": 8,
+          "column": 3
+        }
+      ]
+    }
+  ],
+  "rules": {
+    "YML001": {
+      "status": "Partial",
+      "reasons": [
+        "DynamicStructure"
+      ]
+    },
+    "YML002": {
+      "status": "Partial",
+      "reasons": [
+        "DynamicStructure"
+      ]
+    },
+    "YML008": {
+      "status": "Partial",
+      "reasons": [
+        "DynamicStructure"
+      ]
+    },
+    "YML009": {
+      "status": "Partial",
+      "reasons": [
+        "DynamicStructure"
+      ]
+    }
+  },
+  "findings": [
+    {
+      "ruleId": "YML001",
+      "severity": "High",
+      "file": "a.yml",
+      "line": 13,
+      "column": 20,
+      "structuralPath": "if#0.stages[s].jobs[j].steps[bash#0]",
+      "key": "InlineScript:Build.SourceBranch",
+      "source": "Build.SourceBranch",
+      "via": null,
+      "conditional": {
+        "file": "a.yml",
+        "line": 7
+      },
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML001",
+      "severity": "High",
+      "file": "b.yml",
+      "line": 4,
+      "column": 16,
+      "structuralPath": "jobs[build].steps[bash#0]",
+      "key": "InlineScript:Build.SourceVersionMessage",
+      "source": "Build.SourceVersionMessage",
+      "via": null,
+      "conditional": null,
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    }
+  ]
+}

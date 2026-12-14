@@ -1,0 +1,6 @@
+parameters:
+- name: cmd
+  type: string
+  default: $(Build.SourceBranch)
+steps:
+- bash: echo ${{ parameters.cmd }}

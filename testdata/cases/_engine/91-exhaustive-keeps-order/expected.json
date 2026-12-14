@@ -1,0 +1,51 @@
+{
+  "description": "A stepList passed in both branches of an exhaustive ${{ if }}/${{ else }} chain (the default [] never used) is expanded in the written order: the finding where the else branch reads the variable it sets keeps occurrence 0 and its fingerprint; no finding where the if branch reads it.",
+  "args": {
+    "entryPoints": [
+      "p.yml"
+    ]
+  },
+  "entryPoints": [
+    {
+      "path": "p.yml",
+      "status": "Evaluated",
+      "reasons": []
+    }
+  ],
+  "rules": {
+    "YML001": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML002": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML008": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML009": {
+      "status": "Evaluated",
+      "reasons": []
+    }
+  },
+  "findings": [
+    {
+      "ruleId": "YML001",
+      "severity": "High",
+      "file": "p.yml",
+      "line": 13,
+      "column": 20,
+      "structuralPath": "steps[template#0].parameters[cmd].steps[bash#1]",
+      "key": "InlineScript:Trace",
+      "source": "Build.SourceBranchName",
+      "via": "Trace",
+      "conditional": null,
+      "entryPoints": [
+        "p.yml"
+      ],
+      "occurrence": 0
+    }
+  ]
+}

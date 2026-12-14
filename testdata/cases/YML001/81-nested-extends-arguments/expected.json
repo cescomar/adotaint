@@ -1,0 +1,51 @@
+{
+  "description": "Arguments of each extends level are bound in that level's frame: a value forwarded as ${{ parameters.cmd }} through two nested extends reaches the sink, located at the entry file's binding.",
+  "args": {
+    "entryPoints": [
+      "azure-pipelines.yml"
+    ]
+  },
+  "exitCode": 1,
+  "entryPoints": [
+    {
+      "path": "azure-pipelines.yml",
+      "status": "Evaluated",
+      "reasons": []
+    }
+  ],
+  "rules": {
+    "YML001": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML002": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML008": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML009": {
+      "status": "Evaluated",
+      "reasons": []
+    }
+  },
+  "findings": [
+    {
+      "ruleId": "YML001",
+      "severity": "High",
+      "file": "azure-pipelines.yml",
+      "line": 5,
+      "column": 15,
+      "structuralPath": "extends.parameters[cmd]",
+      "key": "InlineScript:Build.SourceBranch",
+      "source": "Build.SourceBranch",
+      "via": null,
+      "conditional": null,
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,51 @@
+{
+  "description": "Variables of every extends level are in scope: a variable an outer extends template sets from a source flows to a sink in the template it extends.",
+  "args": {
+    "entryPoints": [
+      "azure-pipelines.yml"
+    ]
+  },
+  "exitCode": 1,
+  "entryPoints": [
+    {
+      "path": "azure-pipelines.yml",
+      "status": "Evaluated",
+      "reasons": []
+    }
+  ],
+  "rules": {
+    "YML001": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML002": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML008": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML009": {
+      "status": "Evaluated",
+      "reasons": []
+    }
+  },
+  "findings": [
+    {
+      "ruleId": "YML001",
+      "severity": "High",
+      "file": "b.yml",
+      "line": 2,
+      "column": 14,
+      "structuralPath": "steps[bash#0]",
+      "key": "InlineScript:branch",
+      "source": "Build.SourceBranchName",
+      "via": "branch",
+      "conditional": null,
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,63 @@
+{
+  "description": "Only a real ${{ if }}/${{ else }} chain around parameters: excludes the untrusted default: a plain key between the branches, or an empty ${{ elseif }}, leaves an execution without the argument.",
+  "args": {
+    "entryPoints": [
+      "full.yml",
+      "null.yml",
+      "plain.yml"
+    ]
+  },
+  "entryPoints": [
+    {
+      "path": "full.yml",
+      "status": "Evaluated",
+      "reasons": []
+    },
+    {
+      "path": "null.yml",
+      "status": "Evaluated",
+      "reasons": []
+    },
+    {
+      "path": "plain.yml",
+      "status": "Evaluated",
+      "reasons": []
+    }
+  ],
+  "rules": {
+    "YML001": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML002": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML008": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML009": {
+      "status": "Evaluated",
+      "reasons": []
+    }
+  },
+  "findings": [
+    {
+      "ruleId": "YML001",
+      "severity": "High",
+      "file": "t.yml",
+      "line": 4,
+      "column": 12,
+      "structuralPath": "parameters[cmd].default",
+      "key": "InlineScript:Build.SourceBranch",
+      "source": "Build.SourceBranch",
+      "via": null,
+      "conditional": null,
+      "entryPoints": [
+        "null.yml",
+        "plain.yml"
+      ]
+    }
+  ]
+}

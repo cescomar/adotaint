@@ -1,0 +1,7 @@
+trigger: none
+${{ if eq(variables['Build.Reason'], 'Manual') }}:
+  extends:
+    template: b.yml
+${{ else }}:
+  steps:
+  - bash: echo hello

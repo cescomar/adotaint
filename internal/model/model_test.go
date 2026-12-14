@@ -360,6 +360,74 @@ func TestEachForwardsParameters(t *testing.T) {
 	}
 }
 
+// TestBindExhaustiveChain pins SPEC §6.3: the default (or, in an open bag, the absent outcome)
+// is possible only if some execution passes no argument for the name. Values are pinned in
+// the order consumers visit them (ResolveAll): occurrences and fingerprints depend on it.
+func TestBindExhaustiveChain(t *testing.T) {
+	const ifA, elseif, els = "${{ if eq(variables.x, 'a') }}:", "${{ elseif eq(variables.x, 'b') }}:", "${{ else }}:"
+	const pa = "parameters:\n    "
+	cases := map[string]struct {
+		item             string // the template item after `- template: t.yml`
+		declared, bag    string // values cmd may hold, declared with default def or in an open bag
+		dynamicStructure bool
+	}{
+		"if else":           {pa + ifA + " {cmd: a}\n    " + els + " {cmd: b}", "a b", "b a", false},
+		"if elseif else":    {pa + ifA + " {cmd: a}\n    " + elseif + " {cmd: b}\n    " + els + " {cmd: c}", "a b c", "b c a", false},
+		"name case":         {pa + ifA + " {CMD: a}\n    " + els + " {Cmd: b}", "a b", "b a", false},
+		"if only":           {pa + ifA + " {cmd: a}", "a def", "a", false},
+		"else lacks it":     {pa + ifA + " {cmd: a}\n    " + els + " {other: b}", "a def", "a", false},
+		"elseif lacks it":   {pa + ifA + " {cmd: a}\n    " + elseif + " {other: b}\n    " + els + " {cmd: c}", "a c def", "c a", false},
+		"nested exhaustive": {pa + ifA + "\n      " + ifA + " {cmd: a}\n      " + els + " {cmd: b}\n    " + els + " {cmd: c}", "a b c", "b c a", false},
+		"nested open":       {pa + ifA + "\n      " + ifA + " {cmd: a}\n    " + els + " {cmd: c}", "a c def", "c a", false},
+		"insert in else":    {pa + ifA + " {cmd: a}\n    " + els + "\n      ${{ insert }}: {cmd: b}", "a b def", "b a", false},
+		"around":            {ifA + "\n    parameters: {cmd: a}\n  " + els + "\n    parameters: {cmd: b}", "a b", "b a", false},
+		"around nested":     {ifA + "\n    " + ifA + "\n      parameters: {cmd: a}\n  " + els + "\n    parameters: {cmd: b}", "a b def", "b a", false},
+		"around plain key":  {ifA + "\n    parameters: {cmd: a}\n  other: x\n  " + els + "\n    parameters: {cmd: b}", "a b def", "b a", false},
+		"around null":       {ifA + "\n    parameters: {cmd: a}\n  " + elseif + "\n  " + els + "\n    parameters: {cmd: b}", "a b def", "b a", false},
+		"around expression": {ifA + "\n    parameters: {cmd: a}\n  " + elseif + " ${{ parameters.opts }}\n  " + els + "\n    parameters: {cmd: b}", "a b def", "b a", true},
+		"inserted":          {"${{ insert }}:\n    parameters: {cmd: a}", "a", "a", false},
+		"inserted around":   {ifA + "\n    ${{ insert }}: {parameters: {cmd: a}}", "a def", "a", false},
+		"insert expression": {"${{ insert }}: ${{ parameters.opts }}", "def", "", true},
+		// A repeated `parameters:` keeps its last value (SPEC §6.1), DuplicateKey only.
+		"superseded":            {"parameters: {cmd: a}\n  parameters: {other: b}", "def", "", false},
+		"superseded expression": {"parameters: ${{ parameters.opts }}\n  parameters: {cmd: a}", "a", "a", false},
+		"superseded in branch":  {ifA + "\n    parameters: {cmd: a}\n    parameters: {other: x}\n  " + els + "\n    parameters: {cmd: b}", "b def", "b", false},
+		// An inserted argument never overrides a written one: the insert is unknown.
+		"inserted written":     {"parameters: {cmd: a}\n  ${{ insert }}:\n    parameters: {cmd: b}", "a", "a", true},
+		"inserted first":       {"${{ insert }}:\n    parameters: {CMD: b}\n  parameters: {cmd: a}", "a", "a", true},
+		"inserted expression":  {"parameters: {cmd: a}\n  ${{ insert }}:\n    parameters: ${{ parameters.opts }}", "a", "a", true},
+		"inserted disjoint":    {"parameters: {other: a}\n  ${{ insert }}:\n    parameters: {cmd: b}", "b", "b", false},
+		"inserted conditional": {"${{ insert }}:\n    " + ifA + "\n      parameters: {cmd: b}\n  parameters: {cmd: a}", "b a", "b a", false},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			for _, bag := range []bool{false, true} {
+				tf, want := "parameters:\n- name: cmd\n  default: def\nsteps:\n- bash: echo\n", tc.declared
+				if bag {
+					tf, want = "steps:\n- bash: echo\n", tc.bag
+				}
+				dir := repo(t, map[string]string{"p.yml": "steps:\n- template: t.yml\n  " + tc.item + "\n", "t.yml": tf})
+				run, err := builder(t, dir, roomy, 1<<20).BuildExplicit([]string{"p.yml"})
+				if err != nil {
+					t.Fatal(err)
+				}
+				b := run.Contexts[0].Steps[0].Params["cmd"]
+				bs, _ := ResolveAll(b)
+				var got []string
+				for _, v := range bs {
+					got = append(got, v.Node.Value)
+				}
+				if strings.Join(got, " ") != want || bag && b != nil && b.Optional != strings.HasSuffix(tc.declared, " def") {
+					t.Errorf("bag %v: values %q, want %q (optional %v)", bag, got, want, b != nil && b.Optional)
+				}
+				if got := reasonsOf(t, run, "p.yml"); slices.Equal(got, []string{ReasonDynamicStructure}) != tc.dynamicStructure {
+					t.Errorf("bag %v: reasons %v", bag, got)
+				}
+			}
+		})
+	}
+}
+
 func TestKeyFilter(t *testing.T) {
 	cases := []struct {
 		cond, name  string

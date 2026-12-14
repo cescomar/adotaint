@@ -1,0 +1,6 @@
+variables:
+  branch: safe
+jobs:
+- job: build
+  steps:
+  - bash: echo $(branch)

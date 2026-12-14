@@ -1,0 +1,8 @@
+parameters:
+- name: opts
+  type: object
+  default: {}
+steps:
+- template: t.yml
+  parameters: ${{ parameters.opts }}
+  parameters: {cmd: $(Build.SourceBranchName)}

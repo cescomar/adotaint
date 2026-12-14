@@ -1,0 +1,34 @@
+{
+  "description": "An open-bag wrapper receives an argument from an exhaustive ${{ if }}/${{ else }} chain: it is never absent, so forwarding it is unconditional and the leaf's untrusted default is not reported.",
+  "args": {
+    "entryPoints": [
+      "a.yml"
+    ]
+  },
+  "entryPoints": [
+    {
+      "path": "a.yml",
+      "status": "Evaluated",
+      "reasons": []
+    }
+  ],
+  "rules": {
+    "YML001": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML002": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML008": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML009": {
+      "status": "Evaluated",
+      "reasons": []
+    }
+  },
+  "findings": []
+}

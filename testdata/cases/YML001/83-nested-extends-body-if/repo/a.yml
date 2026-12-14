@@ -1,0 +1,13 @@
+parameters:
+- name: legacy
+  type: boolean
+  default: false
+extends:
+  template: b.yml
+${{ if parameters.legacy }}:
+  stages:
+  - stage: s
+    jobs:
+    - job: j
+      steps:
+      - bash: echo $(Build.SourceBranch)

@@ -1,0 +1,6 @@
+parameters:
+- name: cmd
+  type: stepList
+  default: []
+steps:
+- ${{ parameters.cmd }}

@@ -369,9 +369,10 @@ func (e *expander) pipeline(f *yamlx.File) {
 	fr.params = e.bind(fr, f, nil, "")
 	e.openIfDynamic(fr, scope, f.Root)
 	e.each(fr, f.Root, "variables", "", func(vf frame, en yamlx.Entry, _ string) { e.variables(vf, en.Value, scope, en.Cond != nil) })
-	e.copiedKeys(fr, f.Root, "extends", "trigger", "pr", "schedules", "resources", "name")
-	if ext, _ := yamlx.Get(f.Root, "extends"); ext != nil {
-		fr.inherit, fr.pooled = e.settings(fr, f.Root, false) // a pool next to extends applies to the template's jobs
+	e.copiedKeys(fr, f.Root, "trigger", "pr", "schedules", "resources", "name")
+	ext := e.extendsOf(fr, f.Root)
+	fr = fr.enclosing(e.settings(fr, f.Root, false)) // a pool next to extends applies to the template's jobs
+	if ext != nil {
 		e.extends(fr, ext)
 		return
 	}
@@ -379,9 +380,9 @@ func (e *expander) pipeline(f *yamlx.File) {
 }
 
 // body expands stages, jobs or steps of a pipeline or extends template, in every conditional
-// branch (a branch may choose stages and another jobs). A steps body is one implicit job.
+// branch (a branch may choose stages and another jobs), with fr the frame enclosing what the
+// root contains (its pools applied). A steps body is one implicit job.
 func (e *expander) body(fr frame, m *yaml.Node, prefix string) {
-	fr = fr.enclosing(e.settings(fr, m, false))
 	job := &Job{} // a steps body is one implicit job, whichever branch chooses it
 	for _, kind := range []string{"stages", "jobs", "steps"} {
 		e.each(fr, m, kind, prefix, func(inner frame, en yamlx.Entry, p string) {
@@ -547,18 +548,54 @@ func (e *expander) extends(fr frame, ext *yaml.Node) {
 		e.gap(ReasonDynamicStructure, fr.file, cmp.Or(ref, ext))
 		return
 	}
-	args := argsOf(ext)
-	e.include(fr, ref, args, "extends", func(tf frame, root *yaml.Node) {
+	e.include(fr, ref, ext, "extends", func(tf frame, root *yaml.Node) {
 		e.openIfDynamic(tf, tf.scope, root)
 		e.each(tf, root, "variables", "", func(vf frame, en yamlx.Entry, _ string) { e.variables(vf, en.Value, tf.scope, en.Cond != nil) })
-		e.body(tf, root, "")
+		next := e.extendsOf(tf, root)
+		in := tf.enclosing(e.settings(tf, root, false))
+		e.body(in, root, "") // a body next to extends (a gap) is still read: its findings are kept
+		if next != nil {
+			// The template it extends defines its variables in a level of its own: they shadow
+			// this level's for that template only, not for the body kept here nor for this
+			// level's compile-time references (scopes are read after expansion).
+			in.scope = newScope(tf.scope)
+			e.ctx.Variables = in.scope
+			e.extends(in, next)
+		}
 	})
 }
 
-// include reads a template, binds its parameters and calls expand with the template's frame.
-// ref is the scalar `template:` value, where every gap of the inclusion is located; argsPath
-// is the structural path, in the caller's file, of the item holding `parameters`.
-func (e *expander) include(fr frame, ref *yaml.Node, args *yaml.Node, argsPath string, expand func(frame, *yaml.Node)) {
+// extendsOf returns the `extends:` written at the root m of the entry file or of an extends
+// template (the last one). It records DynamicStructure at every other `extends` key (under
+// `${{ if }}` or `${{ insert }}`, or copied by `${{ each }}`: which template runs is not
+// modeled; it never replaces the written one) and, when m extends, at every `stages`, `jobs`
+// or `steps` key next to it (not run as written).
+func (e *expander) extendsOf(fr frame, m *yaml.Node) *yaml.Node {
+	ext, _ := yamlx.Get(m, "extends")
+	entries, _ := e.entries(fr, m)
+	for _, en := range entries {
+		switch {
+		case en.File != nil && strings.EqualFold(en.Key.Value, "extends"):
+			e.gap(ReasonDynamicStructure, en.File, en.Key)
+		case en.File == nil && en.Key.Value == "extends" && !slices.Contains(m.Content, en.Key):
+			e.gap(ReasonDynamicStructure, fr.file, en.Key)
+		}
+	}
+	if ext == nil {
+		return nil
+	}
+	for _, en := range entries {
+		if en.Key.Value == "stages" || en.Key.Value == "jobs" || en.Key.Value == "steps" {
+			e.gap(ReasonDynamicStructure, cmp.Or(en.File, fr.file), en.Key)
+		}
+	}
+	return ext
+}
+
+// include reads a template, binds its parameters to the arguments of item and calls expand
+// with the template's frame. ref is the scalar `template:` value, where every gap of the
+// inclusion is located; argsPath is the structural path, in the caller's file, of item.
+func (e *expander) include(fr frame, ref *yaml.Node, item *yaml.Node, argsPath string, expand func(frame, *yaml.Node)) {
 	target, alias, reason := e.b.resolveTemplate(relPath(fr.file), fr.file.Repo, ref.Value)
 	if reason != "" {
 		e.gap(reason, fr.file, ref)
@@ -593,15 +630,20 @@ func (e *expander) include(fr frame, ref *yaml.Node, args *yaml.Node, argsPath s
 	e.useFile(tf)
 	e.stack = append(e.stack, key)
 	defer func() { e.stack = e.stack[:len(e.stack)-1] }()
-	expand(frame{file: tf, scope: fr.scope, pooled: fr.pooled, inherit: fr.inherit, job: fr.job, params: e.bind(fr, tf, args, argsPath)}, tf.Root)
+	expand(frame{file: tf, scope: fr.scope, pooled: fr.pooled, inherit: fr.inherit, job: fr.job, params: e.bind(fr, tf, item, argsPath)}, tf.Root)
 }
 
-// bind maps a file's parameters to the caller's arguments, or to their defaults. Names are
-// case-insensitive (keys are lower case), as expressions read them. A template without
-// declarations, or with the legacy mapping form, also receives every other argument written
-// (an open bag); typed declarations reject other arguments, so none are bound.
-func (e *expander) bind(caller frame, tf *yamlx.File, args *yaml.Node, argsPath string) map[string]*Binding {
+// bind maps a file's parameters to the arguments of item (the template list item, `extends`
+// or variables template holding `template:`; nil for an entry point), or to their defaults.
+// Names are case-insensitive (keys are lower case), as expressions read them. A template
+// without declarations, or with the legacy mapping form, also receives every other argument
+// written (an open bag); typed declarations reject other arguments, so none are bound.
+func (e *expander) bind(caller frame, tf *yamlx.File, item *yaml.Node, argsPath string) map[string]*Binding {
 	out := map[string]*Binding{}
+	args, unknown := argsOf(item)
+	if unknown != nil {
+		e.gap(ReasonDynamicStructure, caller.file, unknown) // an item-level key that may pass arguments
+	}
 	if !e.mapping(caller.file, args) {
 		return out // arguments from an expression: none are known
 	}
@@ -626,12 +668,19 @@ func (e *expander) bind(caller frame, tf *yamlx.File, args *yaml.Node, argsPath 
 				alts = append(alts, b)
 			}
 		}
+		// Values are visited alternatives first, then the binding (ResolveAll): keep the written
+		// order, the default last, so earlier findings keep their occurrences.
+		exhaustive := main == nil && len(alts) > 0 && supplies(item, name, true)
 		if main == nil && def != nil {
-			main = &Binding{File: tf, Node: def, Path: defPath}
+			if exhaustive { // every execution passes name: the default is never used
+				main, alts = alts[len(alts)-1], alts[:len(alts)-1]
+			} else {
+				main = &Binding{File: tf, Node: def, Path: defPath}
+			}
 		}
 		optional := false
 		if main == nil && len(alts) > 0 {
-			main, alts, optional = alts[0], alts[1:], open
+			main, alts, optional = alts[0], alts[1:], open && !exhaustive
 		}
 		if main != nil {
 			main.Alts, main.Optional = alts, optional
@@ -647,6 +696,41 @@ func (e *expander) bind(caller frame, tf *yamlx.File, args *yaml.Node, argsPath 
 		}
 	}
 	return out
+}
+
+// supplies is a sufficient syntactic proof that every execution passes argument name (compared
+// case-insensitively) in m: with item, a template item whose last `parameters:` mapping (SPEC
+// §6.1) holds the arguments, else the arguments. A key written unconditionally passes it, or an
+// `${{ if }}`/`${{ elseif }}`/`${{ else }}` chain of m's own adjacent keys, ended by
+// `${{ else }}`, whose every branch passes it (a null or expression branch does not). Names
+// supplied by `${{ insert }}`, an `${{ each }}` copy or forwarding, or a computed key never count.
+func supplies(m *yaml.Node, name string, item bool) bool {
+	if m == nil || m.Kind != yaml.MappingNode {
+		return false
+	}
+	last := lastParameters(m)
+	all := false // every branch of the current chain so far passes name
+	for i := 0; i+1 < len(m.Content); i += 2 {
+		k, v := m.Content[i], m.Content[i+1]
+		c := conditionalKey.FindStringSubmatch(k.Value)
+		switch {
+		case c == nil && item && i == last && supplies(v, name, false),
+			c == nil && !item && strings.EqualFold(k.Value, name):
+			return true
+		case c == nil || c[1] == "each":
+			all = false // any other key ends a chain, as in chains
+		case c[1] == "if":
+			all = supplies(v, name, item)
+		case c[1] == "elseif":
+			all = all && supplies(v, name, item)
+		default: // else
+			if all && supplies(v, name, item) {
+				return true
+			}
+			all = false
+		}
+	}
+	return false
 }
 
 // declarations calls f for every parameter file f declares, with its default and the
@@ -683,6 +767,7 @@ var (
 	eachOverParams = regexp.MustCompile(`^\$\{\{\s*each\s+([A-Za-z0-9_]+)\s+in\s+parameters\s*\}\}$`)
 	identifier     = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 	ifKey          = regexp.MustCompile(`^\$\{\{\s*if\s(.*)\}\}$`)
+	insertKey      = regexp.MustCompile(`^\$\{\{\s*insert\b`)
 	quotedLiteral  = regexp.MustCompile(`'(?:[^']|'')*'`)
 	functionName   = regexp.MustCompile(`[a-z]+\s*\(`)
 )
@@ -753,8 +838,7 @@ func (e *expander) list(fr frame, seq *yaml.Node, kind, prefix string) {
 					e.gap(ReasonDynamicStructure, fr.file, ref)
 					continue
 				}
-				args := argsOf(item)
-				e.include(fr, ref, args, itemPath, func(tf frame, root *yaml.Node) {
+				e.include(fr, ref, item, itemPath, func(tf frame, root *yaml.Node) {
 					e.copiedKeys(tf, root, kind)
 					if inner, _ := yamlx.Get(root, kind); inner != nil {
 						e.list(tf, inner, kind, "")
@@ -1112,9 +1196,8 @@ func (e *expander) variables(fr frame, n *yaml.Node, scope *Scope, conditional b
 			}
 			if ref := firstValue(item, "template"); ref != nil && ref.Kind == yaml.ScalarNode {
 				e.copiedKeys(fr, item, "parameters")
-				args := argsOf(item)
 				read := false
-				e.include(fr, ref, args, "variables", func(tf frame, root *yaml.Node) {
+				e.include(fr, ref, item, "variables", func(tf frame, root *yaml.Node) {
 					e.copiedKeys(tf, root, "stages", "jobs", "steps", "extends")
 					for _, k := range []string{"stages", "jobs", "steps", "extends"} {
 						if v, _ := yamlx.Get(root, k); v != nil {
@@ -1166,30 +1249,106 @@ func (e *expander) openIfDynamic(fr frame, scope *Scope, m *yaml.Node) {
 	}
 }
 
-// argsOf returns the template arguments of an item: its `parameters:` mapping, with the
-// `parameters:` mappings under ${{ if }} keys around it kept as conditional branches of one
-// mapping (bind reads them as alternatives).
-func argsOf(item *yaml.Node) *yaml.Node {
-	entries, _ := yamlx.Entries(item)
-	direct, _ := yamlx.Get(item, "parameters")
-	var conds []yamlx.Entry
-	for _, en := range entries {
-		if en.Key.Value == "parameters" && en.Cond != nil {
-			conds = append(conds, en)
+// argsOf returns the template arguments of item (nil for none), as yamlx.Entries reads the
+// item: of each mapping, the last `parameters:` written (a repeated key keeps its last value,
+// SPEC §6.1), those under an `${{ if }}`, `${{ elseif }}`, `${{ else }}` or `${{ each }}` key
+// kept under that key (bind reads them as conditional alternatives), those under a literal
+// `${{ insert }}` merged where it is. An unconditionally inserted argument whose name the
+// mapping around the insert also writes in its own `parameters:` is dropped (the written one is
+// kept) and the insert is unknown, as is an inserted `parameters:` expression beside a written
+// one; one under a conditional key in the insert stays an alternative. An
+// unconditional `parameters:` expression is otherwise the whole arguments (none are known).
+// unknown is the first item-level key that may pass arguments but cannot be read: a computed
+// key, an `${{ }}` key whose value is an expression, the key around a conditional
+// `parameters:` expression, such an insert. Copies are left to copiedKeys.
+func argsOf(item *yaml.Node) (args, unknown *yaml.Node) {
+	// walk reads mapping m under cond; inside the insert at, shadowed (non-nil when the mapping
+	// around writes `parameters:`) holds the names written there, until a conditional key.
+	var walk func(m, cond, at *yaml.Node, shadowed map[string]bool) []*yaml.Node
+	walk = func(m, cond, at *yaml.Node, shadowed map[string]bool) (out []*yaml.Node) {
+		last := lastParameters(m)
+		own := shadowed // the names an insert in m may not override
+		if last >= 0 && m.Content[last+1].Kind == yaml.MappingNode {
+			own = maps.Clone(shadowed)
+			if own == nil {
+				own = map[string]bool{}
+			}
+			entries, _ := yamlx.Entries(m.Content[last+1])
+			for _, en := range entries {
+				own[strings.ToLower(en.Key.Value)] = true
+			}
+		}
+		for i := 0; i+1 < len(m.Content) && args == nil; i += 2 {
+			k, v := m.Content[i], m.Content[i+1]
+			switch {
+			case k.Value == "parameters" && i != last: // superseded
+			case v.Kind == yaml.ScalarNode && v.Tag == "!!null":
+			case k.Value == "parameters" && v.Kind == yaml.MappingNode:
+				pairs, dropped := unshadowed(v.Content, shadowed)
+				if dropped {
+					unknown = cmp.Or(unknown, at)
+				}
+				out = append(out, pairs...)
+			case k.Value == "parameters" && shadowed != nil:
+				unknown = cmp.Or(unknown, at)
+			case k.Value == "parameters" && cond == nil:
+				args = v // an expression: bind reports it
+			case k.Value == "parameters":
+				unknown = cmp.Or(unknown, cond)
+			case !strings.HasPrefix(strings.TrimSpace(k.Value), "${{"):
+			case v.Kind != yaml.MappingNode:
+				unknown = cmp.Or(unknown, k)
+			case insertKey.MatchString(k.Value):
+				out = append(out, walk(v, cond, k, own)...)
+			case conditionalKey.MatchString(k.Value):
+				if p, _ := copyOf(k, v); p == "" {
+					out = append(out, k, &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map", Content: walk(v, k, nil, nil)})
+				}
+			default:
+				unknown = cmp.Or(unknown, k)
+			}
+		}
+		return out
+	}
+	if item == nil {
+		return nil, nil
+	}
+	content := walk(item, nil, nil, nil)
+	if args != nil {
+		return args, unknown
+	}
+	return &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map", Content: content}, unknown
+}
+
+// lastParameters is the index in m.Content of the last `parameters:` key of mapping m, -1 if none.
+func lastParameters(m *yaml.Node) int {
+	last := -1
+	for i := 0; i+1 < len(m.Content); i += 2 {
+		if m.Content[i].Value == "parameters" {
+			last = i
 		}
 	}
-	if len(conds) == 0 {
-		return direct
+	return last
+}
+
+// unshadowed drops from argument pairs those named in shadowed (ignoring case), also under
+// `${{ insert }}` (not under conditional keys: those are alternatives); dropped reports any.
+func unshadowed(pairs []*yaml.Node, shadowed map[string]bool) (out []*yaml.Node, dropped bool) {
+	if len(shadowed) == 0 {
+		return pairs, false
 	}
-	out := &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}
-	if direct != nil {
-		if direct.Kind != yaml.MappingNode {
-			return direct // an expression: bind reports it
+	for i := 0; i+1 < len(pairs); i += 2 {
+		k, v := pairs[i], pairs[i+1]
+		switch {
+		case shadowed[strings.ToLower(k.Value)]:
+			dropped = true
+		case insertKey.MatchString(k.Value) && v.Kind == yaml.MappingNode:
+			inner, d := unshadowed(v.Content, shadowed)
+			out = append(out, k, &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map", Content: inner})
+			dropped = dropped || d
+		default:
+			out = append(out, k, v)
 		}
-		out.Content = append(out.Content, direct.Content...)
 	}
-	for _, en := range conds {
-		out.Content = append(out.Content, en.Cond, en.Value)
-	}
-	return out
+	return out, dropped
 }

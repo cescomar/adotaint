@@ -1,0 +1,53 @@
+{
+  "description": "Extends templates that extend each other (a.yml extends b.yml extends a.yml): the cycle is detected on the inclusion stack at b.yml's reference, entry point and rules Partial.",
+  "args": {
+    "entryPoints": [
+      "azure-pipelines.yml"
+    ]
+  },
+  "exitCode": 2,
+  "entryPoints": [
+    {
+      "path": "azure-pipelines.yml",
+      "status": "Partial",
+      "reasons": [
+        "TemplateCycle"
+      ],
+      "gaps": [
+        {
+          "reason": "TemplateCycle",
+          "file": "b.yml",
+          "line": 2,
+          "column": 13
+        }
+      ]
+    }
+  ],
+  "rules": {
+    "YML001": {
+      "status": "Partial",
+      "reasons": [
+        "TemplateCycle"
+      ]
+    },
+    "YML002": {
+      "status": "Partial",
+      "reasons": [
+        "TemplateCycle"
+      ]
+    },
+    "YML008": {
+      "status": "Partial",
+      "reasons": [
+        "TemplateCycle"
+      ]
+    },
+    "YML009": {
+      "status": "Partial",
+      "reasons": [
+        "TemplateCycle"
+      ]
+    }
+  },
+  "findings": []
+}

@@ -1,0 +1,7 @@
+parameters:
+- name: cmd
+  type: string
+extends:
+  template: c.yml
+  parameters:
+    cmd: ${{ parameters.cmd }}

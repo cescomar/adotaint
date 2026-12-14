@@ -1,0 +1,3 @@
+trigger: none
+extends:
+  template: a.yml

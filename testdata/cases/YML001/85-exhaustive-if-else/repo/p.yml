@@ -1,0 +1,7 @@
+steps:
+- template: t.yml
+  parameters:
+    ${{ if eq(variables.x, 'a') }}:
+      cmd: safe
+    ${{ else }}:
+      cmd: $(Build.SourceBranchName)

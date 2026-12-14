@@ -1,0 +1,11 @@
+parameters:
+- name: legacy
+  type: boolean
+  default: false
+variables:
+  branch: safe
+extends:
+  template: b.yml
+${{ if parameters.legacy }}:
+  steps:
+  - bash: echo $(branch)

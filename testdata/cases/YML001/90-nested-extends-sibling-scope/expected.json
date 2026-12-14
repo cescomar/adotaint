@@ -1,0 +1,69 @@
+{
+  "description": "Steps kept next to an inner extends read the variables up to their level: the template extended defines the same name safely in a level of its own, which does not erase the sibling body's finding.",
+  "args": {
+    "entryPoints": [
+      "azure-pipelines.yml"
+    ]
+  },
+  "exitCode": 1,
+  "entryPoints": [
+    {
+      "path": "azure-pipelines.yml",
+      "status": "Partial",
+      "reasons": [
+        "DynamicStructure"
+      ],
+      "gaps": [
+        {
+          "reason": "DynamicStructure",
+          "file": "a.yml",
+          "line": 5,
+          "column": 1
+        }
+      ]
+    }
+  ],
+  "rules": {
+    "YML001": {
+      "status": "Partial",
+      "reasons": [
+        "DynamicStructure"
+      ]
+    },
+    "YML002": {
+      "status": "Partial",
+      "reasons": [
+        "DynamicStructure"
+      ]
+    },
+    "YML008": {
+      "status": "Partial",
+      "reasons": [
+        "DynamicStructure"
+      ]
+    },
+    "YML009": {
+      "status": "Partial",
+      "reasons": [
+        "DynamicStructure"
+      ]
+    }
+  },
+  "findings": [
+    {
+      "ruleId": "YML001",
+      "severity": "High",
+      "file": "a.yml",
+      "line": 6,
+      "column": 14,
+      "structuralPath": "steps[bash#0]",
+      "key": "InlineScript:branch",
+      "source": "Build.SourceBranchName",
+      "via": "branch",
+      "conditional": null,
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    }
+  ]
+}

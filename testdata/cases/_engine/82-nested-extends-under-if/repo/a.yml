@@ -1,0 +1,10 @@
+parameters:
+- name: redirect
+  type: boolean
+  default: true
+${{ if parameters.redirect }}:
+  extends:
+    template: b.yml
+${{ else }}:
+  steps:
+  - bash: echo hello

@@ -1,0 +1,6 @@
+trigger: none
+${{ insert }}:
+  extends:
+    template: s.yml
+extends:
+  template: a.yml

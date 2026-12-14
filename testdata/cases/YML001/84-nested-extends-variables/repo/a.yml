@@ -1,0 +1,4 @@
+variables:
+  branch: $(Build.SourceBranchName)
+extends:
+  template: b.yml

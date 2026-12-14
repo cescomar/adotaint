@@ -1,0 +1,4 @@
+jobs:
+- job: build
+  steps:
+  - bash: echo $(Build.SourceBranchName)

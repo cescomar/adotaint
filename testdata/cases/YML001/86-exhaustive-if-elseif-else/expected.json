@@ -1,0 +1,50 @@
+{
+  "description": "An ${{ if }}/${{ elseif }}/${{ else }} chain passing cmd in every branch excludes the untrusted default; the unsafe elseif value is reported.",
+  "args": {
+    "entryPoints": [
+      "p.yml"
+    ]
+  },
+  "entryPoints": [
+    {
+      "path": "p.yml",
+      "status": "Evaluated",
+      "reasons": []
+    }
+  ],
+  "rules": {
+    "YML001": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML002": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML008": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML009": {
+      "status": "Evaluated",
+      "reasons": []
+    }
+  },
+  "findings": [
+    {
+      "ruleId": "YML001",
+      "severity": "High",
+      "file": "p.yml",
+      "line": 7,
+      "column": 12,
+      "structuralPath": "steps[template#0].parameters[cmd]",
+      "key": "InlineScript:Build.SourceVersionMessage",
+      "source": "Build.SourceVersionMessage",
+      "via": null,
+      "conditional": null,
+      "entryPoints": [
+        "p.yml"
+      ]
+    }
+  ]
+}

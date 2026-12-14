@@ -1,0 +1,50 @@
+{
+  "description": "A branch passing cmd through an exhaustive inner ${{ if }}/${{ else }} chain makes the outer chain exhaustive: the untrusted default is not reported; the unsafe inner value is.",
+  "args": {
+    "entryPoints": [
+      "p.yml"
+    ]
+  },
+  "entryPoints": [
+    {
+      "path": "p.yml",
+      "status": "Evaluated",
+      "reasons": []
+    }
+  ],
+  "rules": {
+    "YML001": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML002": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML008": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML009": {
+      "status": "Evaluated",
+      "reasons": []
+    }
+  },
+  "findings": [
+    {
+      "ruleId": "YML001",
+      "severity": "High",
+      "file": "p.yml",
+      "line": 8,
+      "column": 14,
+      "structuralPath": "steps[template#0].parameters[cmd]",
+      "key": "InlineScript:Build.RequestedFor",
+      "source": "Build.RequestedFor",
+      "via": null,
+      "conditional": null,
+      "entryPoints": [
+        "p.yml"
+      ]
+    }
+  ]
+}

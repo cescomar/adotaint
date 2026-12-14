@@ -1,0 +1,6 @@
+steps:
+- template: t.yml
+  ${{ insert }}:
+    ${{ if eq(variables.x, 'x') }}:
+      parameters: {cmd: $(Build.SourceBranchName)}
+  parameters: {cmd: $(Build.SourceBranchName)}

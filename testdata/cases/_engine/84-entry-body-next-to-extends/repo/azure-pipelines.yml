@@ -1,0 +1,5 @@
+trigger: none
+extends:
+  template: b.yml
+steps:
+- bash: echo hello

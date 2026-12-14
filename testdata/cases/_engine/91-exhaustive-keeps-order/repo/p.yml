@@ -1,0 +1,13 @@
+variables:
+  Trace: safe
+steps:
+- template: t.yml
+  parameters:
+    ${{ if eq(variables['Build.Reason'], 'Manual') }}:
+      cmd:
+      - bash: echo hello
+      - bash: echo $(Trace)
+    ${{ else }}:
+      cmd:
+      - bash: echo "##vso[task.setvariable variable=Trace]$BUILD_SOURCEBRANCHNAME"
+      - bash: echo $(Trace)

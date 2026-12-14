@@ -1,0 +1,11 @@
+parameters:
+- name: x
+  type: boolean
+  default: false
+variables:
+  v2: c
+  ${{ if parameters.x }}:
+    v1: d
+    v3: e
+steps:
+- bash: echo hi

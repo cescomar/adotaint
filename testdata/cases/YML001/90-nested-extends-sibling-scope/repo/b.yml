@@ -1,0 +1,4 @@
+variables:
+  branch: safe
+steps:
+- bash: echo $(branch)

@@ -1,0 +1,115 @@
+{
+  "description": "A literal ${{ insert }} beside template: holding parameters: passes its arguments (the untrusted value replaces the safe default); an ${{ insert }} of an expression there is DynamicStructure at its key, and the untrusted default it may not override is still reported.",
+  "args": {
+    "entryPoints": [
+      "p.yml"
+    ]
+  },
+  "entryPoints": [
+    {
+      "path": "p.yml",
+      "status": "Partial",
+      "reasons": [
+        "DynamicStructure"
+      ],
+      "gaps": [
+        {
+          "reason": "DynamicStructure",
+          "file": "p.yml",
+          "line": 11,
+          "column": 3
+        }
+      ]
+    }
+  ],
+  "rules": {
+    "YML001": {
+      "status": "Partial",
+      "reasons": [
+        "DynamicStructure"
+      ],
+      "gaps": [
+        {
+          "reason": "DynamicStructure",
+          "file": "p.yml",
+          "line": 11,
+          "column": 3
+        }
+      ]
+    },
+    "YML002": {
+      "status": "Partial",
+      "reasons": [
+        "DynamicStructure"
+      ],
+      "gaps": [
+        {
+          "reason": "DynamicStructure",
+          "file": "p.yml",
+          "line": 11,
+          "column": 3
+        }
+      ]
+    },
+    "YML008": {
+      "status": "Partial",
+      "reasons": [
+        "DynamicStructure"
+      ],
+      "gaps": [
+        {
+          "reason": "DynamicStructure",
+          "file": "p.yml",
+          "line": 11,
+          "column": 3
+        }
+      ]
+    },
+    "YML009": {
+      "status": "Partial",
+      "reasons": [
+        "DynamicStructure"
+      ],
+      "gaps": [
+        {
+          "reason": "DynamicStructure",
+          "file": "p.yml",
+          "line": 11,
+          "column": 3
+        }
+      ]
+    }
+  },
+  "findings": [
+    {
+      "ruleId": "YML001",
+      "severity": "High",
+      "file": "p.yml",
+      "line": 9,
+      "column": 12,
+      "structuralPath": "steps[template#0].parameters[cmd]",
+      "key": "InlineScript:Build.SourceBranchName",
+      "source": "Build.SourceBranchName",
+      "via": null,
+      "conditional": null,
+      "entryPoints": [
+        "p.yml"
+      ]
+    },
+    {
+      "ruleId": "YML001",
+      "severity": "High",
+      "file": "risky.yml",
+      "line": 4,
+      "column": 12,
+      "structuralPath": "parameters[cmd].default",
+      "key": "InlineScript:Build.SourceBranch",
+      "source": "Build.SourceBranch",
+      "via": null,
+      "conditional": null,
+      "entryPoints": [
+        "p.yml"
+      ]
+    }
+  ]
+}

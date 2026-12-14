@@ -1,0 +1,5 @@
+variables:
+  branch: $(Build.SourceBranchName)
+  msg: ${{ variables.branch }}
+extends:
+  template: b.yml

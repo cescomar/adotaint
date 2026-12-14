@@ -1,0 +1,155 @@
+{
+  "description": "A repeated parameters: key of a template item keeps its last value (DuplicateKey): a superseded mapping passes no argument (the untrusted default stays possible) and a superseded expression is neither a gap nor stops the last mapping's arguments.",
+  "args": {
+    "entryPoints": [
+      "expression.yml",
+      "superseded.yml"
+    ]
+  },
+  "entryPoints": [
+    {
+      "path": "expression.yml",
+      "status": "Partial",
+      "reasons": [
+        "DuplicateKey"
+      ],
+      "gaps": [
+        {
+          "reason": "DuplicateKey",
+          "file": "expression.yml",
+          "line": 8,
+          "column": 3
+        }
+      ]
+    },
+    {
+      "path": "superseded.yml",
+      "status": "Partial",
+      "reasons": [
+        "DuplicateKey"
+      ],
+      "gaps": [
+        {
+          "reason": "DuplicateKey",
+          "file": "superseded.yml",
+          "line": 4,
+          "column": 3
+        }
+      ]
+    }
+  ],
+  "rules": {
+    "YML001": {
+      "status": "Partial",
+      "reasons": [
+        "DuplicateKey"
+      ],
+      "gaps": [
+        {
+          "reason": "DuplicateKey",
+          "file": "expression.yml",
+          "line": 8,
+          "column": 3
+        },
+        {
+          "reason": "DuplicateKey",
+          "file": "superseded.yml",
+          "line": 4,
+          "column": 3
+        }
+      ]
+    },
+    "YML002": {
+      "status": "Partial",
+      "reasons": [
+        "DuplicateKey"
+      ],
+      "gaps": [
+        {
+          "reason": "DuplicateKey",
+          "file": "expression.yml",
+          "line": 8,
+          "column": 3
+        },
+        {
+          "reason": "DuplicateKey",
+          "file": "superseded.yml",
+          "line": 4,
+          "column": 3
+        }
+      ]
+    },
+    "YML008": {
+      "status": "Partial",
+      "reasons": [
+        "DuplicateKey"
+      ],
+      "gaps": [
+        {
+          "reason": "DuplicateKey",
+          "file": "expression.yml",
+          "line": 8,
+          "column": 3
+        },
+        {
+          "reason": "DuplicateKey",
+          "file": "superseded.yml",
+          "line": 4,
+          "column": 3
+        }
+      ]
+    },
+    "YML009": {
+      "status": "Partial",
+      "reasons": [
+        "DuplicateKey"
+      ],
+      "gaps": [
+        {
+          "reason": "DuplicateKey",
+          "file": "expression.yml",
+          "line": 8,
+          "column": 3
+        },
+        {
+          "reason": "DuplicateKey",
+          "file": "superseded.yml",
+          "line": 4,
+          "column": 3
+        }
+      ]
+    }
+  },
+  "findings": [
+    {
+      "ruleId": "YML001",
+      "severity": "High",
+      "file": "expression.yml",
+      "line": 8,
+      "column": 21,
+      "structuralPath": "steps[template#0].parameters[cmd]",
+      "key": "InlineScript:Build.SourceBranchName",
+      "source": "Build.SourceBranchName",
+      "via": null,
+      "conditional": null,
+      "entryPoints": [
+        "expression.yml"
+      ]
+    },
+    {
+      "ruleId": "YML001",
+      "severity": "High",
+      "file": "t.yml",
+      "line": 4,
+      "column": 12,
+      "structuralPath": "parameters[cmd].default",
+      "key": "InlineScript:Build.SourceBranch",
+      "source": "Build.SourceBranch",
+      "via": null,
+      "conditional": null,
+      "entryPoints": [
+        "superseded.yml"
+      ]
+    }
+  ]
+}

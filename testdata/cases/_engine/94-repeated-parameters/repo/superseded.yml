@@ -1,0 +1,4 @@
+steps:
+- template: t.yml
+  parameters: {cmd: safe}
+  parameters: {other: foo}
