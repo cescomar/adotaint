@@ -1,0 +1,6 @@
+trigger: none
+
+jobs:
+- template: templates/n7.yml
+  parameters:
+    cmd: echo $(Build.SourceVersionMessage)

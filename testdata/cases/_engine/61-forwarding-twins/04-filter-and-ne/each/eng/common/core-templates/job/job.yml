@@ -1,0 +1,18 @@
+parameters:
+  name: ''
+  enablePublishBuildArtifacts: false
+  preCommands: echo $(Build.SourceVersionAuthor)
+  is1ESPipeline: ''
+  steps: []
+
+jobs:
+- job: ${{ parameters.name }}
+  pool:
+    vmImage: ubuntu-latest
+  steps:
+  - script: ${{ parameters.preCommands }}
+    displayName: Pre
+  - script: ${{ parameters.is1ESPipeline }}
+    displayName: Pipeline kind
+  - ${{ each step in parameters.steps }}:
+    - ${{ step }}

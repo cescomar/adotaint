@@ -1,0 +1,8 @@
+parameters:
+- name: cmd
+  type: string
+  default: ''
+
+steps:
+- script: ${{ parameters.cmd }}
+  displayName: Command

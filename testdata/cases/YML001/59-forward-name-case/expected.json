@@ -1,0 +1,50 @@
+{
+  "description": "Parameter names are case-insensitive: the pipeline passes Script, the leaf declares Script and reads parameters.script.",
+  "args": {
+    "entryPoints": [
+      "a.yml"
+    ]
+  },
+  "entryPoints": [
+    {
+      "path": "a.yml",
+      "status": "Evaluated",
+      "reasons": []
+    }
+  ],
+  "rules": {
+    "YML001": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML002": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML008": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML009": {
+      "status": "Evaluated",
+      "reasons": []
+    }
+  },
+  "findings": [
+    {
+      "ruleId": "YML001",
+      "severity": "High",
+      "file": "a.yml",
+      "line": 4,
+      "column": 13,
+      "structuralPath": "steps[template#0].parameters[Script]",
+      "key": "InlineScript:Build.SourceBranchName",
+      "source": "Build.SourceBranchName",
+      "via": null,
+      "conditional": null,
+      "entryPoints": [
+        "a.yml"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+parameters:
+- name: script
+  type: string
+  default: echo default
+- name: pool
+  type: string
+
+jobs:
+- job: run
+  pool:
+    vmImage: ${{ parameters.pool }}
+  steps:
+  - template: step.yml
+    parameters:
+      ${{ each p in parameters }}:
+        ${{ p.key }}: ${{ p.value }}

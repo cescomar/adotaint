@@ -1,0 +1,23 @@
+parameters:
+- name: body
+  type: string
+  default: echo safe
+- name: free
+  type: string
+  default: echo safe
+- name: open
+  type: string
+  default: echo $(Build.RequestedFor)
+- name: debug
+  type: boolean
+  default: true
+
+steps:
+- script: ${{ parameters.body }}
+  displayName: Body
+- script: ${{ parameters.free }}
+  displayName: Free
+- script: ${{ parameters.open }}
+  displayName: Open
+- script: echo ${{ parameters.debug }}
+  displayName: Debug

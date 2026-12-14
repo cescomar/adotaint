@@ -1,0 +1,14 @@
+trigger: none
+
+parameters:
+- name: preCommands
+  type: string
+  default: echo $(Build.SourceVersionMessage)
+
+extends:
+  template: templates/base.yml
+  parameters:
+# forwarding-begin
+    preCommands: ${{ parameters.preCommands }}
+#
+# forwarding-end

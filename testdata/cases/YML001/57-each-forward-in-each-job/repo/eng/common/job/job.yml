@@ -1,0 +1,16 @@
+parameters:
+- name: name
+  type: string
+- name: is1ESPipeline
+  type: boolean
+- name: helixRepo
+  type: string
+  default: ''
+- name: jobs
+  type: object
+  default: []
+
+jobs:
+- job: ${{ parameters.name }}
+  steps:
+  - script: echo ${{ parameters.helixRepo }}

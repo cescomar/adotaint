@@ -1,0 +1,6 @@
+trigger: none
+
+steps:
+- template: templates/n3.yml
+  parameters:
+    cmd: echo $(Build.SourceVersionMessage)

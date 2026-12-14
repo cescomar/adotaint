@@ -1,0 +1,72 @@
+{
+  "description": "A declared parameter without default nor argument is forwarded unbound: the inner default is not assumed, exactly as an explicit forwarding of the unbound parameter.",
+  "entryPoints": [
+    "azure-pipelines.yml"
+  ],
+  "expected": {
+    "entryPoints": [
+      {
+        "path": "azure-pipelines.yml",
+        "status": "Evaluated",
+        "reasons": [],
+        "gaps": []
+      }
+    ],
+    "rules": [
+      {
+        "id": "YML001",
+        "status": "Evaluated",
+        "reasons": [],
+        "gaps": []
+      },
+      {
+        "id": "YML002",
+        "status": "Evaluated",
+        "reasons": [],
+        "gaps": []
+      },
+      {
+        "id": "YML008",
+        "status": "Partial",
+        "reasons": [
+          "DynamicValue"
+        ],
+        "gaps": [
+          {
+            "reason": "DynamicValue",
+            "file": "templates/inner.yml",
+            "line": 10,
+            "column": 11
+          }
+        ]
+      },
+      {
+        "id": "YML009",
+        "status": "Evaluated",
+        "reasons": [],
+        "gaps": []
+      }
+    ],
+    "findings": [
+      {
+        "ruleId": "YML001",
+        "severity": "High",
+        "location": {
+          "file": "azure-pipelines.yml",
+          "line": 6,
+          "column": 15
+        },
+        "structuralPath": "steps[template#0].parameters[msg]",
+        "key": "InlineScript:Build.SourceVersionMessage",
+        "fingerprint": "69883d388487d0d66acd48505735477128346c17cb83f4c346133c49e0017760",
+        "occurrence": 0,
+        "source": "Build.SourceVersionMessage",
+        "via": null,
+        "conditional": null,
+        "entryPoints": [
+          "azure-pipelines.yml"
+        ]
+      }
+    ]
+  }
+}

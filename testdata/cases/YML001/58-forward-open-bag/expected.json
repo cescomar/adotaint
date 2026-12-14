@@ -1,0 +1,50 @@
+{
+  "description": "A wrapper without parameter declarations forwards with ${{ each p in parameters }}: it is an open bag, so the argument the pipeline passes reaches the leaf script.",
+  "args": {
+    "entryPoints": [
+      "a.yml"
+    ]
+  },
+  "entryPoints": [
+    {
+      "path": "a.yml",
+      "status": "Evaluated",
+      "reasons": []
+    }
+  ],
+  "rules": {
+    "YML001": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML002": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML008": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML009": {
+      "status": "Evaluated",
+      "reasons": []
+    }
+  },
+  "findings": [
+    {
+      "ruleId": "YML001",
+      "severity": "High",
+      "file": "a.yml",
+      "line": 4,
+      "column": 13,
+      "structuralPath": "steps[template#0].parameters[script]",
+      "key": "InlineScript:Build.SourceBranchName",
+      "source": "Build.SourceBranchName",
+      "via": null,
+      "conditional": null,
+      "entryPoints": [
+        "a.yml"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,215 @@
+{
+  "description": "Filters evaluated per parameter name, comparisons ignoring case: ne, and(ne, ne), or(eq, in), and(notIn, not(eq)), eq; each wrapper receives four macros and forwards exactly the names its filter keeps.",
+  "entryPoints": [
+    "azure-pipelines.yml"
+  ],
+  "expected": {
+    "entryPoints": [
+      {
+        "path": "azure-pipelines.yml",
+        "status": "Evaluated",
+        "reasons": [],
+        "gaps": []
+      }
+    ],
+    "rules": [
+      {
+        "id": "YML001",
+        "status": "Evaluated",
+        "reasons": [],
+        "gaps": []
+      },
+      {
+        "id": "YML002",
+        "status": "Evaluated",
+        "reasons": [],
+        "gaps": []
+      },
+      {
+        "id": "YML008",
+        "status": "Evaluated",
+        "reasons": [],
+        "gaps": []
+      },
+      {
+        "id": "YML009",
+        "status": "Evaluated",
+        "reasons": [],
+        "gaps": []
+      }
+    ],
+    "findings": [
+      {
+        "ruleId": "YML001",
+        "severity": "High",
+        "location": {
+          "file": "azure-pipelines.yml",
+          "line": 6,
+          "column": 16
+        },
+        "structuralPath": "steps[template#0].parameters[keep]",
+        "key": "InlineScript:Build.SourceBranchName",
+        "fingerprint": "13e531addd28354897c0f97a1be20d258f98e8be2e704a808ca1e4dcf2676c0b",
+        "occurrence": 0,
+        "source": "Build.SourceBranchName",
+        "via": null,
+        "conditional": null,
+        "entryPoints": [
+          "azure-pipelines.yml"
+        ]
+      },
+      {
+        "ruleId": "YML001",
+        "severity": "High",
+        "location": {
+          "file": "azure-pipelines.yml",
+          "line": 8,
+          "column": 17
+        },
+        "structuralPath": "steps[template#0].parameters[drop2]",
+        "key": "InlineScript:Build.RequestedFor",
+        "fingerprint": "b9e24b9e90926e7ba1428dd13751769cac44d90880873d806e9a886816aa78f9",
+        "occurrence": 0,
+        "source": "Build.RequestedFor",
+        "via": null,
+        "conditional": null,
+        "entryPoints": [
+          "azure-pipelines.yml"
+        ]
+      },
+      {
+        "ruleId": "YML001",
+        "severity": "High",
+        "location": {
+          "file": "azure-pipelines.yml",
+          "line": 9,
+          "column": 17
+        },
+        "structuralPath": "steps[template#0].parameters[other]",
+        "key": "InlineScript:Build.SourceBranch",
+        "fingerprint": "33f5ee862f97b48b1aa54d24d61366467b76993320fab69bf28fc23705541904",
+        "occurrence": 0,
+        "source": "Build.SourceBranch",
+        "via": null,
+        "conditional": null,
+        "entryPoints": [
+          "azure-pipelines.yml"
+        ]
+      },
+      {
+        "ruleId": "YML001",
+        "severity": "High",
+        "location": {
+          "file": "azure-pipelines.yml",
+          "line": 12,
+          "column": 16
+        },
+        "structuralPath": "steps[template#1].parameters[keep]",
+        "key": "InlineScript:Build.SourceBranchName",
+        "fingerprint": "4d63c1bd2fd2cb245415d26fe66c9432ee0f3253b55d6ccb333607b8ed928f5d",
+        "occurrence": 0,
+        "source": "Build.SourceBranchName",
+        "via": null,
+        "conditional": null,
+        "entryPoints": [
+          "azure-pipelines.yml"
+        ]
+      },
+      {
+        "ruleId": "YML001",
+        "severity": "High",
+        "location": {
+          "file": "azure-pipelines.yml",
+          "line": 15,
+          "column": 17
+        },
+        "structuralPath": "steps[template#1].parameters[other]",
+        "key": "InlineScript:Build.SourceBranch",
+        "fingerprint": "0729b0db46785b7bf1e0334d02c8ed1473a7e98f95992ab26956c02c03773748",
+        "occurrence": 0,
+        "source": "Build.SourceBranch",
+        "via": null,
+        "conditional": null,
+        "entryPoints": [
+          "azure-pipelines.yml"
+        ]
+      },
+      {
+        "ruleId": "YML001",
+        "severity": "High",
+        "location": {
+          "file": "azure-pipelines.yml",
+          "line": 18,
+          "column": 16
+        },
+        "structuralPath": "steps[template#2].parameters[keep]",
+        "key": "InlineScript:Build.SourceBranchName",
+        "fingerprint": "eafc5b9f9a8a3343cd56a3d1b25697996647b246c18bdcce2ef364f5b36726a9",
+        "occurrence": 0,
+        "source": "Build.SourceBranchName",
+        "via": null,
+        "conditional": null,
+        "entryPoints": [
+          "azure-pipelines.yml"
+        ]
+      },
+      {
+        "ruleId": "YML001",
+        "severity": "High",
+        "location": {
+          "file": "azure-pipelines.yml",
+          "line": 20,
+          "column": 17
+        },
+        "structuralPath": "steps[template#2].parameters[drop2]",
+        "key": "InlineScript:Build.RequestedFor",
+        "fingerprint": "9ead0b3af22379e8de19e6ba47d79c8563b870a8635f71514a2a9d7bb9e3e13a",
+        "occurrence": 0,
+        "source": "Build.RequestedFor",
+        "via": null,
+        "conditional": null,
+        "entryPoints": [
+          "azure-pipelines.yml"
+        ]
+      },
+      {
+        "ruleId": "YML001",
+        "severity": "High",
+        "location": {
+          "file": "azure-pipelines.yml",
+          "line": 24,
+          "column": 16
+        },
+        "structuralPath": "steps[template#3].parameters[keep]",
+        "key": "InlineScript:Build.SourceBranchName",
+        "fingerprint": "1a1fc732ad328f5e44e236bdbaee6888650067ddabbd34f86cb37eb28e5003c6",
+        "occurrence": 0,
+        "source": "Build.SourceBranchName",
+        "via": null,
+        "conditional": null,
+        "entryPoints": [
+          "azure-pipelines.yml"
+        ]
+      },
+      {
+        "ruleId": "YML001",
+        "severity": "High",
+        "location": {
+          "file": "azure-pipelines.yml",
+          "line": 30,
+          "column": 16
+        },
+        "structuralPath": "steps[template#4].parameters[keep]",
+        "key": "InlineScript:Build.SourceBranchName",
+        "fingerprint": "aef518d703a0568a323a9c7f5e0456efe59b507e9c0fcc599694368b7f36c4fe",
+        "occurrence": 0,
+        "source": "Build.SourceBranchName",
+        "via": null,
+        "conditional": null,
+        "entryPoints": [
+          "azure-pipelines.yml"
+        ]
+      }
+    ]
+  }
+}

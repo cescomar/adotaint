@@ -1,0 +1,21 @@
+parameters:
+  name: ''
+  enablePublishBuildArtifacts: false
+  preCommands: ''
+  is1ESPipeline: echo $(Build.RequestedFor)
+  steps: []
+
+jobs:
+- template: /eng/common/core-templates/job/job.yml
+  parameters:
+    is1ESPipeline: false
+
+# forwarding-begin
+    ${{ each parameter in parameters }}:
+      ${{ if and(ne(parameter.key, 'steps'), ne(parameter.key, 'is1ESPipeline')) }}:
+        ${{ parameter.key }}: ${{ parameter.value }}
+# forwarding-end
+
+    steps:
+    - ${{ each step in parameters.steps }}:
+      - ${{ step }}

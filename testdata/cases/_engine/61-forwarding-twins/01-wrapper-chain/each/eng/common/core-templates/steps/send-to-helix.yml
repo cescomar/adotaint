@@ -1,0 +1,28 @@
+parameters:
+  is1ESPipeline: ''
+  HelixSource: 'pr/default'
+  HelixPreCommands: ''
+  HelixPostCommands: echo $(Build.SourceVersionMessage)
+  condition: succeeded()
+
+steps:
+- ${{ if ne(parameters.is1ESPipeline, true) }}:
+  - template: /eng/common/templates-official/steps/send-to-helix.yml
+    parameters:
+# forwarding-begin
+      ${{ each parameter in parameters }}:
+        ${{ parameter.key }}: ${{ parameter.value }}
+#
+#
+#
+# forwarding-end
+- ${{ else }}:
+  - template: /eng/common/templates-official/steps/send-to-helix.yml
+    parameters:
+# forwarding-begin
+      ${{ each parameter in parameters }}:
+        ${{ parameter.key }}: ${{ parameter.value }}
+#
+#
+#
+# forwarding-end

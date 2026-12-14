@@ -1,0 +1,13 @@
+parameters:
+- name: cmd
+  type: string
+  default: ''
+- name: skip
+  type: string
+  default: note
+
+steps:
+- script: echo $(Build.SourceBranchName)
+  displayName: Build
+  ${{ each parameter in parameters }}:
+    ${{ parameter.key }}: ${{ parameter.value }}

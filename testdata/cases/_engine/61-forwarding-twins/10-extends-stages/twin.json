@@ -1,0 +1,63 @@
+{
+  "description": "Forwarding under extends: parameters: of the entry pipeline and into a stage template list item.",
+  "entryPoints": [
+    "azure-pipelines.yml"
+  ],
+  "expected": {
+    "entryPoints": [
+      {
+        "path": "azure-pipelines.yml",
+        "status": "Evaluated",
+        "reasons": [],
+        "gaps": []
+      }
+    ],
+    "rules": [
+      {
+        "id": "YML001",
+        "status": "Evaluated",
+        "reasons": [],
+        "gaps": []
+      },
+      {
+        "id": "YML002",
+        "status": "Evaluated",
+        "reasons": [],
+        "gaps": []
+      },
+      {
+        "id": "YML008",
+        "status": "Evaluated",
+        "reasons": [],
+        "gaps": []
+      },
+      {
+        "id": "YML009",
+        "status": "Evaluated",
+        "reasons": [],
+        "gaps": []
+      }
+    ],
+    "findings": [
+      {
+        "ruleId": "YML001",
+        "severity": "High",
+        "location": {
+          "file": "azure-pipelines.yml",
+          "line": 6,
+          "column": 17
+        },
+        "structuralPath": "parameters[preCommands].default",
+        "key": "InlineScript:Build.SourceVersionMessage",
+        "fingerprint": "1862364cfd2a222651b0e7ba8afbd98130dc8badd0ddb70289f6284b7230ad84",
+        "occurrence": 0,
+        "source": "Build.SourceVersionMessage",
+        "via": null,
+        "conditional": null,
+        "entryPoints": [
+          "azure-pipelines.yml"
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "description": "The Arcade jobs.yml shape: ${{ each parameter in parameters }} filtered by ne(parameter.key, 'jobs') inside - ${{ each job in parameters.jobs }} and - ${{ if }} / - ${{ else }} items; helixRepo supplied by a.yml is followed into job.yml and located in a.yml.",
+  "args": {
+    "entryPoints": [
+      "a.yml"
+    ]
+  },
+  "exitCode": 1,
+  "entryPoints": [
+    {
+      "path": "a.yml",
+      "status": "Evaluated",
+      "reasons": []
+    }
+  ],
+  "rules": {
+    "YML001": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML002": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML008": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML009": {
+      "status": "Evaluated",
+      "reasons": []
+    }
+  },
+  "findings": [
+    {
+      "ruleId": "YML001",
+      "severity": "High",
+      "file": "a.yml",
+      "line": 10,
+      "column": 18,
+      "structuralPath": "stages[build].jobs[template#0].parameters[helixRepo]",
+      "key": "InlineScript:Build.SourceBranchName",
+      "source": "Build.SourceBranchName",
+      "entryPoints": [
+        "a.yml"
+      ]
+    }
+  ]
+}

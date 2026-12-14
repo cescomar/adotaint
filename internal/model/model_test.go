@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -318,5 +319,75 @@ func TestEachCopiesMapping(t *testing.T) {
 				t.Errorf("bash %q, want %q", bash, tc.bash)
 			}
 		})
+	}
+}
+
+// TestEachForwardsParameters pins SPEC §6.3: `${{ each p in parameters }}` among template
+// arguments binds the callee exactly as `name: ${{ parameters.name }}` written for every
+// parameter of the current template would: same values, files, paths, alternatives, unbound
+// and default cases.
+func TestEachForwardsParameters(t *testing.T) {
+	const mid = "parameters:\n- name: a\n- name: b\n  default: bdef\n- name: c\n- name: d\n  default: ddef\nsteps:\n- template: leaf.yml\n  parameters:\n"
+	const leaf = "parameters:\n- name: a\n- name: b\n- name: c\n  default: cdef\n- name: d\n- name: e\n  default: edef\nsteps:\n- bash: echo\n"
+	const p = "steps:\n- template: mid.yml\n  parameters:\n    a: $(Build.SourceBranchName)\n    ${{ if eq(variables.x, 'y') }}:\n      d: alt\n"
+	view := func(args string) (string, []string) {
+		t.Helper()
+		run, err := builder(t, repo(t, map[string]string{"p.yml": p, "mid.yml": mid + args, "leaf.yml": leaf}), roomy, 1<<20).BuildExplicit([]string{"p.yml"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out []string
+		for _, name := range []string{"a", "b", "c", "d", "e"} {
+			bs, deep := ResolveAll(run.Contexts[0].Steps[0].Params[name])
+			out = append(out, name+":"+strconv.FormatBool(deep))
+			for _, b := range bs {
+				out = append(out, b.File.Path+"|"+b.Path+"|"+b.Node.Value+"|"+strconv.Itoa(b.Node.Line))
+			}
+		}
+		return strings.Join(out, "\n"), reasonsOf(t, run, "p.yml")
+	}
+	explicit, er := view("    a: ${{ parameters.a }}\n    b: ${{ parameters.b }}\n    c: ${{ parameters.c }}\n    d: ${{ parameters.d }}\n")
+	forwarded, fr := view("    ${{ each p in parameters }}:\n      ${{ p.key }}: ${{ p.value }}\n")
+	if forwarded != explicit || !slices.Equal(fr, er) {
+		t.Errorf("each forwarding:\n%s %v\nexplicit:\n%s %v", forwarded, fr, explicit, er)
+	}
+	withoutB, _ := view("    a: ${{ parameters.a }}\n    c: ${{ parameters.c }}\n    d: ${{ parameters.d }}\n")
+	if filtered, _ := view("    ${{ each p in parameters }}:\n      ${{ if ne(p.key, 'B') }}:\n        ${{ p.key }}: ${{ p.value }}\n"); filtered != withoutB {
+		t.Errorf("filtered each forwarding:\n%s\nexplicit without b:\n%s", filtered, withoutB)
+	}
+	if !strings.Contains(explicit, "p.yml|steps[template#0].parameters[a]|$(Build.SourceBranchName)|4") || !strings.Contains(explicit, "c:false\nd:false\np.yml") {
+		t.Errorf("unexpected explicit binding:\n%s", explicit)
+	}
+}
+
+func TestKeyFilter(t *testing.T) {
+	cases := []struct {
+		cond, name  string
+		keep, known bool
+	}{
+		{"ne(p.key, 'jobs')", "jobs", false, true},
+		{"ne(p.key, 'jobs')", "JOBS", false, true},
+		{"ne(P.Key, 'jobs')", "pool", true, true},
+		{"and(ne(p.key, 'steps'), ne(p.key, 'is1ESPipeline'))", "is1esPipeline", false, true},
+		{"and(ne(p.key, 'steps'), ne(p.key, 'is1ESPipeline'))", "pool", true, true},
+		{"or(eq(p.key, 'a'), not(in(p.key, 'b', 'c')))", "c", false, true},
+		{"notIn(p.key, 'b', 'it''s')", "it's", false, true},
+		{"startsWith(p.key, 'a')", "a", false, false},
+		{"ne(p.key)", "a", false, false},
+		{"and(p.key, 'a')", "a", false, false},
+		{"eq(p.key, 'a'))", "a", false, false},
+		{"eq(p.key, 'a'", "a", false, false},
+		{"'a'", "a", false, false},
+		// Booleans compare with booleans (the reviewer's repro: false for script).
+		{"eq(eq(p.key, 'script'), eq(p.key, 'metadata'))", "script", false, true},
+		{"eq(eq(p.key, 'script'), eq(p.key, 'metadata'))", "pool", true, true},
+		{"ne(eq(p.key, 'a'), eq(p.key, 'b'))", "a", true, true},
+		{"in(eq(p.key, 'a'), eq(p.key, 'b'), eq(p.key, 'c'))", "a", false, true},
+		{"eq(eq(p.key, 'a'), 'True')", "a", false, false}, // mixed types: unknown, never guessed
+	}
+	for _, tc := range cases {
+		if keep, known := keyFilter(tc.cond, "p", tc.name); keep != tc.keep || known != tc.known {
+			t.Errorf("keyFilter(%q, %q) = %v, %v, want %v, %v", tc.cond, tc.name, keep, known, tc.keep, tc.known)
+		}
 	}
 }

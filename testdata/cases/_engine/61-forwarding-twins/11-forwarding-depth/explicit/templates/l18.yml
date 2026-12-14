@@ -1,0 +1,12 @@
+parameters:
+- name: cmd
+  type: string
+  default: ''
+
+steps:
+- template: l19.yml
+  parameters:
+# forwarding-begin
+    cmd: ${{ parameters.cmd }}
+#
+# forwarding-end

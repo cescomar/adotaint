@@ -339,6 +339,28 @@ each the references of its value), `Parameters` (name, type, whether `values:` i
   x unbound, too deep, any other value (a list, a
   scalar, a mapping holding a template expression) or any other body or `each` is
   `DynamicStructure`.
+- `${{ each v in parameters }}:` (every parameter) as a key **among template arguments** (the
+  `parameters:` of a `template:` list item or of `extends`) with that same body forwards the
+  current template's own parameters: it is exactly `name: ${{ parameters.name }}` written for
+  every parameter the file holding it declares and every argument bound to it (see the open
+  bag below), so the callee binds the same values, alternatives and positions as explicit
+  forwarding (a declared parameter without value is unbound in the callee, its default
+  unused; the 16-forward bound applies). An argument of an open bag passed only under
+  `${{ if }}` (no value otherwise) is forwarded conditionally, so the callee's own default
+  stays possible. A filter (one `${{ if }}` reading only `v.key`, as above) built only from
+  `eq`, `ne`, `and`, `or`, `not`, `in`, `notIn` over `v.key`, quoted literals and booleans
+  (operands of one type; strings compared ignoring case) is evaluated per name and drops the
+  names it rejects; any other such filter keeps every name as a conditional alternative. A
+  written argument of the same name is kept as above, the forwarded one conditional on the
+  `each` key. Elsewhere (a pipeline, stage, job or step mapping), or with any other body (a
+  filter reading more than `v.key` included), it is `DynamicStructure`.
+- **Parameter names** are case-insensitive, as expressions read them (`parameters.Script`
+  and a parameter declared `script` are one). A template **without declarations, or with the
+  legacy mapping form** (`parameters: {name: default}`), is an open bag: every argument the
+  caller writes is bound under its name (the .NET Arcade wrappers rely on it). Typed
+  declarations (`- name: ...`) bind declared names only: Azure Pipelines rejects any other
+  argument. A finding keeps the spelling where its text is written (an argument's key, or the
+  declared name for a default or a runtime `values:` entry).
 - `${{ insert }}`: the inserted mapping is merged at that point.
 - Expression keys **inside a mapping** (the pipeline, a stage, a job, a step, `variables:`,
   `inputs:`, checkout options) are flattened the same way: every branch's entries are kept,
@@ -387,7 +409,7 @@ each the references of its value), `Parameters` (name, type, whether `values:` i
 | `template: path.yml@alias` (alias not mapped) | **not fetched**: entry point `Partial` with `ExternalTemplate` |
 | path containing `${{`, `$(` or `$[` | `UnresolvedTemplatePath`, entry point `Partial` (runtime paths are never expanded) |
 | local file missing / unreadable | `TemplateNotFound` / `Unreadable`, entry point `Partial` |
-| `- ${{ parameters.x }}` with no list bound (a binding forwarded as `${{ parameters.y }}` is followed), `${{ insert }}` in a list, a template of another kind (a jobs template used as steps, a file with `stages`, `jobs`, `steps` or `extends` used as a variables template), an item that is neither a step, a job nor a stage, an expression where a mapping must be (`inputs:`, `variables:`, template `parameters:`, `strategy:` given as `${{ parameters.x }}`), an `${{ each }}` copy (§6.3) of a value that is not a literal mapping | `DynamicStructure`, entry point `Partial`: the structure is not guessed, and template arguments from an expression bind no parameter (defaults are not assumed) |
+| `- ${{ parameters.x }}` with no list bound (a binding forwarded as `${{ parameters.y }}` is followed), `${{ insert }}` in a list, a template of another kind (a jobs template used as steps, a file with `stages`, `jobs`, `steps` or `extends` used as a variables template), an item that is neither a step, a job nor a stage, an expression where a mapping must be (`inputs:`, `variables:`, template `parameters:`, `strategy:` given as `${{ parameters.x }}`), an `${{ each }}` copy (§6.3) of a value that is not a literal mapping, `${{ each v in parameters }}` outside template arguments | `DynamicStructure`, entry point `Partial`: the structure is not guessed, and template arguments from an expression bind no parameter (defaults are not assumed) |
 | `extends: template: ...` | resolved as above; the extended template becomes the body |
 
 Template kinds: stage, job, step and variable templates; parameters of type `stepList`,

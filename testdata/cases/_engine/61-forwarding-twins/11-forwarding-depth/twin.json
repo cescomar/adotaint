@@ -1,0 +1,97 @@
+{
+  "description": "Chains of forwarding templates: 16 forwards are followed (b.yml), 17 are PropagationDepth (a.yml), the same bound as explicit forwarding.",
+  "entryPoints": [
+    "a.yml",
+    "b.yml"
+  ],
+  "expected": {
+    "entryPoints": [
+      {
+        "path": "a.yml",
+        "status": "Evaluated",
+        "reasons": [],
+        "gaps": []
+      },
+      {
+        "path": "b.yml",
+        "status": "Evaluated",
+        "reasons": [],
+        "gaps": []
+      }
+    ],
+    "rules": [
+      {
+        "id": "YML001",
+        "status": "Partial",
+        "reasons": [
+          "PropagationDepth"
+        ],
+        "gaps": [
+          {
+            "reason": "PropagationDepth",
+            "file": "templates/l19.yml",
+            "line": 7,
+            "column": 11
+          }
+        ]
+      },
+      {
+        "id": "YML002",
+        "status": "Evaluated",
+        "reasons": [],
+        "gaps": []
+      },
+      {
+        "id": "YML008",
+        "status": "Partial",
+        "reasons": [
+          "PropagationDepth"
+        ],
+        "gaps": [
+          {
+            "reason": "PropagationDepth",
+            "file": "templates/l19.yml",
+            "line": 7,
+            "column": 11
+          }
+        ]
+      },
+      {
+        "id": "YML009",
+        "status": "Partial",
+        "reasons": [
+          "PropagationDepth"
+        ],
+        "gaps": [
+          {
+            "reason": "PropagationDepth",
+            "file": "templates/l19.yml",
+            "line": 7,
+            "column": 11
+          }
+        ]
+      }
+    ],
+    "findings": [
+      {
+        "ruleId": "YML001",
+        "severity": "High",
+        "location": {
+          "file": "b.yml",
+          "line": 6,
+          "column": 15
+        },
+        "structuralPath": "steps[template#0].parameters[cmd]",
+        "key": "InlineScript:Build.SourceBranchName",
+        "fingerprint": "b9310fd5e4b9b2baf2b696c8ba268b1106dddbd2476f72207a050cfafdc622c8",
+        "occurrence": 0,
+        "source": "Build.SourceBranchName",
+        "via": null,
+        "conditional": null,
+        "entryPoints": [
+          "b.yml"
+        ]
+      }
+    ]
+  }
+}

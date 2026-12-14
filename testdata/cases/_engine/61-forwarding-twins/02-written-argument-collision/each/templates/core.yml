@@ -1,0 +1,21 @@
+parameters:
+- name: is1ESPipeline
+  type: boolean
+  default: false
+- name: cmd
+  type: string
+  default: ''
+- name: msg
+  type: string
+  default: ''
+- name: note
+  type: string
+  default: echo safe
+
+steps:
+- script: ${{ parameters.cmd }}
+  displayName: Command
+- script: ${{ parameters.msg }}
+  displayName: Message
+- script: ${{ parameters.note }}
+  displayName: Note

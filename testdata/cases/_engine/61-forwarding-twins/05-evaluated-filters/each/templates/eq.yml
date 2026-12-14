@@ -1,0 +1,22 @@
+parameters:
+- name: keep
+  type: string
+  default: ''
+- name: drop1
+  type: string
+  default: ''
+- name: drop2
+  type: string
+  default: ''
+- name: other
+  type: string
+  default: ''
+
+steps:
+- template: inner.yml
+  parameters:
+# forwarding-begin
+    ${{ each parameter in parameters }}:
+      ${{ if eq(parameter.key, 'keep') }}:
+        ${{ parameter.key }}: ${{ parameter.value }}
+# forwarding-end

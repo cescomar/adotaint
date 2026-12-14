@@ -199,6 +199,32 @@ ${{ parameter.key }}: ${{ parameter.value }}` (a template forwarding all its own
 another, 230 of the 252 places, .NET Arcade `eng/common`), then template paths from a
 parameter bound to a literal.
 
+## After parameter forwarding and open parameter bags (unreleased)
+
+`${{ each parameter in parameters }}` among template arguments is now modeled as explicit
+forwarding, templates without declarations (most Arcade wrappers) receive every argument, and
+parameter names are case-insensitive. Same 80 repositories and commits: 2040 entry points,
+1467 Evaluated, 571 Partial (28%, was 32%), 2 NotEvaluated. `diffruns.py` against the previous
+build: no finding lost, no entry point worse, 47 templates dropped from discovery because a
+now-Evaluated pipeline expands them (none had a finding of its own). Remaining largest causes:
+template paths from an expression (202 entry points) and other DynamicStructure shapes (248).
+
+
+## Diffing two builds
+
+`diffruns.py --old A --new B --work DIR [--repos realworld-repos.txt] [--golden testdata/cases]`
+scans every repository of the study (checkouts under `DIR`, cloned as above when missing) in
+discovery mode and every golden case with its args, once per build, and prints the findings
+lost (by fingerprint: regression candidates) and gained, the entry points whose status got
+worse, disappeared or appeared, and status and Partial-reason counts old vs new. Only paths,
+positions, rule ids, keys, structural paths and reason codes are printed. Exit code 1 when a
+finding was lost or an entry point got worse or disappeared (expected when discovery
+legitimately drops files; read the list).
+
+From 0.6.0 to the build above: no finding lost, 3 gained (golden each-copy cases), 342 entry
+points disappeared (the scalar-extends files, the 2 vscode templates and the golden each-copy
+templates now expanded), none worse, 7 better.
+
 
 ## Findings and disagreements
 

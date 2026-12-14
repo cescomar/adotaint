@@ -1,0 +1,10 @@
+parameters:
+- name: skipScript
+  type: string
+
+steps:
+- template: inner.yml
+  parameters:
+    ${{ each parameter in parameters }}:
+      ${{ if not(startsWith(parameter.key, 'skip')) }}:
+        ${{ parameter.key }}: ${{ parameter.value }}

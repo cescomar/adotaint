@@ -1,0 +1,20 @@
+parameters:
+  name: ''
+  continueOnError: false
+  is1ESPipeline: ''
+  preCommands: echo $(Build.RequestedFor)
+  postCommands: ''
+  jobs: echo safe
+
+jobs:
+- job: ${{ parameters.name }}
+  continueOnError: ${{ parameters.continueOnError }}
+  pool:
+    vmImage: ubuntu-latest
+  steps:
+  - script: ${{ parameters.preCommands }}
+    displayName: Pre
+  - script: ${{ parameters.postCommands }}
+    displayName: Post
+  - script: ${{ parameters.jobs }}
+    displayName: Jobs

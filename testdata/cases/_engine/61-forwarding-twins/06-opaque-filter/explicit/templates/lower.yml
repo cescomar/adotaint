@@ -1,0 +1,16 @@
+parameters:
+- name: HelixPreCommands
+  type: string
+  default: ''
+- name: other
+  type: string
+  default: ''
+
+steps:
+- template: inner.yml
+  parameters:
+# forwarding-begin
+    ${{ if eq(variables['Build.Reason'], 'Manual') }}:
+      HelixPreCommands: ${{ parameters.HelixPreCommands }}
+      other: ${{ parameters.other }}
+# forwarding-end

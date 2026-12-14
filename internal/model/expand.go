@@ -2,6 +2,7 @@ package model
 
 import (
 	"cmp"
+	"maps"
 	"regexp"
 	"slices"
 	"strconv"
@@ -54,9 +55,18 @@ func (fr frame) at(en yamlx.Entry, prefix string) (frame, string) {
 // each copied one is an alternative, conditional on its `each` key, so neither the written
 // value nor the copied one is dropped (SPEC §6.3).
 func (e *expander) entries(fr frame, m *yaml.Node) ([]yamlx.Entry, *yaml.Node) {
+	return e.entriesOf(fr, m, false)
+}
+
+// entriesOf is entries; with forward (template arguments), `${{ each v in parameters }}`
+// forwards the parameters of fr's file (forwarded), with the same collision rule.
+func (e *expander) entriesOf(fr frame, m *yaml.Node, forward bool) ([]yamlx.Entry, *yaml.Node) {
 	var eachOf map[*yaml.Node]*yaml.Node // copied key -> the each key that copied it
 	entries, dynamic := yamlx.EntriesWith(m, func(key, value, cond *yaml.Node) ([]yamlx.Entry, *yaml.Node, bool) {
 		pairs, d, ok := e.copied(fr.params, key, value, cond)
+		if !ok && forward {
+			pairs, ok = forwarded(fr.file, fr.params, key, value, cond)
+		}
 		for _, p := range pairs {
 			if eachOf == nil {
 				eachOf = map[*yaml.Node]*yaml.Node{}
@@ -75,11 +85,152 @@ func (e *expander) entries(fr frame, m *yaml.Node) ([]yamlx.Entry, *yaml.Node) {
 		}
 	}
 	for i, en := range entries {
-		if en.File != nil && en.Cond == nil && set[strings.ToLower(en.Key.Value)] > 1 {
+		if eachOf[en.Key] != nil && en.Cond == nil && set[strings.ToLower(en.Key.Value)] > 1 {
 			entries[i].Cond = eachOf[en.Key]
 		}
 	}
 	return entries, dynamic
+}
+
+// forwarded expands `${{ each v in parameters }}: {${{ v.key }}: ${{ v.value }}}` among the
+// template arguments written in file f: for every parameter f declares, and every argument its
+// caller bound (params; a template without declarations receives whatever it is passed), the
+// argument `name: ${{ parameters.name }}`, so the callee binds exactly what explicit forwarding
+// binds (SPEC §6.3). An `${{ if }}` around the pair built from eq, ne, and, or, not, in, notIn
+// over v.key and literals drops the names it rejects; any other filter makes every argument
+// conditional on it. ok is false for any other shape.
+func forwarded(f *yamlx.File, params map[string]*Binding, key, value, cond *yaml.Node) (entries []yamlx.Entry, ok bool) {
+	loop := eachOverParams.FindStringSubmatch(key.Value)
+	if loop == nil {
+		return nil, false
+	}
+	filter, ok := pairOf(loop[1], value)
+	if !ok {
+		return nil, false
+	}
+	var names []string
+	declarations(f, func(name string, _ *yaml.Node, _ string) { names = append(names, name) })
+	for _, name := range slices.Sorted(maps.Keys(params)) { // lower case; includes a template's open bag
+		if !slices.ContainsFunc(names, func(n string) bool { return strings.EqualFold(n, name) }) {
+			names = append(names, name)
+		}
+	}
+	for _, name := range names {
+		c := cond
+		if b := params[strings.ToLower(name)]; b != nil && b.Optional && c == nil {
+			c = key // absent in some branches: the callee's own default stays possible
+		}
+		if filter != nil {
+			keep, known := keyFilter(ifKey.FindStringSubmatch(filter.Value)[1], loop[1], name)
+			if known && !keep {
+				continue
+			}
+			if !known {
+				c = filter
+			}
+		}
+		entries = append(entries, yamlx.Entry{
+			Key:   &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: name},
+			Value: &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: "${{ parameters." + name + " }}"},
+			Cond:  c,
+		})
+	}
+	return entries, true
+}
+
+var filterToken = regexp.MustCompile(`^\s*('(?:[^']|'')*'|[A-Za-z_][A-Za-z0-9_.]*|[(),])`)
+
+// keyFilter evaluates cond, an `${{ if }}` condition over v.key, for one parameter name: eq,
+// ne, and, or, not, in and notIn over v.key and quoted literals (compared ignoring case, as
+// Azure expressions do). known is false for anything else.
+func keyFilter(cond, v, name string) (keep, known bool) {
+	var toks []string
+	for rest := cond; strings.TrimSpace(rest) != ""; {
+		m := filterToken.FindStringSubmatch(rest)
+		if m == nil {
+			return false, false
+		}
+		toks, rest = append(toks, m[1]), rest[len(m[0]):]
+	}
+	i := 0
+	var eval func() (any, bool)
+	eval = func() (any, bool) {
+		if i >= len(toks) {
+			return nil, false
+		}
+		t := toks[i]
+		i++
+		switch {
+		case t[0] == '\'':
+			return strings.ReplaceAll(t[1:len(t)-1], "''", "'"), true
+		case strings.EqualFold(t, v+".key"):
+			return name, true
+		case i >= len(toks) || toks[i] != "(":
+			return nil, false
+		}
+		i++
+		var args []any
+		for i < len(toks) && toks[i] != ")" {
+			if len(args) > 0 {
+				if toks[i] != "," {
+					return nil, false
+				}
+				i++
+			}
+			a, ok := eval()
+			if !ok {
+				return nil, false
+			}
+			args = append(args, a)
+		}
+		if i >= len(toks) {
+			return nil, false
+		}
+		i++
+		return apply(strings.ToLower(t), args)
+	}
+	r, ok := eval()
+	keep, known = r.(bool)
+	if !ok || !known || i != len(toks) {
+		return false, false
+	}
+	return keep, true
+}
+
+// apply evaluates a function of keyFilter: eq, ne, in and notIn compare operands of one type
+// (strings ignoring case, or booleans); and, or and not take booleans. Mixed types are unknown.
+func apply(fn string, args []any) (any, bool) {
+	var strs []string
+	var bools []bool
+	for _, a := range args {
+		switch a := a.(type) {
+		case string:
+			strs = append(strs, a)
+		case bool:
+			bools = append(bools, a)
+		}
+	}
+	same := func(a, b any) bool {
+		if s, ok := a.(string); ok {
+			return strings.EqualFold(s, b.(string))
+		}
+		return a == b
+	}
+	homogeneous := len(strs) == len(args) || len(bools) == len(args)
+	switch {
+	case (fn == "eq" || fn == "ne") && len(args) == 2 && homogeneous:
+		return same(args[0], args[1]) == (fn == "eq"), true
+	case (fn == "in" || fn == "notin") && len(args) >= 2 && homogeneous:
+		found := slices.ContainsFunc(args[1:], func(a any) bool { return same(args[0], a) })
+		return found == (fn == "in"), true
+	case fn == "and" && len(bools) >= 2 && len(bools) == len(args):
+		return !slices.Contains(bools, false), true
+	case fn == "or" && len(bools) >= 2 && len(bools) == len(args):
+		return slices.Contains(bools, true), true
+	case fn == "not" && len(bools) == 1 && len(args) == 1:
+		return !bools[0], true
+	}
+	return nil, false
 }
 
 // copiedKeys records DynamicStructure at every one of keys an `${{ each }}` copy supplies to m,
@@ -106,14 +257,14 @@ func (e *expander) copied(params map[string]*Binding, key, value, cond *yaml.Nod
 	if param == "" {
 		return nil, nil, false
 	}
-	bs, tooDeep := ResolveAll(params[param])
+	bs, tooDeep := ResolveAll(params[strings.ToLower(param)])
 	if tooDeep || len(bs) == 0 {
 		dynamic = key
 	}
 	switch {
 	case filter != nil:
 		cond = filter
-	case !sole(params[param]):
+	case !sole(params[strings.ToLower(param)]):
 		cond = key
 	}
 	for _, b := range bs {
@@ -137,22 +288,35 @@ func (e *expander) copied(params map[string]*Binding, key, value, cond *yaml.Nod
 // the `${{ if }}` around the pair, if any.
 func copyOf(key, value *yaml.Node) (param string, filter *yaml.Node) {
 	loop := eachOverParam.FindStringSubmatch(key.Value)
-	if loop == nil || value.Kind != yaml.MappingNode || len(value.Content) != 2 {
+	if loop == nil {
 		return "", nil
+	}
+	filter, ok := pairOf(loop[1], value)
+	if !ok {
+		return "", nil
+	}
+	return loop[2], filter
+}
+
+// pairOf matches the body of an `${{ each v in ... }}` copy: exactly `${{ v.key }}:
+// ${{ v.value }}`, possibly under one `${{ if }}` (filter) that reads only v.key.
+func pairOf(loopVar string, value *yaml.Node) (filter *yaml.Node, ok bool) {
+	if value.Kind != yaml.MappingNode || len(value.Content) != 2 {
+		return nil, false
 	}
 	k, v := value.Content[0], value.Content[1]
 	if c := ifKey.FindStringSubmatch(k.Value); c != nil && v.Kind == yaml.MappingNode && len(v.Content) == 2 {
 		// Only functions, quoted literals and v.key may remain in the condition.
-		rest := strings.ReplaceAll(quotedLiteral.ReplaceAllString(strings.ToLower(c[1]), ""), strings.ToLower(loop[1])+".key", "")
+		rest := strings.ReplaceAll(quotedLiteral.ReplaceAllString(strings.ToLower(c[1]), ""), strings.ToLower(loopVar)+".key", "")
 		if strings.Trim(functionName.ReplaceAllString(rest, "("), " \t(),") != "" {
-			return "", nil
+			return nil, false
 		}
 		filter, k, v = k, v.Content[0], v.Content[1]
 	}
-	if !exprIs(k.Value, loop[1]+".key") || v.Kind != yaml.ScalarNode || !exprIs(v.Value, loop[1]+".value") {
-		return "", nil
+	if !exprIs(k.Value, loopVar+".key") || v.Kind != yaml.ScalarNode || !exprIs(v.Value, loopVar+".value") {
+		return nil, false
 	}
-	return loop[2], filter
+	return filter, true
 }
 
 // exprIs reports whether s is exactly `${{ want }}` (property names are case-insensitive).
@@ -179,7 +343,7 @@ func sole(b *Binding) bool {
 		if !ok || m == nil {
 			return true
 		}
-		b = b.Params[m[1]]
+		b = b.Params[strings.ToLower(m[1])]
 	}
 	return false
 }
@@ -432,27 +596,29 @@ func (e *expander) include(fr frame, ref *yaml.Node, args *yaml.Node, argsPath s
 	expand(frame{file: tf, scope: fr.scope, pooled: fr.pooled, inherit: fr.inherit, job: fr.job, params: e.bind(fr, tf, args, argsPath)}, tf.Root)
 }
 
-// bind maps a file's declared parameters to the caller's arguments, or to their defaults.
+// bind maps a file's parameters to the caller's arguments, or to their defaults. Names are
+// case-insensitive (keys are lower case), as expressions read them. A template without
+// declarations, or with the legacy mapping form, also receives every other argument written
+// (an open bag); typed declarations reject other arguments, so none are bound.
 func (e *expander) bind(caller frame, tf *yamlx.File, args *yaml.Node, argsPath string) map[string]*Binding {
 	out := map[string]*Binding{}
-	decl, _ := yamlx.Get(tf.Root, "parameters")
-	if decl == nil || !e.mapping(caller.file, args) {
-		return out // no declared parameters, or arguments from an expression: none are known
+	if !e.mapping(caller.file, args) {
+		return out // arguments from an expression: none are known
 	}
-	entries, dynamic := e.entries(caller, args)
+	entries, dynamic := e.entriesOf(caller, args, true)
 	if dynamic != nil {
 		e.gap(ReasonDynamicStructure, caller.file, dynamic) // `${{ insert }}: ${{ parameters.x }}` among the arguments: any may be overridden
 	}
-	declare := func(name string, def *yaml.Node, defPath string) {
+	declare := func(name string, def *yaml.Node, defPath string, open bool) {
 		var main *Binding
 		var alts []*Binding
 		for _, en := range entries {
-			if en.Key.Value != name {
+			if !strings.EqualFold(en.Key.Value, name) {
 				continue
 			}
-			b := &Binding{File: caller.file, Node: en.Value, Path: argsPath + ".parameters[" + name + "]", Params: caller.params}
+			b := &Binding{File: caller.file, Node: en.Value, Path: argsPath + ".parameters[" + en.Key.Value + "]", Params: caller.params}
 			if en.File != nil { // copied from a parameter by `${{ each }}`: where it is written
-				b.File, b.Path = en.File, en.Path+"."+name
+				b.File, b.Path = en.File, en.Path+"."+en.Key.Value
 			}
 			if en.Cond == nil {
 				main = b // a repeated key keeps its last value
@@ -463,28 +629,46 @@ func (e *expander) bind(caller frame, tf *yamlx.File, args *yaml.Node, argsPath 
 		if main == nil && def != nil {
 			main = &Binding{File: tf, Node: def, Path: defPath}
 		}
+		optional := false
 		if main == nil && len(alts) > 0 {
-			main, alts = alts[0], alts[1:]
+			main, alts, optional = alts[0], alts[1:], open
 		}
 		if main != nil {
-			main.Alts = alts
-			out[name] = main
+			main.Alts, main.Optional = alts, optional
+			out[strings.ToLower(name)] = main
 		}
+	}
+	decl, _ := yamlx.Get(tf.Root, "parameters")
+	open := decl == nil || decl.Kind == yaml.MappingNode
+	declarations(tf, func(name string, def *yaml.Node, defPath string) { declare(name, def, defPath, false) })
+	for _, en := range entries {
+		if open && out[strings.ToLower(en.Key.Value)] == nil {
+			declare(en.Key.Value, nil, "", true)
+		}
+	}
+	return out
+}
+
+// declarations calls f for every parameter file f declares, with its default and the
+// default's structural path.
+func declarations(file *yamlx.File, f func(name string, def *yaml.Node, defPath string)) {
+	decl, _ := yamlx.Get(file.Root, "parameters")
+	if decl == nil {
+		return
 	}
 	switch decl.Kind {
 	case yaml.SequenceNode: // - name: x, type: t, default: d
 		for _, p := range decl.Content {
 			name, _ := yamlx.Scalar(firstValue(p, "name"))
 			def, _ := yamlx.Get(p, "default")
-			declare(name, def, "parameters["+name+"].default")
+			f(name, def, "parameters["+name+"].default")
 		}
 	case yaml.MappingNode: // legacy form: name: default
 		for i := 0; i+1 < len(decl.Content); i += 2 {
 			name := decl.Content[i].Value
-			declare(name, decl.Content[i+1], "parameters["+name+"]")
+			f(name, decl.Content[i+1], "parameters["+name+"]")
 		}
 	}
-	return out
 }
 
 func firstValue(m *yaml.Node, key string) *yaml.Node {
@@ -496,6 +680,7 @@ var (
 	insertion      = regexp.MustCompile(`^\$\{\{\s*(?:parameters\.)?([A-Za-z0-9_]+)\s*\}\}$`)
 	conditionalKey = regexp.MustCompile(`^\$\{\{\s*(if|elseif|else|each)\b`)
 	eachOverParam  = regexp.MustCompile(`^\$\{\{\s*each\s+([A-Za-z0-9_]+)\s+in\s+parameters\.([A-Za-z0-9_]+)\s*\}\}$`)
+	eachOverParams = regexp.MustCompile(`^\$\{\{\s*each\s+([A-Za-z0-9_]+)\s+in\s+parameters\s*\}\}$`)
 	identifier     = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 	ifKey          = regexp.MustCompile(`^\$\{\{\s*if\s(.*)\}\}$`)
 	quotedLiteral  = regexp.MustCompile(`'(?:[^']|'')*'`)
@@ -532,7 +717,7 @@ func (e *expander) list(fr frame, seq *yaml.Node, kind, prefix string) {
 			if loop := eachOverParam.FindStringSubmatch(key.Value); loop != nil {
 				// The body is modeled once per list a caller may pass, with the loop variable bound
 				// to the whole list.
-				lists, _ := ResolveAll(fr.params[loop[2]]) // too deep: unbound, the body's insertions are gaps
+				lists, _ := ResolveAll(fr.params[strings.ToLower(loop[2])]) // too deep: unbound, the body's insertions are gaps
 				if len(lists) == 0 {
 					lists = []*Binding{nil}
 				}
@@ -602,7 +787,7 @@ func (e *expander) insert(fr frame, item *yaml.Node, kind string) {
 	}
 	var bs []*Binding
 	if strings.Contains(item.Value, "parameters.") {
-		bs, _ = ResolveAll(fr.params[m[1]]) // too deep: unbound, a gap below
+		bs, _ = ResolveAll(fr.params[strings.ToLower(m[1])]) // too deep: unbound, a gap below
 	} else if loop, ok := fr.loops[m[1]]; ok && loop != nil {
 		bs = []*Binding{loop}
 	}

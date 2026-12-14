@@ -25,6 +25,18 @@ versions follow [Semantic Versioning](https://semver.org/).
   `template`, `deployment`, `extends`, `parameters` or a root key read as written
   (`trigger`, `resources`, ...) is `DynamicStructure` at the copied key. An unbound or
   non-literal x is still `DynamicStructure`.
+- `${{ each parameter in parameters }}: ${{ parameter.key }}: ${{ parameter.value }}` among
+  template arguments (a template forwarding all of its own parameters, as .NET Arcade
+  `eng/common` does) now binds the callee exactly as `name: ${{ parameters.name }}` written for
+  every parameter the template has instead of being `DynamicStructure`: such entry points can
+  be `Evaluated`, and findings in forwarded values keep their location at the original
+  binding. An `${{ if }}` filter built from `eq`, `ne`, `and`, `or`, `not`, `in`, `notIn` over
+  `parameter.key` drops the names it rejects; any other filter on `parameter.key` forwards every
+  name as a conditional alternative. The same `each` anywhere else is still `DynamicStructure`.
+- Templates without parameter declarations, or with the legacy mapping form, receive every
+  argument the caller passes: values passed to such a template were ignored, so a finding in
+  them could be missed. Parameter names are compared ignoring case (`parameters.Script` reads
+  a parameter declared `script`), as Azure Pipelines does.
 - Discovery no longer takes another tool's YAML for a pipeline when its only pipeline key is a
   scalar `extends` (Vale `extends: existence`, yamllint `extends: default`, warp configs):
   Azure Pipelines requires a mapping there, so these files stop being `Partial` entry points.

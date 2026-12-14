@@ -1,0 +1,9 @@
+trigger: none
+
+jobs:
+- template: /eng/common/templates/job/job.yml
+  parameters:
+    name: build
+    preCommands: echo $(Build.SourceBranchName)
+    steps:
+    - bash: echo $(Build.SourceVersionMessage)

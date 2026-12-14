@@ -1,0 +1,9 @@
+parameters:
+- name: Script
+  type: string
+  values:
+  - safe
+  - $(Build.SourceBranchName)
+steps:
+- bash: echo ${{ parameters.script }}
+- bash: echo ${{ parameters.Script }}

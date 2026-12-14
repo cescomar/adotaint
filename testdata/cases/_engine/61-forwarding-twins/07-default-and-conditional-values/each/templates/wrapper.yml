@@ -1,0 +1,20 @@
+parameters:
+- name: cmd
+  type: string
+  default: echo $(Build.SourceBranchName)
+- name: msg
+  type: string
+  default: echo safe
+- name: flags
+  type: object
+  default:
+    verbose: true
+
+steps:
+- template: inner.yml
+  parameters:
+# forwarding-begin
+    ${{ each p in parameters }}:
+      ${{ p.key }}: ${{ p.value }}
+#
+# forwarding-end

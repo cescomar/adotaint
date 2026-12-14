@@ -1,0 +1,34 @@
+{
+  "description": "A key filter comparing booleans (eq(eq(p.key, x), eq(p.key, y))) is evaluated: script is not forwarded, the leaf default is safe, no finding.",
+  "args": {
+    "entryPoints": [
+      "a.yml"
+    ]
+  },
+  "entryPoints": [
+    {
+      "path": "a.yml",
+      "status": "Evaluated",
+      "reasons": []
+    }
+  ],
+  "rules": {
+    "YML001": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML002": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML008": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML009": {
+      "status": "Evaluated",
+      "reasons": []
+    }
+  },
+  "findings": []
+}

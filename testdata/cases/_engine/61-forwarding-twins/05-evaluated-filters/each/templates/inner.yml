@@ -1,0 +1,23 @@
+parameters:
+- name: keep
+  type: string
+  default: echo safe
+- name: drop1
+  type: string
+  default: echo safe
+- name: drop2
+  type: string
+  default: echo safe
+- name: other
+  type: string
+  default: echo safe
+
+steps:
+- script: ${{ parameters.keep }}
+  displayName: Keep
+- script: ${{ parameters.drop1 }}
+  displayName: Drop 1
+- script: ${{ parameters.drop2 }}
+  displayName: Drop 2
+- script: ${{ parameters.other }}
+  displayName: Other

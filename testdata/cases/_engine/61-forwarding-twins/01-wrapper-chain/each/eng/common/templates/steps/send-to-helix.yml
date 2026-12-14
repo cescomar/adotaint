@@ -1,0 +1,17 @@
+parameters:
+  HelixSource: 'pr/default'
+  HelixPreCommands: ''
+  HelixPostCommands: ''
+  condition: succeeded()
+
+steps:
+- template: /eng/common/core-templates/steps/send-to-helix.yml
+  parameters:
+    is1ESPipeline: false
+
+# forwarding-begin
+    ${{ each parameter in parameters }}:
+      ${{ parameter.key }}: ${{ parameter.value }}
+#
+#
+# forwarding-end

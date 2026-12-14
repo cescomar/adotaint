@@ -1,0 +1,12 @@
+parameters:
+- name: script
+  type: string
+  default: echo $(Build.SourceVersionMessage)
+- name: other
+  type: string
+
+jobs:
+- job: inner
+  steps:
+  - bash: ${{ parameters.script }}
+  - pwsh: ${{ parameters.other }}

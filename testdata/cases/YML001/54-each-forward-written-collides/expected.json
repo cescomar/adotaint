@@ -1,0 +1,62 @@
+{
+  "description": "A written argument (script) next to ${{ each parameter in parameters }} that also forwards script: both values are kept (the written one unconditional, the forwarded one an alternative), so both sources are reported where they are written.",
+  "args": {
+    "entryPoints": [
+      "a.yml"
+    ]
+  },
+  "exitCode": 1,
+  "entryPoints": [
+    {
+      "path": "a.yml",
+      "status": "Evaluated",
+      "reasons": []
+    }
+  ],
+  "rules": {
+    "YML001": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML002": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML008": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML009": {
+      "status": "Evaluated",
+      "reasons": []
+    }
+  },
+  "findings": [
+    {
+      "ruleId": "YML001",
+      "severity": "High",
+      "file": "a.yml",
+      "line": 7,
+      "column": 18,
+      "structuralPath": "steps[template#0].parameters[script]",
+      "key": "InlineScript:Build.SourceBranchName",
+      "source": "Build.SourceBranchName",
+      "entryPoints": [
+        "a.yml"
+      ]
+    },
+    {
+      "ruleId": "YML001",
+      "severity": "High",
+      "file": "templates/outer.yml",
+      "line": 10,
+      "column": 18,
+      "structuralPath": "steps[template#0].parameters[script]",
+      "key": "InlineScript:Build.RequestedFor",
+      "source": "Build.RequestedFor",
+      "entryPoints": [
+        "a.yml"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+parameters:
+- name: preCommands
+  type: string
+  default: ''
+- name: stageName
+  type: string
+  default: build
+
+stages:
+- template: stage.yml
+  parameters:
+    displayName: Build
+# forwarding-begin
+    preCommands: ${{ parameters.preCommands }}
+    stageName: ${{ parameters.stageName }}
+# forwarding-end

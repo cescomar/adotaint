@@ -1,0 +1,4 @@
+steps:
+- template: mid.yml
+  parameters:
+    Script: $(Build.SourceBranchName)

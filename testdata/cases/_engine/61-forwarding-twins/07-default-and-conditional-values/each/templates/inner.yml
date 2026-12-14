@@ -1,0 +1,16 @@
+parameters:
+- name: cmd
+  type: string
+  default: echo $(Build.RequestedFor)
+- name: msg
+  type: string
+  default: echo $(Build.SourceVersionAuthor)
+- name: flags
+  type: object
+  default: {}
+
+steps:
+- script: ${{ parameters.cmd }}
+  displayName: Command
+- script: ${{ parameters.msg }}
+  displayName: Message

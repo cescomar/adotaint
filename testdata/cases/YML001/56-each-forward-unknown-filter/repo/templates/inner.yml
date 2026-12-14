@@ -1,0 +1,7 @@
+parameters:
+- name: skipScript
+  type: string
+  default: echo default
+
+steps:
+- bash: ${{ parameters.skipScript }}

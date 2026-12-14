@@ -1,0 +1,9 @@
+parameters:
+- name: script
+  type: string
+  default: echo default
+
+jobs:
+- job: inner
+  steps:
+  - bash: ${{ parameters.script }}

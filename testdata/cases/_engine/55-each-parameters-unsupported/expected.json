@@ -1,0 +1,145 @@
+{
+  "description": "Shapes of ${{ each parameter in parameters }} that are not modeled stay DynamicStructure where they are today: the copy into a job mapping (not template arguments), a filter reading parameter.value, and a body that is not ${{ parameter.key }}: ${{ parameter.value }}.",
+  "args": {
+    "entryPoints": [
+      "a.yml"
+    ]
+  },
+  "exitCode": 2,
+  "entryPoints": [
+    {
+      "path": "a.yml",
+      "status": "Partial",
+      "reasons": [
+        "DynamicStructure"
+      ],
+      "gaps": [
+        {
+          "reason": "DynamicStructure",
+          "file": "templates/outer.yml",
+          "line": 8,
+          "column": 5
+        },
+        {
+          "reason": "DynamicStructure",
+          "file": "templates/outer.yml",
+          "line": 15,
+          "column": 9
+        },
+        {
+          "reason": "DynamicStructure",
+          "file": "templates/outer.yml",
+          "line": 19,
+          "column": 7
+        }
+      ]
+    }
+  ],
+  "rules": {
+    "YML001": {
+      "status": "Partial",
+      "reasons": [
+        "DynamicStructure"
+      ],
+      "gaps": [
+        {
+          "reason": "DynamicStructure",
+          "file": "templates/outer.yml",
+          "line": 8,
+          "column": 5
+        },
+        {
+          "reason": "DynamicStructure",
+          "file": "templates/outer.yml",
+          "line": 15,
+          "column": 9
+        },
+        {
+          "reason": "DynamicStructure",
+          "file": "templates/outer.yml",
+          "line": 19,
+          "column": 7
+        }
+      ]
+    },
+    "YML002": {
+      "status": "Partial",
+      "reasons": [
+        "DynamicStructure"
+      ],
+      "gaps": [
+        {
+          "reason": "DynamicStructure",
+          "file": "templates/outer.yml",
+          "line": 8,
+          "column": 5
+        },
+        {
+          "reason": "DynamicStructure",
+          "file": "templates/outer.yml",
+          "line": 15,
+          "column": 9
+        },
+        {
+          "reason": "DynamicStructure",
+          "file": "templates/outer.yml",
+          "line": 19,
+          "column": 7
+        }
+      ]
+    },
+    "YML008": {
+      "status": "Partial",
+      "reasons": [
+        "DynamicStructure"
+      ],
+      "gaps": [
+        {
+          "reason": "DynamicStructure",
+          "file": "templates/outer.yml",
+          "line": 8,
+          "column": 5
+        },
+        {
+          "reason": "DynamicStructure",
+          "file": "templates/outer.yml",
+          "line": 15,
+          "column": 9
+        },
+        {
+          "reason": "DynamicStructure",
+          "file": "templates/outer.yml",
+          "line": 19,
+          "column": 7
+        }
+      ]
+    },
+    "YML009": {
+      "status": "Partial",
+      "reasons": [
+        "DynamicStructure"
+      ],
+      "gaps": [
+        {
+          "reason": "DynamicStructure",
+          "file": "templates/outer.yml",
+          "line": 8,
+          "column": 5
+        },
+        {
+          "reason": "DynamicStructure",
+          "file": "templates/outer.yml",
+          "line": 15,
+          "column": 9
+        },
+        {
+          "reason": "DynamicStructure",
+          "file": "templates/outer.yml",
+          "line": 19,
+          "column": 7
+        }
+      ]
+    }
+  },
+  "findings": []
+}

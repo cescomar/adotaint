@@ -1,0 +1,6 @@
+parameters:
+- name: Script
+  type: string
+  default: safe
+steps:
+- bash: echo ${{ parameters.script }}

@@ -1,0 +1,14 @@
+parameters:
+- name: script
+  type: string
+- name: pool
+  type: string
+  default: ubuntu-latest
+
+stages:
+- stage: build
+  jobs:
+  - template: job.yml
+    parameters:
+      ${{ each parameter in parameters }}:
+        ${{ parameter.key }}: ${{ parameter.value }}

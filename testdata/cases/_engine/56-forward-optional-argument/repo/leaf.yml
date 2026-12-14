@@ -1,0 +1,6 @@
+parameters:
+- name: script
+  type: string
+  default: $(Build.RequestedFor)
+steps:
+- bash: echo ${{ parameters.script }}

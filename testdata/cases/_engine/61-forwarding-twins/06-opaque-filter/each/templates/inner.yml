@@ -1,0 +1,13 @@
+parameters:
+- name: HelixPreCommands
+  type: string
+  default: echo $(Build.RequestedFor)
+- name: other
+  type: string
+  default: echo $(Build.SourceVersionAuthor)
+
+steps:
+- script: ${{ parameters.HelixPreCommands }}
+  displayName: Pre
+- script: ${{ parameters.other }}
+  displayName: Other

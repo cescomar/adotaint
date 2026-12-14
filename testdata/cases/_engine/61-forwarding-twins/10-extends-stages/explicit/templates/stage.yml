@@ -1,0 +1,21 @@
+parameters:
+- name: preCommands
+  type: string
+  default: echo $(Build.RequestedFor)
+- name: stageName
+  type: string
+  default: ''
+- name: displayName
+  type: string
+  default: ''
+
+stages:
+- stage: ${{ parameters.stageName }}
+  displayName: ${{ parameters.displayName }}
+  jobs:
+  - job: run
+    pool:
+      vmImage: ubuntu-latest
+    steps:
+    - script: ${{ parameters.preCommands }}
+      displayName: Pre

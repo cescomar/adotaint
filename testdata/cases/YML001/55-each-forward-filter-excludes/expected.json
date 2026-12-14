@@ -1,0 +1,75 @@
+{
+  "description": "Forwarding filtered by and(ne(parameter.key, ...), ne(...)) and by ne(parameter.key, ...): the excluded script is not forwarded (the callee uses its default, reported there) while other is; the excluded value still reaches the step of the template that receives it.",
+  "args": {
+    "entryPoints": [
+      "a.yml"
+    ]
+  },
+  "exitCode": 1,
+  "entryPoints": [
+    {
+      "path": "a.yml",
+      "status": "Evaluated",
+      "reasons": []
+    }
+  ],
+  "rules": {
+    "YML001": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML002": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML008": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML009": {
+      "status": "Evaluated",
+      "reasons": []
+    }
+  },
+  "findings": [
+    {
+      "ruleId": "YML001",
+      "severity": "High",
+      "file": "a.yml",
+      "line": 7,
+      "column": 18,
+      "structuralPath": "jobs[template#0].parameters[script]",
+      "key": "InlineScript:Build.SourceBranchName",
+      "source": "Build.SourceBranchName",
+      "entryPoints": [
+        "a.yml"
+      ]
+    },
+    {
+      "ruleId": "YML001",
+      "severity": "High",
+      "file": "a.yml",
+      "line": 8,
+      "column": 17,
+      "structuralPath": "jobs[template#0].parameters[other]",
+      "key": "InlineScript:Build.RequestedFor",
+      "source": "Build.RequestedFor",
+      "entryPoints": [
+        "a.yml"
+      ]
+    },
+    {
+      "ruleId": "YML001",
+      "severity": "High",
+      "file": "templates/inner.yml",
+      "line": 4,
+      "column": 17,
+      "structuralPath": "parameters[script].default",
+      "key": "InlineScript:Build.SourceVersionMessage",
+      "source": "Build.SourceVersionMessage",
+      "entryPoints": [
+        "a.yml"
+      ]
+    }
+  ]
+}

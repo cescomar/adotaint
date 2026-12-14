@@ -1,0 +1,45 @@
+{
+  "description": "A template forwards all its parameters with ${{ each parameter in parameters }} but its own script parameter has no default and no argument: as with explicit script: ${{ parameters.script }}, the callee binding is unbound (its default is not used, so no finding there) and the whole script is not read (YML008 DynamicValue); the each itself is no gap.",
+  "args": {
+    "entryPoints": [
+      "a.yml"
+    ]
+  },
+  "exitCode": 2,
+  "entryPoints": [
+    {
+      "path": "a.yml",
+      "status": "Evaluated",
+      "reasons": []
+    }
+  ],
+  "rules": {
+    "YML001": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML002": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML008": {
+      "status": "Partial",
+      "reasons": [
+        "DynamicValue"
+      ],
+      "gaps": [
+        {
+          "reason": "DynamicValue",
+          "file": "templates/inner.yml",
+          "line": 7,
+          "column": 9
+        }
+      ]
+    },
+    "YML009": {
+      "status": "Evaluated",
+      "reasons": []
+    }
+  },
+  "findings": []
+}

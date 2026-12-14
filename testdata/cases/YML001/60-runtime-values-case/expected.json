@@ -1,0 +1,50 @@
+{
+  "description": "A runtime parameter declared Script and read as parameters.script and parameters.Script: its values: entry is one finding with the declared spelling, not two.",
+  "args": {
+    "entryPoints": [
+      "a.yml"
+    ]
+  },
+  "entryPoints": [
+    {
+      "path": "a.yml",
+      "status": "Evaluated",
+      "reasons": []
+    }
+  ],
+  "rules": {
+    "YML001": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML002": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML008": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML009": {
+      "status": "Evaluated",
+      "reasons": []
+    }
+  },
+  "findings": [
+    {
+      "ruleId": "YML001",
+      "severity": "High",
+      "file": "a.yml",
+      "line": 6,
+      "column": 5,
+      "structuralPath": "parameters[Script].values[1]",
+      "key": "InlineScript:Build.SourceBranchName",
+      "source": "Build.SourceBranchName",
+      "via": null,
+      "conditional": null,
+      "entryPoints": [
+        "a.yml"
+      ]
+    }
+  ]
+}

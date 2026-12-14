@@ -1,0 +1,27 @@
+trigger: none
+
+parameters:
+- name: body
+  type: string
+  default: echo hello
+  values:
+  - echo hello
+  - echo $(Build.SourceBranch)
+- name: free
+  type: string
+  default: echo $(Build.SourceBranchName)
+- name: open
+  type: string
+- name: debug
+  type: boolean
+  default: false
+
+steps:
+- template: templates/use.yml
+  parameters:
+# forwarding-begin
+    body: ${{ parameters.body }}
+    free: ${{ parameters.free }}
+    open: ${{ parameters.open }}
+    debug: ${{ parameters.debug }}
+# forwarding-end

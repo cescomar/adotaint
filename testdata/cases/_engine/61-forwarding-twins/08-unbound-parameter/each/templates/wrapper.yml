@@ -1,0 +1,14 @@
+parameters:
+- name: cmd
+  type: string
+- name: msg
+  type: string
+  default: ''
+
+steps:
+- template: inner.yml
+  parameters:
+# forwarding-begin
+    ${{ each parameter in parameters }}:
+      ${{ parameter.key }}: ${{ parameter.value }}
+# forwarding-end

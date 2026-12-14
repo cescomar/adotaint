@@ -1,0 +1,9 @@
+parameters:
+- name: script
+  type: string
+  default: safe
+steps:
+- template: leaf.yml
+  parameters:
+    ${{ each p in parameters }}:
+      ${{ p.key }}: ${{ p.value }}

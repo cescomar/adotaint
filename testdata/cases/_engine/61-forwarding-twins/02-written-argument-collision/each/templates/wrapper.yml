@@ -1,0 +1,28 @@
+parameters:
+- name: is1ESPipeline
+  type: boolean
+  default: true
+- name: cmd
+  type: string
+  default: ''
+- name: msg
+  type: string
+  default: ''
+- name: note
+  type: string
+  default: echo $(Build.SourceVersionAuthor)
+
+steps:
+- template: core.yml
+  parameters:
+    is1ESPipeline: false
+    cmd: echo $(Build.SourceBranch)
+    MSG: echo safe
+
+# forwarding-begin
+    ${{ each parameter in parameters }}:
+      ${{ parameter.key }}: ${{ parameter.value }}
+#
+#
+#
+# forwarding-end

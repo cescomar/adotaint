@@ -1,0 +1,82 @@
+{
+  "description": "core-templates/jobs/jobs.yml shape: ${{ each job in parameters.jobs }} with ${{ if }} / ${{ else }} list items, each forwarding with ${{ if ne(parameter.key, 'jobs') }} next to a written name; legacy mapping declarations, default-only values forwarded, jobs not forwarded.",
+  "entryPoints": [
+    "azure-pipelines.yml"
+  ],
+  "expected": {
+    "entryPoints": [
+      {
+        "path": "azure-pipelines.yml",
+        "status": "Evaluated",
+        "reasons": [],
+        "gaps": []
+      }
+    ],
+    "rules": [
+      {
+        "id": "YML001",
+        "status": "Evaluated",
+        "reasons": [],
+        "gaps": []
+      },
+      {
+        "id": "YML002",
+        "status": "Evaluated",
+        "reasons": [],
+        "gaps": []
+      },
+      {
+        "id": "YML008",
+        "status": "Evaluated",
+        "reasons": [],
+        "gaps": []
+      },
+      {
+        "id": "YML009",
+        "status": "Evaluated",
+        "reasons": [],
+        "gaps": []
+      }
+    ],
+    "findings": [
+      {
+        "ruleId": "YML001",
+        "severity": "High",
+        "location": {
+          "file": "azure-pipelines.yml",
+          "line": 7,
+          "column": 23
+        },
+        "structuralPath": "jobs[template#0].parameters[preCommands]",
+        "key": "InlineScript:Build.SourceBranchName",
+        "fingerprint": "67311c8b35fdeb7a52f04479ba71878a9273e151bd14a4fb2a8b5816fd4dbd32",
+        "occurrence": 0,
+        "source": "Build.SourceBranchName",
+        "via": null,
+        "conditional": null,
+        "entryPoints": [
+          "azure-pipelines.yml"
+        ]
+      },
+      {
+        "ruleId": "YML001",
+        "severity": "High",
+        "location": {
+          "file": "eng/common/core-templates/jobs/jobs.yml",
+          "line": 6,
+          "column": 22
+        },
+        "structuralPath": "parameters[postCommands]",
+        "key": "InlineScript:Build.SourceVersionMessage",
+        "fingerprint": "0d335579e59ac51f94d711b62980ff6577bf1e7fe15cbda1405b7ec867c3b022",
+        "occurrence": 0,
+        "source": "Build.SourceVersionMessage",
+        "via": null,
+        "conditional": null,
+        "entryPoints": [
+          "azure-pipelines.yml"
+        ]
+      }
+    ]
+  }
+}

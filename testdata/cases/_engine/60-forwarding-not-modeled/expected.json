@@ -1,0 +1,285 @@
+{
+  "description": "${{ each v in parameters }} outside the forwarding shape stays DynamicStructure (located as before) and the written arguments next to it keep their findings: in a step mapping (n1), a value other than ${{ v.value }} (n2), a filter reading v.value (n3) or another parameter (n4), two nested filters (n5), ${{ insert }}: ${{ parameters }} among template arguments (n6), in a job's variables: mapping (n7).",
+  "args": {
+    "entryPoints": [
+      "n1.yml",
+      "n2.yml",
+      "n3.yml",
+      "n4.yml",
+      "n5.yml",
+      "n6.yml",
+      "n7.yml"
+    ]
+  },
+  "exitCode": 1,
+  "entryPoints": [
+    {
+      "path": "n1.yml",
+      "status": "Partial",
+      "reasons": [
+        "DynamicStructure"
+      ],
+      "gaps": [
+        {
+          "reason": "DynamicStructure",
+          "file": "templates/n1.yml",
+          "line": 13,
+          "column": 5
+        }
+      ]
+    },
+    {
+      "path": "n2.yml",
+      "status": "Partial",
+      "reasons": [
+        "DynamicStructure"
+      ],
+      "gaps": [
+        {
+          "reason": "DynamicStructure",
+          "file": "templates/n2.yml",
+          "line": 14,
+          "column": 7
+        }
+      ]
+    },
+    {
+      "path": "n3.yml",
+      "status": "Partial",
+      "reasons": [
+        "DynamicStructure"
+      ],
+      "gaps": [
+        {
+          "reason": "DynamicStructure",
+          "file": "templates/n3.yml",
+          "line": 15,
+          "column": 9
+        }
+      ]
+    },
+    {
+      "path": "n4.yml",
+      "status": "Partial",
+      "reasons": [
+        "DynamicStructure"
+      ],
+      "gaps": [
+        {
+          "reason": "DynamicStructure",
+          "file": "templates/n4.yml",
+          "line": 15,
+          "column": 9
+        }
+      ]
+    },
+    {
+      "path": "n5.yml",
+      "status": "Partial",
+      "reasons": [
+        "DynamicStructure"
+      ],
+      "gaps": [
+        {
+          "reason": "DynamicStructure",
+          "file": "templates/n5.yml",
+          "line": 16,
+          "column": 11
+        }
+      ]
+    },
+    {
+      "path": "n6.yml",
+      "status": "Partial",
+      "reasons": [
+        "DynamicStructure"
+      ],
+      "gaps": [
+        {
+          "reason": "DynamicStructure",
+          "file": "templates/n6.yml",
+          "line": 13,
+          "column": 5
+        }
+      ]
+    },
+    {
+      "path": "n7.yml",
+      "status": "Partial",
+      "reasons": [
+        "DynamicStructure"
+      ],
+      "gaps": [
+        {
+          "reason": "DynamicStructure",
+          "file": "templates/n7.yml",
+          "line": 15,
+          "column": 7
+        }
+      ]
+    }
+  ],
+  "rules": {
+    "YML001": {
+      "status": "Partial",
+      "reasons": [
+        "DynamicStructure"
+      ],
+      "gaps": [
+        {
+          "reason": "DynamicStructure",
+          "file": "templates/n1.yml",
+          "line": 13,
+          "column": 5
+        },
+        {
+          "reason": "DynamicStructure",
+          "file": "templates/n2.yml",
+          "line": 14,
+          "column": 7
+        },
+        {
+          "reason": "DynamicStructure",
+          "file": "templates/n3.yml",
+          "line": 15,
+          "column": 9
+        },
+        {
+          "reason": "DynamicStructure",
+          "file": "templates/n4.yml",
+          "line": 15,
+          "column": 9
+        },
+        {
+          "reason": "DynamicStructure",
+          "file": "templates/n5.yml",
+          "line": 16,
+          "column": 11
+        },
+        {
+          "reason": "DynamicStructure",
+          "file": "templates/n6.yml",
+          "line": 13,
+          "column": 5
+        },
+        {
+          "reason": "DynamicStructure",
+          "file": "templates/n7.yml",
+          "line": 15,
+          "column": 7
+        }
+      ]
+    },
+    "YML002": {
+      "status": "Partial",
+      "reasons": [
+        "DynamicStructure"
+      ]
+    },
+    "YML008": {
+      "status": "Partial",
+      "reasons": [
+        "DynamicStructure"
+      ]
+    },
+    "YML009": {
+      "status": "Partial",
+      "reasons": [
+        "DynamicStructure"
+      ]
+    }
+  },
+  "findings": [
+    {
+      "ruleId": "YML001",
+      "severity": "High",
+      "file": "templates/n1.yml",
+      "line": 10,
+      "column": 16,
+      "structuralPath": "steps[script#0]",
+      "key": "InlineScript:Build.SourceBranchName",
+      "source": "Build.SourceBranchName",
+      "entryPoints": [
+        "n1.yml"
+      ]
+    },
+    {
+      "ruleId": "YML001",
+      "severity": "High",
+      "file": "templates/n2.yml",
+      "line": 12,
+      "column": 16,
+      "structuralPath": "steps[template#0].parameters[note]",
+      "key": "InlineScript:Build.SourceBranchName",
+      "source": "Build.SourceBranchName",
+      "entryPoints": [
+        "n2.yml"
+      ]
+    },
+    {
+      "ruleId": "YML001",
+      "severity": "High",
+      "file": "templates/n3.yml",
+      "line": 12,
+      "column": 16,
+      "structuralPath": "steps[template#0].parameters[note]",
+      "key": "InlineScript:Build.SourceBranchName",
+      "source": "Build.SourceBranchName",
+      "entryPoints": [
+        "n3.yml"
+      ]
+    },
+    {
+      "ruleId": "YML001",
+      "severity": "High",
+      "file": "templates/n4.yml",
+      "line": 12,
+      "column": 16,
+      "structuralPath": "steps[template#0].parameters[note]",
+      "key": "InlineScript:Build.SourceBranchName",
+      "source": "Build.SourceBranchName",
+      "entryPoints": [
+        "n4.yml"
+      ]
+    },
+    {
+      "ruleId": "YML001",
+      "severity": "High",
+      "file": "templates/n5.yml",
+      "line": 12,
+      "column": 16,
+      "structuralPath": "steps[template#0].parameters[note]",
+      "key": "InlineScript:Build.SourceBranchName",
+      "source": "Build.SourceBranchName",
+      "entryPoints": [
+        "n5.yml"
+      ]
+    },
+    {
+      "ruleId": "YML001",
+      "severity": "High",
+      "file": "templates/n6.yml",
+      "line": 12,
+      "column": 16,
+      "structuralPath": "steps[template#0].parameters[note]",
+      "key": "InlineScript:Build.SourceBranchName",
+      "source": "Build.SourceBranchName",
+      "entryPoints": [
+        "n6.yml"
+      ]
+    },
+    {
+      "ruleId": "YML001",
+      "severity": "High",
+      "file": "templates/n7.yml",
+      "line": 17,
+      "column": 18,
+      "structuralPath": "jobs[build].steps[script#0]",
+      "key": "InlineScript:Build.SourceBranchName",
+      "source": "Build.SourceBranchName",
+      "entryPoints": [
+        "n7.yml"
+      ]
+    }
+  ]
+}

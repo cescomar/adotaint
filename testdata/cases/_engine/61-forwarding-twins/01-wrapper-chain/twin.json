@@ -1,0 +1,63 @@
+{
+  "description": "Arcade wrapper chain templates -> core-templates -> templates-official (send-to-helix): a written argument next to the forwarding, legacy mapping and typed declarations, forwarding inside ${{ if }} / ${{ else }} list items. The value the pipeline passes reaches the script and the finding stays at its binding; defaults of the inner templates are overridden by forwarded defaults.",
+  "entryPoints": [
+    "azure-pipelines.yml"
+  ],
+  "expected": {
+    "entryPoints": [
+      {
+        "path": "azure-pipelines.yml",
+        "status": "Evaluated",
+        "reasons": [],
+        "gaps": []
+      }
+    ],
+    "rules": [
+      {
+        "id": "YML001",
+        "status": "Evaluated",
+        "reasons": [],
+        "gaps": []
+      },
+      {
+        "id": "YML002",
+        "status": "Evaluated",
+        "reasons": [],
+        "gaps": []
+      },
+      {
+        "id": "YML008",
+        "status": "Evaluated",
+        "reasons": [],
+        "gaps": []
+      },
+      {
+        "id": "YML009",
+        "status": "Evaluated",
+        "reasons": [],
+        "gaps": []
+      }
+    ],
+    "findings": [
+      {
+        "ruleId": "YML001",
+        "severity": "High",
+        "location": {
+          "file": "azure-pipelines.yml",
+          "line": 10,
+          "column": 28
+        },
+        "structuralPath": "steps[template#0].parameters[HelixPreCommands]",
+        "key": "InlineScript:Build.SourceBranchName",
+        "fingerprint": "7bfb1db869159cdf1cfb0021e87770132ed524702204b77be5f536d6b2bab983",
+        "occurrence": 0,
+        "source": "Build.SourceBranchName",
+        "via": null,
+        "conditional": null,
+        "entryPoints": [
+          "azure-pipelines.yml"
+        ]
+      }
+    ]
+  }
+}

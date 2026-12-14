@@ -1,0 +1,7 @@
+trigger:
+- main
+
+stages:
+- template: templates/stage.yml
+  parameters:
+    script: echo $(Build.SourceBranchName)

@@ -1,0 +1,13 @@
+trigger:
+- main
+
+stages:
+- stage: build
+  jobs:
+  - template: eng/common/jobs/jobs.yml
+    parameters:
+      is1ESPipeline: true
+      helixRepo: $(Build.SourceBranchName)
+      jobs:
+      - job: windows
+      - job: linux

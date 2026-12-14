@@ -1,0 +1,50 @@
+{
+  "description": "An open-bag argument passed only under ${{ if }} is forwarded conditionally: the leaf default (untrusted) stays possible and is reported.",
+  "args": {
+    "entryPoints": [
+      "a.yml"
+    ]
+  },
+  "entryPoints": [
+    {
+      "path": "a.yml",
+      "status": "Evaluated",
+      "reasons": []
+    }
+  ],
+  "rules": {
+    "YML001": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML002": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML008": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML009": {
+      "status": "Evaluated",
+      "reasons": []
+    }
+  },
+  "findings": [
+    {
+      "ruleId": "YML001",
+      "severity": "High",
+      "file": "leaf.yml",
+      "line": 4,
+      "column": 12,
+      "structuralPath": "parameters[script].default",
+      "key": "InlineScript:Build.RequestedFor",
+      "source": "Build.RequestedFor",
+      "via": null,
+      "conditional": null,
+      "entryPoints": [
+        "a.yml"
+      ]
+    }
+  ]
+}

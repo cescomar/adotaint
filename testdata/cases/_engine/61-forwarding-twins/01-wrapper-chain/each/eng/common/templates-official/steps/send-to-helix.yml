@@ -1,0 +1,23 @@
+parameters:
+- name: is1ESPipeline
+  type: boolean
+  default: false
+- name: HelixSource
+  type: string
+  default: pr/default
+- name: HelixPreCommands
+  type: string
+  default: echo $(Build.RequestedFor)
+- name: HelixPostCommands
+  type: string
+  default: ''
+- name: condition
+  type: string
+  default: succeeded()
+
+steps:
+- script: ${{ parameters.HelixPreCommands }}
+  displayName: Run tests
+  condition: ${{ parameters.condition }}
+- bash: ${{ parameters.HelixPostCommands }}
+  displayName: Post commands

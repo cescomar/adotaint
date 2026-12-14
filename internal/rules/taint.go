@@ -249,7 +249,7 @@ func choices(ctx *model.Context, step *model.Step, param string) (texts []locate
 		}
 		v, ok := yamlx.Scalar(b.Node)
 		if m := wholeParam.FindStringSubmatch(strings.TrimSpace(v)); ok && m != nil {
-			walk(b.Params[m[1]], m[1], b.File, depth+1)
+			walk(b.Params[strings.ToLower(m[1])], m[1], b.File, depth+1)
 			return
 		}
 		texts = append(texts, located{b.File, b.Node, b.Path})
@@ -258,7 +258,7 @@ func choices(ctx *model.Context, step *model.Step, param string) (texts []locate
 			free = entryValues(ctx, entry, b.Node, &texts) || free
 		}
 	}
-	walk(step.Params[param], param, step.File, 0)
+	walk(step.Params[strings.ToLower(param)], param, step.File, 0)
 	return texts, free, tooDeep
 }
 
@@ -270,7 +270,8 @@ func entryValues(ctx *model.Context, name string, def *yaml.Node, texts *[]locat
 		return true
 	}
 	for _, decl := range params.Content {
-		if n, _ := yamlx.Scalar(firstOf(decl, "name")); n != name {
+		n, _ := yamlx.Scalar(firstOf(decl, "name"))
+		if !strings.EqualFold(n, name) {
 			continue
 		}
 		values, _ := yamlx.Get(decl, "values")
@@ -282,7 +283,7 @@ func entryValues(ctx *model.Context, name string, def *yaml.Node, texts *[]locat
 			if s, ok := yamlx.Scalar(v); def != nil && ok && s == defText {
 				continue // the default, already read where it is written
 			}
-			*texts = append(*texts, located{ctx.File, v, "parameters[" + name + "].values[" + strconv.Itoa(j) + "]"})
+			*texts = append(*texts, located{ctx.File, v, "parameters[" + n + "].values[" + strconv.Itoa(j) + "]"}) // declared spelling: one occurrence, one path
 		}
 		return false
 	}

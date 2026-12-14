@@ -1,0 +1,16 @@
+parameters:
+- name: HelixPreCommands
+  type: string
+  default: ''
+- name: other
+  type: string
+  default: ''
+
+steps:
+- template: inner.yml
+  parameters:
+# forwarding-begin
+    ${{ each parameter in parameters }}:
+      ${{ if startsWith(parameter.key, 'Helix') }}:
+        ${{ parameter.key }}: ${{ parameter.value }}
+# forwarding-end

@@ -1,0 +1,18 @@
+parameters:
+- name: cmd
+  type: string
+  default: ''
+- name: skip
+  type: string
+  default: note
+
+jobs:
+- job: build
+  pool:
+    vmImage: ubuntu-latest
+  variables:
+    ${{ each parameter in parameters }}:
+      ${{ parameter.key }}: ${{ parameter.value }}
+  steps:
+  - script: echo $(Build.SourceBranchName)
+    displayName: Build

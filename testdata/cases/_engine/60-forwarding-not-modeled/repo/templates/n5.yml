@@ -1,0 +1,16 @@
+parameters:
+- name: cmd
+  type: string
+  default: ''
+- name: skip
+  type: string
+  default: note
+
+steps:
+- template: inner.yml
+  parameters:
+    note: echo $(Build.SourceBranchName)
+    ${{ each parameter in parameters }}:
+      ${{ if ne(parameter.key, 'skip') }}:
+        ${{ if ne(parameter.key, 'note') }}:
+          ${{ parameter.key }}: ${{ parameter.value }}

@@ -1,0 +1,9 @@
+parameters:
+- name: script
+  type: string
+
+steps:
+- template: inner.yml
+  parameters:
+    ${{ each parameter in parameters }}:
+      ${{ parameter.key }}: ${{ parameter.value }}

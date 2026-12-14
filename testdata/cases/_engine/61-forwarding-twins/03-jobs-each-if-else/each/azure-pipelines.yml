@@ -1,0 +1,13 @@
+trigger: none
+
+jobs:
+- template: /eng/common/core-templates/jobs/jobs.yml
+  parameters:
+    is1ESPipeline: false
+    preCommands: echo $(Build.SourceBranchName)
+    jobs:
+    - job: build
+      pool:
+        vmImage: ubuntu-latest
+      steps:
+      - bash: echo build

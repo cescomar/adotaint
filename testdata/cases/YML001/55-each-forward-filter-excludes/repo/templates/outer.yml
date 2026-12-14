@@ -1,0 +1,23 @@
+parameters:
+- name: script
+  type: string
+- name: other
+  type: string
+- name: jobs
+  type: object
+  default: []
+
+jobs:
+- job: own
+  steps:
+  - bash: ${{ parameters.script }}
+- template: inner.yml
+  parameters:
+    ${{ each parameter in parameters }}:
+      ${{ if and(ne(parameter.key, 'jobs'), ne(parameter.key, 'Script')) }}:
+        ${{ parameter.key }}: ${{ parameter.value }}
+- template: inner.yml
+  parameters:
+    ${{ each parameter in parameters }}:
+      ${{ if ne(parameter.key, 'script') }}:
+        ${{ parameter.key }}: ${{ parameter.value }}

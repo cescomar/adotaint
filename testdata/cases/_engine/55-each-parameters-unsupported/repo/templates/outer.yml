@@ -1,0 +1,19 @@
+parameters:
+- name: script
+  type: string
+
+jobs:
+- job: copies
+  ${{ each parameter in parameters }}:
+    ${{ parameter.key }}: ${{ parameter.value }}
+  steps:
+  - bash: echo copies
+- template: inner.yml
+  parameters:
+    ${{ each parameter in parameters }}:
+      ${{ if ne(parameter.value, '') }}:
+        ${{ parameter.key }}: ${{ parameter.value }}
+- template: inner.yml
+  parameters:
+    ${{ each parameter in parameters }}:
+      ${{ parameter.key }}: x

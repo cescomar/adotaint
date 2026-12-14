@@ -1,0 +1,7 @@
+trigger: none
+
+steps:
+- template: templates/wrapper.yml
+  parameters:
+    ${{ if eq(variables['Build.Reason'], 'Manual') }}:
+      msg: echo $(Build.SourceVersionMessage)

@@ -1,0 +1,120 @@
+{
+  "description": "A filter reading only the key but with functions outside eq/ne/and/or/not/in/notIn (startsWith, lower): every name is forwarded as a conditional alternative, so the inner defaults stay possible.",
+  "entryPoints": [
+    "azure-pipelines.yml"
+  ],
+  "expected": {
+    "entryPoints": [
+      {
+        "path": "azure-pipelines.yml",
+        "status": "Evaluated",
+        "reasons": [],
+        "gaps": []
+      }
+    ],
+    "rules": [
+      {
+        "id": "YML001",
+        "status": "Evaluated",
+        "reasons": [],
+        "gaps": []
+      },
+      {
+        "id": "YML002",
+        "status": "Evaluated",
+        "reasons": [],
+        "gaps": []
+      },
+      {
+        "id": "YML008",
+        "status": "Evaluated",
+        "reasons": [],
+        "gaps": []
+      },
+      {
+        "id": "YML009",
+        "status": "Evaluated",
+        "reasons": [],
+        "gaps": []
+      }
+    ],
+    "findings": [
+      {
+        "ruleId": "YML001",
+        "severity": "High",
+        "location": {
+          "file": "azure-pipelines.yml",
+          "line": 6,
+          "column": 28
+        },
+        "structuralPath": "steps[template#0].parameters[HelixPreCommands]",
+        "key": "InlineScript:Build.SourceBranchName",
+        "fingerprint": "7bfb1db869159cdf1cfb0021e87770132ed524702204b77be5f536d6b2bab983",
+        "occurrence": 0,
+        "source": "Build.SourceBranchName",
+        "via": null,
+        "conditional": null,
+        "entryPoints": [
+          "azure-pipelines.yml"
+        ]
+      },
+      {
+        "ruleId": "YML001",
+        "severity": "High",
+        "location": {
+          "file": "azure-pipelines.yml",
+          "line": 9,
+          "column": 28
+        },
+        "structuralPath": "steps[template#1].parameters[HelixPreCommands]",
+        "key": "InlineScript:Build.SourceVersionMessage",
+        "fingerprint": "4f3e7c510d588c3f039808f063dd79749d9b235542de8bed9dd98feaeda6b395",
+        "occurrence": 0,
+        "source": "Build.SourceVersionMessage",
+        "via": null,
+        "conditional": null,
+        "entryPoints": [
+          "azure-pipelines.yml"
+        ]
+      },
+      {
+        "ruleId": "YML001",
+        "severity": "High",
+        "location": {
+          "file": "templates/inner.yml",
+          "line": 4,
+          "column": 17
+        },
+        "structuralPath": "parameters[HelixPreCommands].default",
+        "key": "InlineScript:Build.RequestedFor",
+        "fingerprint": "b6215414d67e39ef47ff9002478778e8c600bb04108a0619329e23021a10436f",
+        "occurrence": 0,
+        "source": "Build.RequestedFor",
+        "via": null,
+        "conditional": null,
+        "entryPoints": [
+          "azure-pipelines.yml"
+        ]
+      },
+      {
+        "ruleId": "YML001",
+        "severity": "High",
+        "location": {
+          "file": "templates/inner.yml",
+          "line": 7,
+          "column": 17
+        },
+        "structuralPath": "parameters[other].default",
+        "key": "InlineScript:Build.SourceVersionAuthor",
+        "fingerprint": "44ee19a6b3668092befa4ba6d7c14887032e38f80f5a98c55970842f0756538d",
+        "occurrence": 0,
+        "source": "Build.SourceVersionAuthor",
+        "via": null,
+        "conditional": null,
+        "entryPoints": [
+          "azure-pipelines.yml"
+        ]
+      }
+    ]
+  }
+}

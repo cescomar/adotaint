@@ -120,6 +120,9 @@ type Binding struct {
 	// Alts are other values a caller passes in conditional branches (`${{ if }}` keys among the
 	// template arguments); the binding itself is the unconditional one, or the default.
 	Alts []*Binding
+	// Optional: an argument of a template without declarations that the caller passes only in
+	// conditional branches: in the others the name is absent (forwarding it is conditional).
+	Optional bool
 }
 
 // maxForwarding bounds chains of `${{ parameters.x }}` forwarded from template to template.
@@ -141,7 +144,7 @@ func Resolve(b *Binding) (resolved *Binding, tooDeep bool) {
 		if i == maxForwarding {
 			return nil, true
 		}
-		b = b.Params[m[1]]
+		b = b.Params[strings.ToLower(m[1])]
 	}
 	return nil, false
 }
@@ -163,7 +166,7 @@ func ResolveAll(b *Binding) (out []*Binding, tooDeep bool) {
 		}
 		v, ok := yamlx.Scalar(b.Node)
 		if m := parameterRef.FindStringSubmatch(strings.TrimSpace(v)); ok && m != nil {
-			walk(b.Params[m[1]], depth+1)
+			walk(b.Params[strings.ToLower(m[1])], depth+1)
 			return
 		}
 		out = append(out, b)

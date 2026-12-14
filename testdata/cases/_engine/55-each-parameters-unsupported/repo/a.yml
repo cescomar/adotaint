@@ -1,0 +1,7 @@
+trigger:
+- main
+
+jobs:
+- template: templates/outer.yml
+  parameters:
+    script: echo hello

@@ -1,0 +1,91 @@
+{
+  "description": "The entry pipeline forwards its runtime parameters (values:, default only, no default, boolean): the same values are followed as for explicit forwarding.",
+  "entryPoints": [
+    "azure-pipelines.yml"
+  ],
+  "expected": {
+    "entryPoints": [
+      {
+        "path": "azure-pipelines.yml",
+        "status": "Evaluated",
+        "reasons": [],
+        "gaps": []
+      }
+    ],
+    "rules": [
+      {
+        "id": "YML001",
+        "status": "Evaluated",
+        "reasons": [],
+        "gaps": []
+      },
+      {
+        "id": "YML002",
+        "status": "Evaluated",
+        "reasons": [],
+        "gaps": []
+      },
+      {
+        "id": "YML008",
+        "status": "Partial",
+        "reasons": [
+          "DynamicValue"
+        ],
+        "gaps": [
+          {
+            "reason": "DynamicValue",
+            "file": "templates/use.yml",
+            "line": 20,
+            "column": 11
+          }
+        ]
+      },
+      {
+        "id": "YML009",
+        "status": "Evaluated",
+        "reasons": [],
+        "gaps": []
+      }
+    ],
+    "findings": [
+      {
+        "ruleId": "YML001",
+        "severity": "High",
+        "location": {
+          "file": "azure-pipelines.yml",
+          "line": 9,
+          "column": 10
+        },
+        "structuralPath": "parameters[body].values[1]",
+        "key": "InlineScript:Build.SourceBranch",
+        "fingerprint": "1d1845e937c3118ca71f3cce17198910dc1ac439992590cb6b29c971947748c5",
+        "occurrence": 0,
+        "source": "Build.SourceBranch",
+        "via": null,
+        "conditional": null,
+        "entryPoints": [
+          "azure-pipelines.yml"
+        ]
+      },
+      {
+        "ruleId": "YML001",
+        "severity": "High",
+        "location": {
+          "file": "azure-pipelines.yml",
+          "line": 12,
+          "column": 17
+        },
+        "structuralPath": "parameters[free].default",
+        "key": "InlineScript:Build.SourceBranchName",
+        "fingerprint": "a1ad0e42f8026e14881aeadce0f1d9d496416a1bf79a306860d16a4989a71db7",
+        "occurrence": 0,
+        "source": "Build.SourceBranchName",
+        "via": null,
+        "conditional": null,
+        "entryPoints": [
+          "azure-pipelines.yml"
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,82 @@
+{
+  "description": "Loop variable other than parameter; values from a default (string and object) and from an argument the pipeline passes only under ${{ if }}: forwarded with the same alternatives as explicit arguments.",
+  "entryPoints": [
+    "azure-pipelines.yml"
+  ],
+  "expected": {
+    "entryPoints": [
+      {
+        "path": "azure-pipelines.yml",
+        "status": "Evaluated",
+        "reasons": [],
+        "gaps": []
+      }
+    ],
+    "rules": [
+      {
+        "id": "YML001",
+        "status": "Evaluated",
+        "reasons": [],
+        "gaps": []
+      },
+      {
+        "id": "YML002",
+        "status": "Evaluated",
+        "reasons": [],
+        "gaps": []
+      },
+      {
+        "id": "YML008",
+        "status": "Evaluated",
+        "reasons": [],
+        "gaps": []
+      },
+      {
+        "id": "YML009",
+        "status": "Evaluated",
+        "reasons": [],
+        "gaps": []
+      }
+    ],
+    "findings": [
+      {
+        "ruleId": "YML001",
+        "severity": "High",
+        "location": {
+          "file": "azure-pipelines.yml",
+          "line": 7,
+          "column": 17
+        },
+        "structuralPath": "steps[template#0].parameters[msg]",
+        "key": "InlineScript:Build.SourceVersionMessage",
+        "fingerprint": "69883d388487d0d66acd48505735477128346c17cb83f4c346133c49e0017760",
+        "occurrence": 0,
+        "source": "Build.SourceVersionMessage",
+        "via": null,
+        "conditional": null,
+        "entryPoints": [
+          "azure-pipelines.yml"
+        ]
+      },
+      {
+        "ruleId": "YML001",
+        "severity": "High",
+        "location": {
+          "file": "templates/wrapper.yml",
+          "line": 4,
+          "column": 17
+        },
+        "structuralPath": "parameters[cmd].default",
+        "key": "InlineScript:Build.SourceBranchName",
+        "fingerprint": "a050d4d9045809f48b8413e673551a8866ee55b48f7b89630c3784017f816829",
+        "occurrence": 0,
+        "source": "Build.SourceBranchName",
+        "via": null,
+        "conditional": null,
+        "entryPoints": [
+          "azure-pipelines.yml"
+        ]
+      }
+    ]
+  }
+}

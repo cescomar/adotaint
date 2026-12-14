@@ -1,0 +1,10 @@
+parameters:
+- name: script
+  type: string
+  default: safe
+steps:
+- template: leaf.yml
+  parameters:
+    ${{ each p in parameters }}:
+      ${{ if eq(eq(p.key, 'script'), eq(p.key, 'metadata')) }}:
+        ${{ p.key }}: ${{ p.value }}

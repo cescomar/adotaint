@@ -1,0 +1,14 @@
+parameters:
+- name: cmd
+  type: string
+  default: ''
+- name: skip
+  type: string
+  default: note
+
+steps:
+- template: inner.yml
+  parameters:
+    note: echo $(Build.SourceBranchName)
+    ${{ each parameter in parameters }}:
+      ${{ parameter.key }}: ${{ coalesce(parameter.value, '') }}
