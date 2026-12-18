@@ -54,8 +54,9 @@ default to the pipeline's own checkout only. For another repository checked out 
 job, pass them explicitly, or adoscope cannot match its pipelines.
 For mapped checkouts, add `--repository-revision templates=SHA` with `--facts` and
 `--repository templates=DIR`. Use the full 40-digit hex commit. These labels do not
-verify the checkout or authenticate the file. Facts distinguish names with an unconditional
-YAML definition at every code use from possible external inputs (see [SPEC §9](SPEC.md#9-facts-file-contract-with-adoscope)).
+verify the checkout or authenticate the file. For names used in code, facts distinguish
+unconditional YAML definitions at every use (including arguments) from possible external
+inputs (see [SPEC §9](SPEC.md#9-facts-file-contract-with-adoscope)).
 
 ## Adopting it on an existing repository
 

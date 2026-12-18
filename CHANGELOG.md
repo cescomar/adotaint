@@ -5,16 +5,22 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+The updated facts schema still accepts v0.8.0 files. External validators using the v0.8.0
+JSON schema reject the new fields `yamlBoundVariablesInCodeSinks` and `mappedRepositories`.
+Update those validators to the new `docs/schema/facts.schema.json` before sending new facts.
+
 ### Added
 
 - `scan --entry-points FILE` accepts a JSON array of definition paths for one checkout.
   A pipeline also used as a template is scanned independently. Discovery remains the default.
-- Facts (still schema 1) identify variables defined in YAML at every script use, including
-  stage and job definitions. `--repository-revision ALIAS=SHA` records the declared commit
+- Facts (still schema 1) identify script variables defined in YAML at every use, including
+  arguments in other jobs. `--repository-revision ALIAS=SHA` records the declared commit
   of a mapped template checkout; an unknown commit stays null.
 
 ### Fixed
 
+- Facts no longer claim a complete list of external script inputs when a variable is
+  defined only in branches or loops that may be skipped.
 - A dynamic run number passed through `BUILD_BUILDNUMBER` and `task.setvariable` to a
   script now leaves YML001 coverage Partial instead of reporting a clean scan.
 - YML008 ignores simple pipes where `curl -o file` saves the download or the interpreter

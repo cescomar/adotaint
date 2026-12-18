@@ -255,6 +255,7 @@ type Variable struct {
 	Prev        *Variable
 	Scope       *Scope
 	Conditional bool // defined inside a conditional branch
+	Exhaustive  bool // the name is present in every arm of an if/elseif/else chain
 }
 
 // All returns the definition and the values it may have instead.

@@ -81,7 +81,9 @@ steps:
 			t.Errorf("ambiguous inventory %v: exit %d", extra, code)
 		}
 	}
-	for _, bad := range []string{"[]", "null", `["first.yml",null]`, `["first.yml"] garbage`, `["../outside.yml"]`, `["missing.yml"]`} {
+	// encoding/json silently replaces invalid UTF-8; that would scan this different file.
+	writeFile(t, filepath.Join(root, "x\ufffd.yml"), "steps:\n- bash: echo safe\n")
+	for _, bad := range []string{"[]", "null", `["first.yml",null]`, `["first.yml"] garbage`, `["../outside.yml"]`, `["missing.yml"]`, "[\"x\xff.yml\"]"} {
 		writeFile(t, inventory, bad)
 		if code, _, _ := scanJSON(t, "--root", root, "--entry-points", inventory); code != 3 {
 			t.Errorf("invalid inventory %s: exit %d", bad, code)
@@ -151,6 +153,36 @@ func TestYamlBoundCodeUses(t *testing.T) {
 	}
 }
 
+func TestYamlBindingIncludesArgvUses(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "facts.json")
+	const script = `jobs:
+- job: first
+  variables: {Target: safe}
+  steps:
+  - bash: echo $(Target)
+`
+	const argv = `- job: second
+  steps:
+  - task: PythonScript@0
+    inputs:
+      scriptSource: inline
+      script: print(1)
+      arguments: $(Target)
+`
+	for _, extra := range []string{"", argv} {
+		writeFile(t, filepath.Join(root, "main.yml"), script+extra)
+		if code, _, stderr := scanJSON(t, "--root", root, "--facts", path, "main.yml"); code != 0 {
+			t.Fatalf("exit %d %s", code, stderr)
+		}
+		p := readFacts(t, path).Pipelines[0]
+		if !slices.Equal(p.VariablesInCodeSinks, []string{"Target"}) || !p.UndefinedVariablesInCodeSinksComplete ||
+			len(p.UndefinedVariablesInCodeSinks) != 0 || slices.Contains(p.YamlBoundVariablesInCodeSinks, "Target") != (extra == "") {
+			t.Errorf("wrong binding with argv=%v: %+v", extra != "", p)
+		}
+	}
+}
+
 func TestDynamicBuildNumberThroughEnvironment(t *testing.T) {
 	root := t.TempDir()
 	const pipeline = `parameters:
@@ -188,6 +220,10 @@ func TestDownloadPipeEndpoints(t *testing.T) {
 		"curl -o local https://example.invalid/a | bash":                           0,
 		"curl -fsSL --output=local https://example.invalid/a | bash":               0,
 		"curl -o - https://example.invalid/a | bash":                               1,
+		"curl -o //dev/stdout https://example.invalid/a | bash":                    1,
+		"curl -o /tmp/../dev/stdout https://example.invalid/a | bash":              1,
+		"curl -o ../../dev/stdout https://example.invalid/a | bash":                1,
+		"curl -o /tmp/../proc/self/fd/1 https://example.invalid/a | bash":          1,
 		"curl -o local https://example.invalid/a https://example.invalid/b | bash": 1,
 		"curl https://example.invalid/a | bash 2</dev/null":                        1,
 		"curl https://example.invalid/a | bash -s '<' /dev/null":                   1,
@@ -244,6 +280,24 @@ func TestUndefinedCodeVariablesCompleteness(t *testing.T) {
 		exit       int
 	}{
 		{"closed", use, true, []string{"Target"}, 0},
+		{"empty each", `parameters:
+- name: names
+  type: object
+  default: []
+jobs:
+- job: A
+  variables:
+  - ${{ each n in parameters.names }}:
+    - name: Target
+      value: safe
+  steps:
+  - bash: echo $(Target)
+`, false, nil, 0},
+		{"conditional only", "variables:\n  ${{ if true }}:\n    Target: safe\n" + use, false, nil, 0},
+		{"if else", "variables:\n  ${{ if true }}:\n    Target: safe\n  ${{ else }}:\n    target: other\n" + use, true, nil, 0},
+		{"if else list", "variables:\n- ${{ if true }}:\n  - name: Target\n    value: safe\n- ${{ else }}:\n  - name: Target\n    value: other\n" + use, true, nil, 0},
+		{"elseif missing name", "variables:\n  ${{ if true }}:\n    Target: safe\n  ${{ elseif false }}:\n    Other: safe\n  ${{ else }}:\n    Target: other\n" + use, false, nil, 0},
+		{"conditional compile time only", "variables:\n  ${{ if true }}:\n    Maybe: safe\n  Target: ${{ variables.Maybe }}\n" + use, true, nil, 0},
 		{"group", "variables:\n- group: shared\n" + use, false, nil, 0},
 		{"group with predefined names", "variables:\n- group: shared\nsteps:\n- bash: echo $(Build.BuildId) $(system.DefinitionId) $(Agent.Name) $(Pipeline.Workspace) $(Environment.Id) $(Resources.X) $(Release.X) $(Common.X)\n", true, nil, 0},
 		{"group with mixed names", "variables:\n- group: shared\nsteps:\n- bash: echo $(Build.BuildId) $(Target)\n", false, nil, 0},

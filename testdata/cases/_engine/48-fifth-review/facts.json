@@ -47,7 +47,7 @@
         "configuration"
       ],
       "undefinedVariablesInCodeSinks": [],
-      "undefinedVariablesInCodeSinksComplete": true,
+      "undefinedVariablesInCodeSinksComplete": false,
       "untrustedSinkFindings": 0,
       "untrustedCodeSinkFindings": 0,
       "repositories": []

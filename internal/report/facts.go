@@ -54,13 +54,13 @@ type PipelineFacts struct {
 	VariablesInSinks     []string          `json:"variablesInSinks"`
 	VariablesInCodeSinks []string          `json:"variablesInCodeSinks"`
 	YamlVariables        []string          `json:"yamlVariables"` // pipeline-level YAML definitions outside conditionals: not settable at queue time
-	// Only positive evidence: every code use sees an unconditional YAML definition.
+	// Code names with an unconditional YAML definition at every use, including argv.
 	YamlBoundVariablesInCodeSinks []string `json:"yamlBoundVariablesInCodeSinks,omitempty"`
 	// Names a code sink reads (directly or through YAML variables) that no YAML definition
 	// visible from the step gives, in a step that links no variable group: their value comes
 	// from the pipeline settings, queue time or the system.
 	UndefinedVariablesInCodeSinks []string `json:"undefinedVariablesInCodeSinks"`
-	// A runtime name in an open scope may be supplied outside the YAML. Its absence
+	// A runtime name in an open scope or defined only on some paths may be external. Its absence
 	// from the list is not proof of a fix, even when the rules are fully evaluated.
 	UndefinedVariablesInCodeSinksComplete bool             `json:"undefinedVariablesInCodeSinksComplete"`
 	UntrustedSinkFindings                 *int             `json:"untrustedSinkFindings"`     // null when YML001 is disabled
@@ -309,7 +309,7 @@ func (p *PipelineFacts) steps(ctx *model.Context, gap func(string), unbound map[
 		p.VariablesInCodeSinks = append(p.VariablesInCodeSinks, inCode...)
 		p.UndefinedVariablesInCodeSinks = append(p.UndefinedVariablesInCodeSinks, undefined...)
 		p.VariablesInSinks = append(p.VariablesInSinks, inCode...)
-		inArgv, _, _ := closure(argvRefs, s.Scope, gap, nil)
+		inArgv, _, _ := closure(argvRefs, s.Scope, gap, unbound)
 		p.VariablesInSinks = append(p.VariablesInSinks, inArgv...)
 	}
 	return all, byJob, openRead
@@ -320,9 +320,9 @@ func (p *PipelineFacts) steps(ctx *model.Context, gap func(string), unbound map[
 // conditionally defined variable may have. Cycles stop. An unvisited variable still to expand
 // after maxVariableHops is a gap (PropagationDepth); an expression that cannot be followed is
 // DynamicValue: never a complete list. undefined are the runtime references no YAML
-// definition at all gives in a closed scope. openRead records a non-predefined read
-// without a visible definition in an open scope (PIP009). For code reads, unbound collects
-// names with even one use lacking an unconditional definition, across all jobs and casings.
+// definition at all gives in a closed scope. openRead records a non-predefined runtime
+// read with uncertain coverage (open scope or non-exhaustive definitions). unbound collects
+// names with even one use lacking an unconditional definition, across all sinks and casings.
 func closure(names []string, scope *model.Scope, gap func(string), unbound map[string]bool) (out, undefined []string, openRead bool) {
 	out = slices.Clone(names)
 	frontier := make([]rules.Reference, len(names))
@@ -338,16 +338,10 @@ func closure(names []string, scope *model.Scope, gap func(string), unbound map[s
 				lookup = r.Scope
 			}
 			v := lookup.Lookup(r.Name)
-			if v == nil && r.Scope == nil {
-				if scope.Open() {
-					openRead = openRead || !rules.IsPredefinedVariable(r.Name)
-				} else {
-					undefined = append(undefined, r.Name)
-				}
-			}
-			bound := false
+			bound, exhaustive := false, false
 			for alt := v; alt != nil; alt = alt.Prev {
 				bound = bound || !alt.Conditional
+				exhaustive = exhaustive || alt.Exhaustive
 				switch {
 				case seen[alt]:
 				case hop == maxVariableHops:
@@ -364,8 +358,15 @@ func closure(names []string, scope *model.Scope, gap func(string), unbound map[s
 					next = append(next, refs...)
 				}
 			}
-			if !bound && unbound != nil {
+			if !bound {
 				unbound[strings.ToLower(r.Name)] = true
+				if r.Scope == nil && !exhaustive {
+					if v == nil && !scope.Open() {
+						undefined = append(undefined, r.Name)
+					} else {
+						openRead = openRead || !rules.IsPredefinedVariable(r.Name)
+					}
+				}
 			}
 		}
 		frontier = next

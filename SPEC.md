@@ -905,13 +905,15 @@ incomplete, never as "none".
   time. Stage, job and conditional definitions are not listed (other jobs or branches still
   read the queue-time value), nor variable groups.
 - `yamlBoundVariablesInCodeSinks` (optional, schema 1): names in `variablesInCodeSinks`
-  for which **every** direct and transitive read has an unconditional definition visible
-  in its own YAML scope (pipeline, stage or job). A conditional assignment with an
+  for which **every** direct and transitive read in **any sink, including argv**, has an
+  unconditional definition visible in its YAML scope (pipeline, stage or job). An argv-only
+  name never enters the list. A conditional assignment with an
   unconditional fallback still qualifies; one without it does not. References in values
   are resolved as above, at the job for runtime reads and at declaration for compile-time
   reads. Compare names case-insensitively across jobs, retaining the spellings used. If
-  job A defines `Target` and job B reads `$(target)` with no definition, neither spelling
-  is bound everywhere. Emitted only on `Evaluated` coverage and only when nonempty.
+  job A defines `Target` for a script but job B reads `$(target)` in `PythonScript@0`
+  arguments without a definition, neither spelling is bound everywhere. Emitted only on
+  `Evaluated` coverage and only when nonempty.
   It establishes YAML coverage of the name, not the value of the variable at execution:
   referenced names are classified separately, and runtime writes may still change values.
 - `undefinedVariablesInCodeSinks` (since v0.6.0): the `variablesInCodeSinks` read at runtime
@@ -929,7 +931,13 @@ incomplete, never as "none".
 - `undefinedVariablesInCodeSinksComplete` (since v0.8.0, additive, schema 1): a boolean emitted for each
   entry point with the list above. True only when final facts coverage is `Evaluated` and
   **no non-predefined runtime reference in a code sink** (direct or transitive) lacked a
-  visible YAML definition in an open scope. Completeness is for PIP009 candidates: ignore
+  visible YAML definition in an open scope or had only definitions that might all be
+  skipped. In particular, an `each` can execute zero times and an `if` without a fallback
+  may not run. Such names are not added to the undefined list: a definition exists on
+  some paths. An unconditional fallback or an adjacent `if`/`elseif`/`else` chain directly
+  defining the same name in every arm preserves completeness. This does not turn conditional
+  declarations into unconditional bindings. v0.8.0 did not check conditional coverage:
+  its `true` cannot rule out this gap. Completeness is for PIP009 candidates: ignore
   `Build.`, `System.`, `Agent.`, `Pipeline.`, `Environment.`, `Resources.`, `Release.` and
   `Common.` (case-insensitive, including the dot). This does not filter the lists themselves.
   An open scope alone, an argv-only read or a compile-time lookup does not make the list

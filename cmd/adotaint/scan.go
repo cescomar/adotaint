@@ -15,6 +15,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/cescomar/adotaint/internal/config"
 	"github.com/cescomar/adotaint/internal/engine"
@@ -39,8 +40,8 @@ func runScan(args []string, stdout, stderr io.Writer) int {
 		if err != nil {
 			return err
 		}
-		if json.Unmarshal(data, &inventory) != nil || len(inventory) == 0 {
-			return errors.New("expected a nonempty JSON array of pipeline paths")
+		if !utf8.Valid(data) || json.Unmarshal(data, &inventory) != nil || len(inventory) == 0 {
+			return errors.New("expected a nonempty UTF-8 JSON array of pipeline paths")
 		}
 		return nil
 	})

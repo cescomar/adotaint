@@ -1181,7 +1181,9 @@ func (e *expander) variables(fr frame, n *yaml.Node, scope *Scope, conditional b
 				first := true
 				for _, en := range entries {
 					if en.Key.Value == "value" {
-						scope.set(&Variable{Name: name, File: cmp.Or(en.File, fr.file), Value: scalarOrNil(en.Value)}, conditional || !first || en.Cond != nil)
+						v := &Variable{Name: name, File: cmp.Or(en.File, fr.file), Value: scalarOrNil(en.Value)}
+						v.Exhaustive = first && !conditional && en.Cond != nil && supplies(item, "value", false)
+						scope.set(v, conditional || !first || en.Cond != nil)
 						first = false
 					}
 				}
@@ -1219,6 +1221,61 @@ func (e *expander) variables(fr frame, n *yaml.Node, scope *Scope, conditional b
 	default:
 		if !e.mapping(fr.file, n) { // an expression where definitions must be: never clean
 			scope.open = true
+		}
+	}
+	if !conditional {
+		scope.markExhaustive(n)
+	}
+}
+
+// markExhaustive proves presence, not a particular value. Keep the alternatives and their
+// Conditional flags intact. Only adjacent branches with direct literal definitions count.
+func (s *Scope) markExhaustive(n *yaml.Node) {
+	var seen map[string]int
+	arm := 0
+	for i := 0; i < len(n.Content); i++ {
+		var key, body *yaml.Node
+		if n.Kind == yaml.MappingNode {
+			key, body = n.Content[i], n.Content[i+1]
+			i++
+		} else if item := n.Content[i]; item.Kind == yaml.MappingNode && len(item.Content) == 2 {
+			key, body = item.Content[0], item.Content[1]
+		}
+		if key == nil || !strings.HasPrefix(key.Value, "${{") {
+			arm = 0
+			continue
+		}
+		c := conditionalKey.FindStringSubmatch(key.Value)
+		if c == nil || c[1] == "each" {
+			arm = 0
+			continue
+		}
+		if c[1] == "if" {
+			seen, arm = map[string]int{}, 1
+		} else if arm == 0 {
+			continue
+		} else {
+			arm++
+		}
+		for j := 0; j < len(body.Content); j++ {
+			var name string
+			switch body.Kind {
+			case yaml.MappingNode:
+				name = body.Content[j].Value
+				j++
+			case yaml.SequenceNode:
+				name, _ = yamlx.Scalar(firstValue(body.Content[j], "name"))
+			}
+			name = strings.ToLower(name)
+			if name != "" && seen[name] == arm-1 {
+				seen[name] = arm
+				if v := s.vars[name]; c[1] == "else" && v != nil {
+					v.Exhaustive = true
+				}
+			}
+		}
+		if c[1] == "else" {
+			arm = 0
 		}
 	}
 }
