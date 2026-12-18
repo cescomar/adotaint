@@ -48,6 +48,7 @@
         "Build.SourceBranchName",
         "Build.SourceVersionMessage"
       ],
+      "undefinedVariablesInCodeSinksComplete": true,
       "untrustedSinkFindings": 3,
       "untrustedCodeSinkFindings": 3,
       "repositories": [

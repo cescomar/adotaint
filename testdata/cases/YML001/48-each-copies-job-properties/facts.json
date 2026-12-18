@@ -42,6 +42,7 @@
       "undefinedVariablesInCodeSinks": [
         "Build.SourceBranchName"
       ],
+      "undefinedVariablesInCodeSinksComplete": true,
       "untrustedSinkFindings": 1,
       "untrustedCodeSinkFindings": 1,
       "repositories": []

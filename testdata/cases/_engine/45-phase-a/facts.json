@@ -91,6 +91,7 @@
       "undefinedVariablesInCodeSinks": [
         "Build.SourceBranchName"
       ],
+      "undefinedVariablesInCodeSinksComplete": true,
       "untrustedSinkFindings": 1,
       "untrustedCodeSinkFindings": 1,
       "repositories": []
@@ -177,6 +178,7 @@
         "d9"
       ],
       "undefinedVariablesInCodeSinks": [],
+      "undefinedVariablesInCodeSinksComplete": false,
       "untrustedSinkFindings": 0,
       "untrustedCodeSinkFindings": 0,
       "repositories": []
@@ -220,6 +222,7 @@
       "variablesInCodeSinks": [],
       "yamlVariables": [],
       "undefinedVariablesInCodeSinks": [],
+      "undefinedVariablesInCodeSinksComplete": true,
       "untrustedSinkFindings": 0,
       "untrustedCodeSinkFindings": 0,
       "repositories": []
@@ -252,6 +255,7 @@
       "variablesInCodeSinks": [],
       "yamlVariables": [],
       "undefinedVariablesInCodeSinks": [],
+      "undefinedVariablesInCodeSinksComplete": true,
       "untrustedSinkFindings": 1,
       "untrustedCodeSinkFindings": 0,
       "repositories": []
@@ -288,6 +292,7 @@
       "undefinedVariablesInCodeSinks": [
         "Build.SourceBranchName"
       ],
+      "undefinedVariablesInCodeSinksComplete": true,
       "untrustedSinkFindings": 1,
       "untrustedCodeSinkFindings": 1,
       "repositories": []
@@ -336,6 +341,7 @@
       "undefinedVariablesInCodeSinks": [
         "Build.SourceBranch"
       ],
+      "undefinedVariablesInCodeSinksComplete": false,
       "untrustedSinkFindings": 1,
       "untrustedCodeSinkFindings": 1,
       "repositories": []
@@ -366,6 +372,7 @@
       "variablesInCodeSinks": [],
       "yamlVariables": [],
       "undefinedVariablesInCodeSinks": [],
+      "undefinedVariablesInCodeSinksComplete": true,
       "untrustedSinkFindings": 0,
       "untrustedCodeSinkFindings": 0,
       "repositories": []
@@ -403,6 +410,7 @@
       "variablesInCodeSinks": [],
       "yamlVariables": [],
       "undefinedVariablesInCodeSinks": [],
+      "undefinedVariablesInCodeSinksComplete": true,
       "untrustedSinkFindings": 0,
       "untrustedCodeSinkFindings": 0,
       "repositories": []
@@ -447,6 +455,7 @@
       "undefinedVariablesInCodeSinks": [
         "Build.SourceVersionMessage"
       ],
+      "undefinedVariablesInCodeSinksComplete": false,
       "untrustedSinkFindings": 1,
       "untrustedCodeSinkFindings": 1,
       "repositories": []

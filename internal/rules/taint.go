@@ -94,10 +94,17 @@ var (
 	envRef = regexp.MustCompile(`(?i)\$\{?env:([A-Za-z_][A-Za-z0-9_]*)\}?|\$\{?([A-Za-z_][A-Za-z0-9_]*)\}?|%([A-Za-z_][A-Za-z0-9_]*)(?::[^%\r\n]*)?%|!([A-Za-z_][A-Za-z0-9_]*)(?::[^!\r\n]*)?!`)
 	// stepName is what the steps schema allows as a step name.
 	stepName = regexp.MustCompile(`^[-_A-Za-z0-9]+$`)
-	// predefinedEnv are prefixes of the agent's predefined variables: one that is not a source
-	// is a known value (an id, a path), not an unknown shell variable.
-	predefinedEnv = []string{"BUILD_", "SYSTEM_", "AGENT_", "PIPELINE_", "ENVIRONMENT_", "RESOURCES_", "TF_BUILD"}
+	// Namespaces shared by agent environment prefixes and dotted pipeline macros.
+	predefinedNamespaces = []string{"BUILD", "SYSTEM", "AGENT", "PIPELINE", "ENVIRONMENT", "RESOURCES"}
 )
+
+// IsPredefinedVariable matches the dotted namespaces excluded by adoscope PIP009.
+// Release and Common are excluded there, not treated as known shell environment values.
+func IsPredefinedVariable(name string) bool {
+	ns, _, dotted := strings.Cut(name, ".")
+	return dotted && (strings.EqualFold(ns, "Release") || strings.EqualFold(ns, "Common") ||
+		slices.ContainsFunc(predefinedNamespaces, func(p string) bool { return strings.EqualFold(ns, p) }))
+}
 
 // secretSource are sources the agent never exports to the environment unless mapped.
 var secretSource = map[string]bool{"system.accesstoken": true}
@@ -684,8 +691,9 @@ func envTaint(ctx *model.Context, env string, step *model.Step, src sources, rt 
 		delete(yamlOnly, strings.ToLower(v.Name))
 		t, exported = t.or(lookupTaint(v.Name, step, src, yamlOnly)), true
 	}
-	if !exported && !slices.ContainsFunc(predefinedEnv, func(p string) bool { return strings.HasPrefix(upper, p) }) {
-		t.dynamic = true
+	if !exported && !strings.HasPrefix(upper, "TF_BUILD") {
+		ns, _, prefixed := strings.Cut(upper, "_")
+		t.dynamic = t.dynamic || !prefixed || !slices.Contains(predefinedNamespaces, ns)
 	}
 	return t
 }

@@ -811,6 +811,7 @@ evolves with adoscope. Schema: `docs/schema/facts.schema.json`.
       "variablesInCodeSinks": [ "TargetSubscription" ],
       "yamlVariables": [ "BuildConfiguration" ],
       "undefinedVariablesInCodeSinks": [ "TargetSubscription" ],
+      "undefinedVariablesInCodeSinksComplete": false,
       "untrustedSinkFindings": 1,
       "untrustedCodeSinkFindings": 1,
       "repositories": [ { "alias": "templates", "type": "git", "name": "platform/templates", "refKind": "Branch" } ]
@@ -887,6 +888,17 @@ incomplete, never as "none".
   per-use evidence a consumer needs before calling a name settable at queue time. A name
   absent proves nothing (coverage gaps, open scopes, definitions only in some branches); a
   predefined name may be listed.
+- `undefinedVariablesInCodeSinksComplete` (additive, schema 1): a boolean emitted for each
+  entry point with the list above. True only when final facts coverage is `Evaluated` and
+  **no non-predefined runtime reference in a code sink** (direct or transitive) lacked a
+  visible YAML definition in an open scope. Completeness is for PIP009 candidates: ignore
+  `Build.`, `System.`, `Agent.`, `Pipeline.`, `Environment.`, `Resources.`, `Release.` and
+  `Common.` (case-insensitive, including the dot). This does not filter the lists themselves.
+  An open scope alone, an argv-only read or a compile-time lookup does not make the list
+  incomplete. False means keep the listed names but do not
+  infer absence. This flag does not change overall coverage or any rule. It describes the
+  list as defined above, not the effective precedence of queue, group or runtime values.
+  Older schema-1 files without the flag give no such guarantee.
 - `untrustedSinkFindings`: unsuppressed YML001 findings listing this entry point; `null` when
   YML001 is disabled (unknown, not zero). `untrustedCodeSinkFindings` (since v0.3.0): those
   whose sink a shell or interpreter parses in at least one inclusion context **of this entry
@@ -911,11 +923,13 @@ adotaint lacks them, and a reader then uses the pipeline-wide fields as before.
    (case-insensitive GUID) and `yamlFilename` (`\` → `/`, then one leading `/` removed) equals
    `entryPoint` (case-sensitive: Git paths are). A facts file that is not adotaint
    `PipelineFacts` schema 1, or two files for the same repository, is an error; facts are
-   never saved into an offline context. Definitions without facts change nothing; a check
-   that relies on facts says, with its coverage, how many YAML definitions had none.
+   never saved into an offline context. A check relying on facts reports missing matches.
 3. Consumers: PIP009 raises its finding to High when the queue-time variable is in
    `variablesInSinks` (positive evidence holds whatever the coverage; absence proves nothing
    unless the pipeline is `Evaluated`): the person queuing then chooses code that runs.
+   Where arbitrary queue-time variables are allowed, PIP009 also consumes
+   `undefinedVariablesInCodeSinks`. Incomplete lists retain positive evidence but cannot
+   prove a finding resolved.
    PIP010: untrusted input reaching scripts of a pipeline that deploys to production
    (`untrustedSinkFindings` > 0 + EnvironmentDeployments; findings suppressed in adotaint are
    not counted). AGT005: credentials persisted on self-hosted agents (`persistCredentials:

@@ -44,6 +44,7 @@
         "configuration"
       ],
       "undefinedVariablesInCodeSinks": [],
+      "undefinedVariablesInCodeSinksComplete": true,
       "untrustedSinkFindings": 0,
       "untrustedCodeSinkFindings": 0,
       "repositories": []
@@ -76,6 +77,7 @@
       "variablesInCodeSinks": [],
       "yamlVariables": [],
       "undefinedVariablesInCodeSinks": [],
+      "undefinedVariablesInCodeSinksComplete": false,
       "untrustedSinkFindings": 0,
       "untrustedCodeSinkFindings": 0,
       "repositories": []
@@ -117,6 +119,7 @@
         "Build.SourceBranchName",
         "Build.SourceVersionMessage"
       ],
+      "undefinedVariablesInCodeSinksComplete": false,
       "untrustedSinkFindings": 2,
       "untrustedCodeSinkFindings": 2,
       "repositories": []
@@ -149,6 +152,7 @@
       "variablesInCodeSinks": [],
       "yamlVariables": [],
       "undefinedVariablesInCodeSinks": [],
+      "undefinedVariablesInCodeSinksComplete": false,
       "untrustedSinkFindings": 0,
       "untrustedCodeSinkFindings": 0,
       "repositories": []
@@ -185,6 +189,7 @@
       ],
       "yamlVariables": [],
       "undefinedVariablesInCodeSinks": [],
+      "undefinedVariablesInCodeSinksComplete": false,
       "untrustedSinkFindings": 0,
       "untrustedCodeSinkFindings": 0,
       "repositories": []

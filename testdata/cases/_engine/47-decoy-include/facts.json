@@ -42,6 +42,7 @@
       "undefinedVariablesInCodeSinks": [
         "Build.SourceBranchName"
       ],
+      "undefinedVariablesInCodeSinksComplete": true,
       "untrustedSinkFindings": 1,
       "untrustedCodeSinkFindings": 1,
       "repositories": []
@@ -74,6 +75,7 @@
       "variablesInCodeSinks": [],
       "yamlVariables": [],
       "undefinedVariablesInCodeSinks": [],
+      "undefinedVariablesInCodeSinksComplete": false,
       "untrustedSinkFindings": 0,
       "untrustedCodeSinkFindings": 0,
       "repositories": []
@@ -104,6 +106,7 @@
       "variablesInCodeSinks": [],
       "yamlVariables": [],
       "undefinedVariablesInCodeSinks": [],
+      "undefinedVariablesInCodeSinksComplete": true,
       "untrustedSinkFindings": 0,
       "untrustedCodeSinkFindings": 0,
       "repositories": []

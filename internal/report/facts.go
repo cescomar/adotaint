@@ -50,10 +50,13 @@ type PipelineFacts struct {
 	// Names a code sink reads (directly or through YAML variables) that no YAML definition
 	// visible from the step gives, in a step that links no variable group: their value comes
 	// from the pipeline settings, queue time or the system.
-	UndefinedVariablesInCodeSinks []string         `json:"undefinedVariablesInCodeSinks"`
-	UntrustedSinkFindings         *int             `json:"untrustedSinkFindings"`     // null when YML001 is disabled
-	UntrustedCodeSinkFindings     *int             `json:"untrustedCodeSinkFindings"` // the same, in sinks a shell or interpreter parses
-	Repositories                  []RepositoryFact `json:"repositories"`
+	UndefinedVariablesInCodeSinks []string `json:"undefinedVariablesInCodeSinks"`
+	// A runtime name in an open scope may be supplied outside the YAML. Its absence
+	// from the list is not proof of a fix, even when the rules are fully evaluated.
+	UndefinedVariablesInCodeSinksComplete bool             `json:"undefinedVariablesInCodeSinksComplete"`
+	UntrustedSinkFindings                 *int             `json:"untrustedSinkFindings"`     // null when YML001 is disabled
+	UntrustedCodeSinkFindings             *int             `json:"untrustedCodeSinkFindings"` // the same, in sinks a shell or interpreter parses
+	Repositories                          []RepositoryFact `json:"repositories"`
 }
 
 // FactsCoverage is the entry point's coverage plus what the facts could not decide.
@@ -160,6 +163,7 @@ func pipelineFacts(ep engine.EntryPoint, ctx *model.Context, undecided []string)
 	gap := func(reason string) { p.Coverage.Reasons = append(p.Coverage.Reasons, reason) }
 	var all persistence
 	var byJob map[*model.Job]persistence
+	var openRead bool
 	if ctx != nil {
 		root := ctx.File.Root
 		p.Triggers = Triggers{CI: trigger(root, "trigger"), PR: trigger(root, "pr"), Schedules: "Absent"}
@@ -173,7 +177,7 @@ func pipelineFacts(ep engine.EntryPoint, ctx *model.Context, undecided []string)
 				p.Triggers.Schedules = "Unknown" // null, an expression or another shape
 			}
 		}
-		all, byJob, p.VariablesInSinks, p.VariablesInCodeSinks, p.UndefinedVariablesInCodeSinks = steps(ctx, gap)
+		all, byJob, openRead = p.steps(ctx, gap)
 		for _, s := range ctx.Environments {
 			if name, ok := environmentName(s.Value); ok {
 				p.Environments = append(p.Environments, EnvironmentFact{Name: name, File: s.File.Path, Line: s.Key.Line})
@@ -191,7 +195,8 @@ func pipelineFacts(ep engine.EntryPoint, ctx *model.Context, undecided []string)
 	if p.Coverage.Status == engine.CoverageEvaluated && len(p.Coverage.Reasons) > 0 {
 		p.Coverage.Status = engine.CoveragePartial
 	}
-	if ctx != nil { // false needs the final coverage: any gap above makes the entry point Partial
+	if ctx != nil { // use final coverage: any gap above makes the entry point Partial
+		p.UndefinedVariablesInCodeSinksComplete = p.Coverage.Status == engine.CoverageEvaluated && !openRead
 		p.PersistCredentials = all.value(p.Coverage.Status)
 		for _, j := range ctx.Jobs {
 			for _, s := range j.Pools {
@@ -255,7 +260,7 @@ func mergePersist(a, b *bool) *bool {
 // steps reads the checkouts and sinks of every step reached from the entry point: whether
 // credentials persist in the entry point and in each job, and the variables in every sink
 // and in sinks a shell or interpreter parses.
-func steps(ctx *model.Context, gap func(string)) (all persistence, byJob map[*model.Job]persistence, names, code, undefined []string) {
+func (p *PipelineFacts) steps(ctx *model.Context, gap func(string)) (all persistence, byJob map[*model.Job]persistence, openRead bool) {
 	byJob = map[*model.Job]persistence{}
 	for _, s := range ctx.Steps {
 		if rules.ChecksOut(s) {
@@ -275,14 +280,15 @@ func steps(ctx *model.Context, gap func(string)) (all persistence, byJob map[*mo
 		for _, reason := range unknowns {
 			gap(reason)
 		}
-		inCode, undefinedHere := closure(codeRefs, s.Scope, gap)
-		code = append(code, inCode...)
-		undefined = append(undefined, undefinedHere...)
-		names = append(names, inCode...)
-		inArgv, _ := closure(argvRefs, s.Scope, gap)
-		names = append(names, inArgv...)
+		inCode, undefined, open := closure(codeRefs, s.Scope, gap)
+		openRead = openRead || open
+		p.VariablesInCodeSinks = append(p.VariablesInCodeSinks, inCode...)
+		p.UndefinedVariablesInCodeSinks = append(p.UndefinedVariablesInCodeSinks, undefined...)
+		p.VariablesInSinks = append(p.VariablesInSinks, inCode...)
+		inArgv, _, _ := closure(argvRefs, s.Scope, gap)
+		p.VariablesInSinks = append(p.VariablesInSinks, inArgv...)
 	}
-	return all, byJob, names, code, undefined
+	return all, byJob, openRead
 }
 
 // closure adds the variables that referenced variables reference, as the agent expands them
@@ -290,8 +296,9 @@ func steps(ctx *model.Context, gap func(string)) (all persistence, byJob map[*mo
 // conditionally defined variable may have. Cycles stop. An unvisited variable still to expand
 // after maxVariableHops is a gap (PropagationDepth); an expression that cannot be followed is
 // DynamicValue: never a complete list. undefined are the runtime references no YAML
-// definition at all gives, in a scope whose names are all known (model.Scope.Open).
-func closure(names []string, scope *model.Scope, gap func(string)) (out, undefined []string) {
+// definition at all gives in a closed scope. openRead records a non-predefined read
+// without a visible definition in an open scope (PIP009).
+func closure(names []string, scope *model.Scope, gap func(string)) (out, undefined []string, openRead bool) {
 	out = slices.Clone(names)
 	frontier := make([]rules.Reference, len(names))
 	for i, n := range names {
@@ -307,8 +314,12 @@ func closure(names []string, scope *model.Scope, gap func(string)) (out, undefin
 			}
 			v := lookup.Lookup(r.Name)
 			if v == nil {
-				if r.Scope == nil && !scope.Open() {
-					undefined = append(undefined, r.Name)
+				if r.Scope == nil {
+					if scope.Open() {
+						openRead = openRead || !rules.IsPredefinedVariable(r.Name)
+					} else {
+						undefined = append(undefined, r.Name)
+					}
 				}
 				continue
 			}
@@ -332,7 +343,7 @@ func closure(names []string, scope *model.Scope, gap func(string)) (out, undefin
 		}
 		frontier = next
 	}
-	return out, undefined
+	return out, undefined, openRead
 }
 
 func trigger(root *yaml.Node, key string) string {

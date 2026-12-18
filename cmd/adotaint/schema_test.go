@@ -15,7 +15,7 @@ import (
 // The published schemas are checked against real output: every golden case validates its
 // report against docs/schema/report.schema.json and its facts against facts.schema.json. The
 // validator supports the keywords the schemas use: type, enum, properties, required,
-// additionalProperties: false, items, $ref (local), anyOf, pattern.
+// additionalProperties: false, items, $ref (local), anyOf, dependentSchemas, pattern.
 
 var (
 	schemaMu sync.Mutex
@@ -96,10 +96,13 @@ func validate(root, s map[string]any, v any, at string) error {
 	if anyOf, ok := s["anyOf"].([]any); ok {
 		for _, alt := range anyOf {
 			if validate(root, alt.(map[string]any), v, at) == nil {
-				return nil
+				anyOf = nil
+				break
 			}
 		}
-		return fmt.Errorf("%s: matches no alternative", at)
+		if anyOf != nil {
+			return fmt.Errorf("%s: matches no alternative", at)
+		}
 	}
 	if enum, ok := s["enum"].([]any); ok && !slices.Contains(enum, v) {
 		return fmt.Errorf("%s: %v not in %v", at, v, enum)
@@ -115,6 +118,14 @@ func validate(root, s map[string]any, v any, at string) error {
 	}
 	switch v := v.(type) {
 	case map[string]any:
+		deps, _ := s["dependentSchemas"].(map[string]any)
+		for k, sub := range deps {
+			if _, present := v[k]; present {
+				if err := validate(root, sub.(map[string]any), v, at); err != nil {
+					return err
+				}
+			}
+		}
 		props, _ := s["properties"].(map[string]any)
 		required, _ := s["required"].([]any)
 		for _, r := range required {

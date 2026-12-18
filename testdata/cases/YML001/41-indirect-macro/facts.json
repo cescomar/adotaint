@@ -47,6 +47,7 @@
         "Build.BuildId",
         "Build.SourceBranchName"
       ],
+      "undefinedVariablesInCodeSinksComplete": false,
       "untrustedSinkFindings": 3,
       "untrustedCodeSinkFindings": 3,
       "repositories": []

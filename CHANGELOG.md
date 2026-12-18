@@ -5,6 +5,12 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Facts include `undefinedVariablesInCodeSinksComplete` per pipeline (still schema 1).
+  A variable group, matrix or computed variable name can hide the source of a script input
+  even when the scan is fully evaluated. Known names are kept; rule coverage is unchanged.
+
 ### Fixed
 
 - When two pipelines use the same template arguments differently, the facts count a code

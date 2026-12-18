@@ -121,6 +121,7 @@
       "undefinedVariablesInCodeSinks": [
         "fromSettings"
       ],
+      "undefinedVariablesInCodeSinksComplete": false,
       "untrustedSinkFindings": 0,
       "untrustedCodeSinkFindings": 0,
       "repositories": []
@@ -157,6 +158,7 @@
       ],
       "yamlVariables": [],
       "undefinedVariablesInCodeSinks": [],
+      "undefinedVariablesInCodeSinksComplete": false,
       "untrustedSinkFindings": 0,
       "untrustedCodeSinkFindings": 0,
       "repositories": []
@@ -193,6 +195,7 @@
       ],
       "yamlVariables": [],
       "undefinedVariablesInCodeSinks": [],
+      "undefinedVariablesInCodeSinksComplete": false,
       "untrustedSinkFindings": 0,
       "untrustedCodeSinkFindings": 0,
       "repositories": []

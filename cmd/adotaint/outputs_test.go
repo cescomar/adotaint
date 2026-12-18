@@ -73,6 +73,55 @@ func TestBaselineEndToEnd(t *testing.T) {
 	}
 }
 
+func TestUndefinedCodeVariablesCompleteness(t *testing.T) {
+	const use = "steps:\n- bash: echo $(Target)\n"
+	for _, tc := range []struct {
+		name, yaml string
+		complete   bool
+		undefined  []string
+		exit       int
+	}{
+		{"closed", use, true, []string{"Target"}, 0},
+		{"group", "variables:\n- group: shared\n" + use, false, nil, 0},
+		{"group with predefined names", "variables:\n- group: shared\nsteps:\n- bash: echo $(Build.BuildId) $(system.DefinitionId) $(Agent.Name) $(Pipeline.Workspace) $(Environment.Id) $(Resources.X) $(Release.X) $(Common.X)\n", true, nil, 0},
+		{"group with mixed names", "variables:\n- group: shared\nsteps:\n- bash: echo $(Build.BuildId) $(Target)\n", false, nil, 0},
+		{"group with lookalike", "variables:\n- group: shared\nsteps:\n- bash: echo $(BuildTarget)\n", false, nil, 0},
+		{"matrix", "jobs:\n- job: build\n  strategy:\n    matrix:\n      linux: {Target: dev}\n  steps:\n  - bash: echo $(Target)\n", false, nil, 0},
+		{"unread template", "variables:\n- template: missing.yml\n" + use, false, nil, 2},
+		{"computed name", "parameters:\n- name: key\n  type: string\n  default: Target\nvariables:\n- name: ${{ parameters.key }}\n  value: safe\n" + use, false, nil, 0},
+		{"transitive", "variables:\n- group: shared\n- name: Target\n  value: $(Indirect)\n" + use, false, nil, 0},
+		{"known name", "variables:\n- group: shared\n- name: Target\n  value: safe\n" + use, true, nil, 0},
+		{"argv only", "variables:\n- group: shared\nsteps:\n- task: PythonScript@0\n  inputs:\n    scriptPath: demo.py\n    arguments: $(Target)\n", true, nil, 0},
+		{"mixed jobs", "jobs:\n- job: first\n  variables:\n  - group: shared\n  steps:\n  - bash: echo $(Target)\n- job: second\n  steps:\n  - bash: echo $(Known)\n", false, []string{"Known"}, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := t.TempDir()
+			writeFile(t, filepath.Join(root, "main.yml"), tc.yaml)
+			path := filepath.Join(root, "facts.json")
+			code, _, stderr := scanJSON(t, "--root", root, "--facts", path, "main.yml")
+			if code != tc.exit {
+				t.Fatalf("exit %d, want %d: %s", code, tc.exit, stderr)
+			}
+			data, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			validateAgainst(t, "facts", data)
+			var got report.Facts
+			if err := json.Unmarshal(data, &got); err != nil {
+				t.Fatal(err)
+			}
+			p := got.Pipelines[0]
+			if p.UndefinedVariablesInCodeSinksComplete != tc.complete || !slices.Equal(p.UndefinedVariablesInCodeSinks, tc.undefined) {
+				t.Errorf("undefined variables %v, complete %v; want %v, %v", p.UndefinedVariablesInCodeSinks, p.UndefinedVariablesInCodeSinksComplete, tc.undefined, tc.complete)
+			}
+			if tc.exit == 0 && p.Coverage.Status != "Evaluated" {
+				t.Errorf("list uncertainty changed overall facts coverage: %+v", p.Coverage)
+			}
+		})
+	}
+}
+
 func TestSharedArgumentsFactsAndBaseline(t *testing.T) {
 	root, dir := t.TempDir(), t.TempDir()
 	writeFile(t, filepath.Join(root, "shared.yml"), `parameters:

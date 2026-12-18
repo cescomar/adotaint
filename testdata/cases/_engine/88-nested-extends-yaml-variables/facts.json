@@ -40,6 +40,7 @@
         "v2"
       ],
       "undefinedVariablesInCodeSinks": [],
+      "undefinedVariablesInCodeSinksComplete": true,
       "untrustedSinkFindings": 0,
       "untrustedCodeSinkFindings": 0,
       "repositories": []
