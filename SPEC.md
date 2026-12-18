@@ -121,10 +121,11 @@ SPEC.md README.md CHANGELOG.md SECURITY.md LICENSE (MIT)
 ## 4. Command line
 
 ```
-adotaint scan [--root DIR] [ENTRY ...]
+adotaint scan [--root DIR] [ENTRY ... | --entry-points FILE]
              [--config FILE] [--format console|json|sarif] [--output FILE]
              [--sarif FILE] [--json FILE] [--facts FILE]
              [--baseline FILE] [--baseline-out FILE] [--repository ALIAS=DIR ...]
+             [--repository-revision ALIAS=SHA ...]
              [--fail-on Critical|High|Medium|Low|Info|None] [--allow-incomplete-coverage]
              [--repository-id ID] [--project-id ID] [--revision SHA]
 adotaint rules            # list rules with severity and parameters
@@ -147,6 +148,10 @@ adotaint version
   when a resource repository triggers the run it may be self's folder at another commit. A
   checkout that is not proven to be theirs takes no default: pass the flags for it. They are recorded,
   never trusted for anything but labeling.
+- `--repository-revision ALIAS=SHA` labels one checkout in `--facts` (§9). It requires a
+  `--repository` mapping of that exact alias and a 40-hex-digit commit id. Missing mapping,
+  missing `--facts`, duplicate alias or malformed SHA: exit 3. No revision is inferred from
+  a resource declaration, the scanned repository or an agent environment for a mapped alias.
 
 ### Exit codes (same contract as `adoscope.ps1`)
 
@@ -201,9 +206,16 @@ already established before a limit stops a branch are kept.
 
 ### 5.3 Entry points
 
-An entry point is a pipeline definition file, as opposed to a template. Sources, in order:
-1. `ENTRY` arguments, or `entryPoints` in the config file: used as given; a missing or
-   rejected one is a terminating error (exit 3) — the caller asked for it.
+An entry point is a pipeline definition file; it may **also** be a template. Sources, in order:
+1. `ENTRY` arguments or `--entry-points FILE`, otherwise `entryPoints` in the config file.
+   The inventory is a nonempty UTF-8 JSON array of repository-relative paths for this
+   `--root`, for example `["first.yml","pipelines/second.yml"]`. It is read only when named
+   by the caller. Repeating the flag, mixing it with positional paths, an empty or malformed
+   inventory, or a missing or rejected path is a terminating error (exit 3), never a fallback
+   to discovery. As for positional paths, the CLI list takes precedence over config, paths
+   are cleaned and deduplicated and **every distinct definition is modeled on its own**,
+   even when included elsewhere with different parameters. The caller supplies the complete
+   list: a scan cannot detect omissions in an inventory.
 2. Otherwise, **discovery**: every `*.yml` / `*.yaml` under the root (skipping `.git`, and
    directories in `discovery.exclude`, default `node_modules`, `vendor`) whose top-level node
    is a mapping with at least one of `trigger`, `pr`, `schedules`, `resources`, `stages`,
@@ -233,8 +245,9 @@ An entry point is a pipeline definition file, as opposed to a template. Sources,
 The report records the entry point list and how it was obtained (`Explicit` or
 `Discovered`). Discovery is a heuristic: a template only used by other repositories is
 analyzed as if it were an entry point, with its compile-time parameters treated as
-unknown (§6.3). A gate that must not depend on it (a pull request check) names its entry
-points explicitly, from configuration the pull request cannot change (README).
+unknown (§6.3). Conversely a definition that is also included as a template can disappear
+as an independent entry point. A gate names all definition paths explicitly from a trusted
+inventory or configuration the pull request cannot change (README).
 
 ## 6. Pipeline model
 
@@ -601,7 +614,9 @@ up to three locations as `file:line (Reason)`, then a count.
   `${{ variables[...] }}` of them is not a finding. And `Build.BuildNumber` when the entry
   file's `name:` (run number format) contains the `$(SourceBranchName)` token, a macro that
   reaches a source, or `${{ variables.X }}` whose text holds either; any other expression
-  (`${{ parameters.x }}`, a function) makes a read of `Build.BuildNumber` `DynamicValue`. The
+  (`${{ parameters.x }}`, a function) makes a read of `Build.BuildNumber` `DynamicValue`,
+  including a later sink reached via `BUILD_BUILDNUMBER` and `task.setvariable` in the same
+  job. An unconditional `env:` mapping hides the automatic export. The
   run number forbids `" / \ : < > ' | ? @ *` only, so `$ ( ) ; & \`` survive; it is not
   available in templates. `runID` and `runName` are not sources.
   Numeric and SHA values (`System.PullRequest.PullRequestId`, `Build.SourceVersion`) are safe.
@@ -714,6 +729,11 @@ up to three locations as `file:line (Reason)`, then a count.
   `iex`/`Invoke-Expression`; `iex` of `DownloadString` or of a web request;
   `sh -c "$(curl …)"` and `bash <(curl …)`.
 - Not a finding: a download to a file, a pipe into a data tool (`jq`, `tar`, `sha256sum`).
+  For an apparent pipe, exclude simple literal input redirection to `/dev/null` on fd 0
+  (`bash < /dev/null`) and `curl -o file URL | bash` (also `--output`, one HTTP(S) URL,
+  optional leading `-fsSL` flags). `-o -`, multiple URLs and redirections on other file
+  descriptors do not establish this exclusion. This is not shell or filesystem evaluation;
+  more complex options, quoting, substitutions and redirects may still be reported.
   Matching is textual: a commented line is still a finding (suppress it).
 - Sinks the rule cannot decide (§6.5), and a whole script given by an unbound parameter or
   another expression, are reason codes (`DynamicValue`).
@@ -795,10 +815,11 @@ evolves with adoscope. Schema: `docs/schema/facts.schema.json`.
   "tool": "adotaint",
   "kind": "PipelineFacts",
   "schemaVersion": 1,
-  "version": "v0.6.0",
+  "version": "dev",
   "generatedAt": "2027-01-15T10:00:00Z",
   "repository": { "provider": "TfsGit", "projectId": "<guid|null>", "repositoryId": "<guid|null>", "revision": "<sha|null>" },
-  "entryPointSource": "Discovered",
+  "mappedRepositories": [ { "alias": "templates", "revision": null } ],
+  "entryPointSource": "Explicit",
   "pipelines": [
     {
       "entryPoint": "pipelines/release.yml",
@@ -830,6 +851,13 @@ coverage. A
 pipeline whose coverage is not `Evaluated` may miss facts: consumers treat its lists as
 incomplete, never as "none".
 
+- `mappedRepositories` (optional, schema 1) lists **all** `--repository` aliases sorted by
+  alias, not just repositories declared in the YAML or used by one pipeline. Each revision is
+  the `--repository-revision` label or `null` if unknown. Omitted without mappings and in
+  older files. Missing metadata is not evidence that no templates were used. Like
+  `repository.revision` on the root, a label neither authenticates the producer nor proves
+  checkout contents, freshness or correspondence to a definition's ref. No paths to local
+  checkouts are emitted.
 - `triggers` come from the entry file only (triggers are not allowed in templates). Each of
   `ci` (`trigger:`), `pr` (`pr:`) is `Declared` (a list or mapping of branches or paths),
   `None` (`trigger: none` / `pr: none`), `Default` (key absent: the default applies, all
@@ -876,6 +904,16 @@ incomplete, never as "none".
   documents that a variable in the YAML `variables:` block cannot be overridden at queue
   time. Stage, job and conditional definitions are not listed (other jobs or branches still
   read the queue-time value), nor variable groups.
+- `yamlBoundVariablesInCodeSinks` (optional, schema 1): names in `variablesInCodeSinks`
+  for which **every** direct and transitive read has an unconditional definition visible
+  in its own YAML scope (pipeline, stage or job). A conditional assignment with an
+  unconditional fallback still qualifies; one without it does not. References in values
+  are resolved as above, at the job for runtime reads and at declaration for compile-time
+  reads. Compare names case-insensitively across jobs, retaining the spellings used. If
+  job A defines `Target` and job B reads `$(target)` with no definition, neither spelling
+  is bound everywhere. Emitted only on `Evaluated` coverage and only when nonempty.
+  It establishes YAML coverage of the name, not the value of the variable at execution:
+  referenced names are classified separately, and runtime writes may still change values.
 - `undefinedVariablesInCodeSinks` (since v0.6.0): the `variablesInCodeSinks` read at runtime
   (directly, or through the YAML variables they reference) that no YAML definition visible
   from the reading step gives, in any branch, while every scope visible from the step has
@@ -924,12 +962,17 @@ adotaint lacks them, and a reader then uses the pipeline-wide fields as before.
    `entryPoint` (case-sensitive: Git paths are). A facts file that is not adotaint
    `PipelineFacts` schema 1, or two files for the same repository, is an error; facts are
    never saved into an offline context. A check relying on facts reports missing matches.
-3. Consumers: PIP009 raises its finding to High when the queue-time variable is in
-   `variablesInSinks` (positive evidence holds whatever the coverage; absence proves nothing
-   unless the pipeline is `Evaluated`): the person queuing then chooses code that runs.
-   Where arbitrary queue-time variables are allowed, PIP009 also consumes
-   `undefinedVariablesInCodeSinks`. Incomplete lists retain positive evidence but cannot
-   prove a finding resolved.
+3. PIP009 consumer contract: `undefinedVariablesInCodeSinks` supplies positive evidence of
+   a **possible external** runtime input, not proof that a queue-time override will run.
+   `task.setvariable` is a possible write, not proof that a prior value was replaced.
+   `yamlBoundVariablesInCodeSinks` supplies the opposite evidence for a name on an
+   `Evaluated` pipeline. Other code-sink names (for example a conditional definition
+   with no fallback or a group of unknown contents) are **unknown**, not proven
+   queue-controlled or safe. On older files, including v0.8.0, use the existing evidence
+   of `undefinedVariablesInCodeSinks` and pipeline-level `yamlVariables` where available;
+   a name match alone is insufficient. Neither an unknown name nor an incomplete list
+   proves a finding resolved. These are consumption requirements, not a guarantee that
+   an installed adoscope already implements this distinction.
    PIP010: untrusted input reaching scripts of a pipeline that deploys to production
    (`untrustedSinkFindings` > 0 + EnvironmentDeployments; findings suppressed in adotaint are
    not counted). AGT005: credentials persisted on self-hosted agents (`persistCredentials:
@@ -1071,9 +1114,13 @@ One rule per rule id, one result per finding, `partialFingerprints["adotaint/v1"
 `uriBaseId: "%SRCROOT%"`, `region.startLine/startColumn` with `columnKind:
 "utf16CodeUnits"` on the run, `baselineState` (`new`/`unchanged`) with a baseline, a
 suppressed finding as `suppressions: [{kind: external, status: accepted, justification}]`,
-`security-severity` and level from the effective severity (same mapping as adoscope:
-Critical 9.5, High 8.0, Medium 5.5, Low 3.0, Info 1.0; High and above `error`, Medium
-`warning`, else `note`), disabled rules with `enabled: false`, coverage gaps (rules and entry
+each result's `properties["security-severity"]` and `level` from that finding's severity
+(Critical 9.5, High 8.0, Medium 5.5, Low 3.0, Info 1.0; High and above `error`, Medium
+`warning`, else `note`). Descriptors use the common score and level of their results, or
+the configured severity if there are no results. A rule with mixed severities keeps its
+configured default level and **omits** the descriptor score: viewers reading only rule
+properties may not show a security score. Rule ids and fingerprints do not change.
+Disabled rules have `enabled: false`, coverage gaps (rules and entry
 points not Evaluated) as warning notifications whose messages are reason codes and paths
 only, a rule in Error as an error notification with `executionSuccessful: false`. Must be
 accepted by GitHub code scanning and by GitHub Advanced Security for Azure DevOps

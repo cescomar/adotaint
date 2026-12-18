@@ -43,6 +43,9 @@
       "yamlVariables": [
         "configuration"
       ],
+      "yamlBoundVariablesInCodeSinks": [
+        "configuration"
+      ],
       "undefinedVariablesInCodeSinks": [],
       "undefinedVariablesInCodeSinksComplete": true,
       "untrustedSinkFindings": 0,

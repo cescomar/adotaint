@@ -34,6 +34,13 @@ var downloadRun = []struct {
 	{regexp.MustCompile(`(?i)\b((?:ba|z|da|k)?sh)\s+(?:-c\s+["']?\$\(|(?:-\S+\s+)*<\()\s*(?:curl|wget)\b`), false},
 }
 
+// Only exclude simple literal commands. In particular, -o - writes to stdout, more URLs
+// may have their own destinations, and quoted '<' or a different fd need not redirect stdin.
+var (
+	curlToFile = regexp.MustCompile(`^curl[ \t]+(?:-[fsSL]+[ \t]+)*(?:-o[ \t]+|--output(?:=|[ \t]+))([A-Za-z0-9_./-]+)[ \t]+https?://[A-Za-z0-9_./:%?=~-]+[ \t]*\|`)
+	nullInput  = regexp.MustCompile(`^(?:[ \t]+-[a-zA-Z]+)*[ \t]+0?<[ \t]*/dev/null[ \t]*(?:$|[;|&#])`)
+)
+
 // redirection is a word the shell consumes before starting the interpreter (2>/dev/null, <in).
 var redirection = regexp.MustCompile(`^[0-9]*(?:[<>]|&>)`)
 
@@ -180,7 +187,10 @@ func testYML008(run *model.Run, _ map[string]any) Output {
 						for i, m := range d.re.FindAllStringSubmatchIndex(text, -1) {
 							if d.stdin {
 								rest, _, _ := strings.Cut(text[m[1]:], "\n")
-								if !stdinCode(text[m[2]:m[3]], rest) {
+								if !stdinCode(text[m[2]:m[3]], rest) || nullInput.MatchString(rest) {
+									continue
+								}
+								if dest := curlToFile.FindStringSubmatch(text[m[0]:m[2]]); dest != nil && dest[1] != "-" && !strings.HasPrefix(dest[1], "/dev/") && !strings.HasPrefix(dest[1], "/proc/") {
 									continue
 								}
 							}

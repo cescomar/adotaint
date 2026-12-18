@@ -24,8 +24,9 @@ var version = "dev"
 const usage = `adotaint: offline static security analyzer for Azure Pipelines YAML
 
 Usage:
-  adotaint scan [--root DIR] [ENTRY ...] [--config FILE] [--format console|json|sarif] [--output FILE]
-                [--json FILE] [--sarif FILE] [--baseline FILE] [--baseline-out FILE]
+  adotaint scan [--root DIR] [ENTRY ... | --entry-points FILE] [--config FILE] [--format console|json|sarif] [--output FILE]
+                [--json FILE] [--sarif FILE] [--facts FILE] [--baseline FILE] [--baseline-out FILE]
+                [--repository ALIAS=DIR ...] [--repository-revision ALIAS=SHA ...]
                 [--fail-on SEVERITY] [--allow-incomplete-coverage]
                 [--repository-id ID] [--project-id ID] [--revision SHA]
   adotaint rules [--format text|json|markdown] [--config FILE]

@@ -60,6 +60,9 @@
       "yamlVariables": [
         "target"
       ],
+      "yamlBoundVariablesInCodeSinks": [
+        "target"
+      ],
       "undefinedVariablesInCodeSinks": [
         "Build.SourceBranchName",
         "Deploy.Env",
@@ -130,6 +133,11 @@
         "c"
       ],
       "yamlVariables": [
+        "a",
+        "b",
+        "c"
+      ],
+      "yamlBoundVariablesInCodeSinks": [
         "a",
         "b",
         "c"

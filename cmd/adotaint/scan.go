@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -23,12 +24,26 @@ import (
 	"github.com/cescomar/adotaint/internal/source"
 )
 
-const scanUsage = "Usage: adotaint scan [--root DIR] [ENTRY ...] [--config FILE] [--format console|json|sarif] [--output FILE] [--json FILE] [--sarif FILE] [--facts FILE] [--baseline FILE] [--baseline-out FILE] [--repository ALIAS=DIR ...] [--fail-on SEVERITY] [--allow-incomplete-coverage] [--repository-id ID] [--project-id ID] [--revision SHA]"
+const scanUsage = "Usage: adotaint scan [--root DIR] [ENTRY ... | --entry-points FILE] [--config FILE] [--format console|json|sarif] [--output FILE] [--json FILE] [--sarif FILE] [--facts FILE] [--baseline FILE] [--baseline-out FILE] [--repository ALIAS=DIR ...] [--repository-revision ALIAS=SHA ...] [--fail-on SEVERITY] [--allow-incomplete-coverage] [--repository-id ID] [--project-id ID] [--revision SHA]"
 
 func runScan(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("scan", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	root := fs.String("root", ".", "repository checkout to scan")
+	var inventory []string
+	fs.Func("entry-points", "file containing a nonempty JSON array of pipeline paths relative to --root", func(path string) error {
+		if inventory != nil {
+			return errors.New("only one entry point inventory is allowed")
+		}
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		if json.Unmarshal(data, &inventory) != nil || len(inventory) == 0 {
+			return errors.New("expected a nonempty JSON array of pipeline paths")
+		}
+		return nil
+	})
 	configPath := fs.String("config", "", "config file (never read from the scanned tree unless named here)")
 	format := fs.String("format", "console", "report format on stdout (or --output): console, json or sarif")
 	outputPath := fs.String("output", "", "write the --format report to this file instead of stdout")
@@ -39,6 +54,18 @@ func runScan(args []string, stdout, stderr io.Writer) int {
 	factsPath := fs.String("facts", "", "write the pipeline facts file for adoscope")
 	repos := repositoryFlag{}
 	fs.Var(repos, "repository", "ALIAS=DIR: read templates referenced as path@ALIAS from the checkout in DIR (repeatable)")
+	revisions := map[string]string{}
+	fs.Func("repository-revision", "ALIAS=SHA: label a mapped checkout in --facts (repeatable)", func(value string) error {
+		alias, sha, _ := strings.Cut(value, "=")
+		if !aliasPattern.MatchString(alias) || !validSHA(sha) {
+			return errors.New("expected ALIAS=SHA (40 hex digits)")
+		}
+		if revisions[alias] != "" {
+			return fmt.Errorf("alias %s given twice", alias)
+		}
+		revisions[alias] = sha
+		return nil
+	})
 	failOn := fs.String("fail-on", "High", "lowest severity that fails the run: Critical, High, Medium, Low, Info or None")
 	allowIncomplete := fs.Bool("allow-incomplete-coverage", false, "do not exit 2 when a rule is Partial, NotEvaluated or Error")
 	repositoryID := fs.String("repository-id", "", "Azure Repos repository id (label for reports)")
@@ -97,8 +124,18 @@ func runScan(args []string, stdout, stderr io.Writer) int {
 			return fail(stderr, "adotaint scan: baseline %q: %s", *baselinePath, err)
 		}
 	}
-	if len(entries) == 0 {
+	if inventory != nil {
+		if len(entries) != 0 {
+			return fail(stderr, "adotaint scan: --entry-points and positional entry points are mutually exclusive")
+		}
+		entries = inventory
+	} else if len(entries) == 0 {
 		entries = cfg.EntryPoints
+	}
+	for alias := range revisions {
+		if repos[alias] == "" || *factsPath == "" {
+			return fail(stderr, "adotaint scan: --repository-revision requires --facts and a --repository mapping for %s", alias)
+		}
 	}
 
 	src, err := source.Open(*root, cfg.Limits.BytesPerFile, cfg.Limits.TotalBytes)
@@ -180,7 +217,9 @@ func runScan(args []string, stdout, stderr io.Writer) int {
 		{*jsonPath, report.WriteJSON},
 		{*sarifPath, report.WriteSARIF},
 		{*baselineOut, func(w io.Writer, r report.Report) error { return report.WriteBaseline(w, report.NewBaseline(r)) }},
-		{*factsPath, func(w io.Writer, r report.Report) error { return report.WriteFacts(w, report.NewFacts(run, r)) }},
+		{*factsPath, func(w io.Writer, r report.Report) error {
+			return report.WriteFacts(w, report.NewFacts(run, r, revisions))
+		}},
 		{*outputPath, writeFormat},
 	}
 	for _, o := range outputs {
@@ -316,10 +355,14 @@ func samePath(a, b string) bool {
 	return a == b
 }
 
+func validSHA(sha string) bool {
+	return len(sha) == 40 && strings.Trim(strings.ToLower(sha), "0123456789abcdef") == ""
+}
+
 // checkedOut reports whether root's Git HEAD is detached at commit sha (40 hex digits). Only
 // the first bytes of .git/HEAD are read; a branch HEAD, a worktree or no Git is never a match.
 func checkedOut(root, sha string) bool {
-	if len(sha) != 40 || strings.Trim(strings.ToLower(sha), "0123456789abcdef") != "" {
+	if !validSHA(sha) {
 		return false
 	}
 	f, err := os.Open(filepath.Join(root, ".git", "HEAD"))

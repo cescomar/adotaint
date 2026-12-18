@@ -56,7 +56,7 @@ type sarifRuleLevel struct {
 
 type sarifRuleProps struct {
 	Tags             []string `json:"tags"`
-	SecuritySeverity string   `json:"security-severity"`
+	SecuritySeverity string   `json:"security-severity,omitempty"`
 }
 
 type sarifInvocation struct {
@@ -81,6 +81,7 @@ type sarifResult struct {
 	Message             sarifText          `json:"message"`
 	Locations           []sarifLocation    `json:"locations"`
 	PartialFingerprints map[string]string  `json:"partialFingerprints"`
+	Properties          map[string]string  `json:"properties"`
 	Suppressions        []sarifSuppression `json:"suppressions,omitempty"`
 	BaselineState       string             `json:"baselineState,omitempty"`
 }
@@ -121,20 +122,38 @@ func WriteSARIF(w io.Writer, r Report) error {
 	index := map[string]int{}
 	inv := sarifInvocation{ExecutionSuccessful: true, Notifications: []sarifNotification{}}
 	norm := normalized(r)
+	// A descriptor can advertise a score only if it applies to every result. Keep rule
+	// identities stable when argv and shell findings of the same rule have different scores.
+	shared := map[string]rules.Severity{}
+	for _, f := range norm.Findings {
+		if prev, ok := shared[f.RuleID]; ok && prev != f.Severity {
+			shared[f.RuleID] = 0
+		} else {
+			shared[f.RuleID] = f.Severity
+		}
+	}
 	for _, entry := range norm.Rules {
 		meta, ok := rules.Lookup(entry.ID)
 		if !ok {
 			return fmt.Errorf("rule %s is not in the catalog", entry.ID)
 		}
 		index[entry.ID] = len(driver.Rules)
+		severity, ok := shared[entry.ID]
+		if !ok {
+			severity = entry.Severity
+		}
+		defaultLevel := level(entry.Severity)
+		if severity != 0 {
+			defaultLevel = level(severity)
+		}
 		driver.Rules = append(driver.Rules, sarifRule{
 			ID:                   meta.ID,
 			Name:                 pascal(meta.Title),
 			ShortDescription:     sarifText{meta.Title},
 			FullDescription:      sarifText{meta.Rationale},
 			Help:                 sarifText{meta.Remediation},
-			DefaultConfiguration: sarifRuleLevel{Enabled: entry.Status != engine.StatusDisabled, Level: level(entry.Severity)},
-			Properties:           sarifRuleProps{Tags: append([]string{"security", "azure-pipelines"}, meta.Standards...), SecuritySeverity: score(entry.Severity)}, // GitHub applies security-severity to rules tagged "security"
+			DefaultConfiguration: sarifRuleLevel{Enabled: entry.Status != engine.StatusDisabled, Level: defaultLevel},
+			Properties:           sarifRuleProps{Tags: append([]string{"security", "azure-pipelines"}, meta.Standards...), SecuritySeverity: score(severity)},
 		})
 		switch entry.Status {
 		case engine.StatusEvaluated, engine.StatusDisabled:
@@ -160,6 +179,7 @@ func WriteSARIF(w io.Writer, r Report) error {
 				Region:           sarifRegion{StartLine: f.Location.Line, StartColumn: f.Location.Column},
 			}}},
 			PartialFingerprints: map[string]string{"adotaint/v1": f.Fingerprint},
+			Properties:          map[string]string{"security-severity": score(f.Severity)},
 		}
 		if f.Suppressed && f.SuppressionReason != nil {
 			res.Suppressions = []sarifSuppression{{Kind: "external", Status: "accepted", Justification: *f.SuppressionReason}}

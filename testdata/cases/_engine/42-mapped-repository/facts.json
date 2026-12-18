@@ -8,6 +8,12 @@
     "repositoryId": null,
     "revision": null
   },
+  "mappedRepositories": [
+    {
+      "alias": "templates",
+      "revision": null
+    }
+  ],
   "entryPointSource": "Discovered",
   "pipelines": [
     {

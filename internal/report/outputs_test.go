@@ -225,6 +225,42 @@ func TestWriteSARIF(t *testing.T) {
 	}
 }
 
+func TestSARIFResultSeverity(t *testing.T) {
+	r := sample()
+	argv := r.Findings[0]
+	argv.Severity, argv.Fingerprint = rules.Medium, strings.Repeat("b", 64)
+	for _, mixed := range []bool{false, true} {
+		if mixed {
+			r.Findings = append(r.Findings, sample().Findings[0])
+		} else {
+			r.Findings = []rules.Finding{argv}
+		}
+		var buf bytes.Buffer
+		if err := WriteSARIF(&buf, r); err != nil {
+			t.Fatal(err)
+		}
+		var log sarifLog
+		if err := json.Unmarshal(buf.Bytes(), &log); err != nil {
+			t.Fatal(err)
+		}
+		run := log.Runs[0]
+		rule := run.Tool.Driver.Rules[0]
+		if mixed && rule.Properties.SecuritySeverity != "" || !mixed && (rule.Properties.SecuritySeverity != "5.5" || rule.DefaultConfiguration.Level != "warning") {
+			t.Errorf("misleading descriptor: %+v", rule)
+		}
+		if len(run.Results) != len(r.Findings) {
+			t.Fatalf("missing results: %+v", run.Results)
+		}
+		for _, res := range run.Results {
+			fp := res.PartialFingerprints["adotaint/v1"]
+			want := map[string]string{argv.Fingerprint: "warning:5.5", strings.Repeat("a", 64): "error:8.0"}
+			if res.RuleID != "YML001" || res.RuleIndex != 0 || res.Level+":"+res.Properties["security-severity"] != want[fp] {
+				t.Errorf("wrong result identity or severity: %+v", res)
+			}
+		}
+	}
+}
+
 func TestWriteConsole(t *testing.T) {
 	r := sample()
 	r.Rules[0].Status, r.Rules[0].Message = engine.StatusPartial, "YML001 is Partial: DynamicValue."

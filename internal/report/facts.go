@@ -23,14 +23,21 @@ const FactsKind = "PipelineFacts"
 
 // Facts is what adoscope reads to correlate pipeline code with organization settings.
 type Facts struct {
-	Tool             string          `json:"tool"`
-	Kind             string          `json:"kind"`
-	SchemaVersion    int             `json:"schemaVersion"`
-	Version          string          `json:"version"`
-	GeneratedAt      time.Time       `json:"generatedAt"`
-	Repository       Repository      `json:"repository"`
-	EntryPointSource string          `json:"entryPointSource"`
-	Pipelines        []PipelineFacts `json:"pipelines"`
+	Tool               string             `json:"tool"`
+	Kind               string             `json:"kind"`
+	SchemaVersion      int                `json:"schemaVersion"`
+	Version            string             `json:"version"`
+	GeneratedAt        time.Time          `json:"generatedAt"`
+	Repository         Repository         `json:"repository"`
+	MappedRepositories []MappedRepository `json:"mappedRepositories,omitempty"`
+	EntryPointSource   string             `json:"entryPointSource"`
+	Pipelines          []PipelineFacts    `json:"pipelines"`
+}
+
+// MappedRepository labels one local template checkout, not a resolved YAML ref.
+type MappedRepository struct {
+	Alias    string  `json:"alias"`
+	Revision *string `json:"revision"`
 }
 
 // PipelineFacts are the facts of one entry point. VariablesInCodeSinks,
@@ -47,6 +54,8 @@ type PipelineFacts struct {
 	VariablesInSinks     []string          `json:"variablesInSinks"`
 	VariablesInCodeSinks []string          `json:"variablesInCodeSinks"`
 	YamlVariables        []string          `json:"yamlVariables"` // pipeline-level YAML definitions outside conditionals: not settable at queue time
+	// Only positive evidence: every code use sees an unconditional YAML definition.
+	YamlBoundVariablesInCodeSinks []string `json:"yamlBoundVariablesInCodeSinks,omitempty"`
 	// Names a code sink reads (directly or through YAML variables) that no YAML definition
 	// visible from the step gives, in a step that links no variable group: their value comes
 	// from the pipeline settings, queue time or the system.
@@ -104,11 +113,18 @@ var commitSHA = regexp.MustCompile(`^[0-9a-fA-F]{40}$`)
 
 // NewFacts builds the facts of a scan from its model and its finished report (suppressions
 // applied). Names only: no values, expressions or script text (SPEC §9).
-func NewFacts(run *model.Run, r Report) Facts {
+func NewFacts(run *model.Run, r Report, revisions map[string]string) Facts {
 	r = normalized(r)
 	f := Facts{
 		Tool: r.Tool, Kind: FactsKind, SchemaVersion: SchemaVersion, Version: r.Version, GeneratedAt: r.GeneratedAt,
 		Repository: r.Scope.Repository, EntryPointSource: r.Scope.EntryPointSource, Pipelines: []PipelineFacts{},
+	}
+	for _, alias := range r.Scope.Repositories {
+		m := MappedRepository{Alias: alias}
+		if revision, ok := revisions[alias]; ok {
+			m.Revision = &revision
+		}
+		f.MappedRepositories = append(f.MappedRepositories, m)
 	}
 	contexts := map[string]*model.Context{}
 	for _, c := range run.Contexts {
@@ -164,6 +180,7 @@ func pipelineFacts(ep engine.EntryPoint, ctx *model.Context, undecided []string)
 	var all persistence
 	var byJob map[*model.Job]persistence
 	var openRead bool
+	unbound := map[string]bool{}
 	if ctx != nil {
 		root := ctx.File.Root
 		p.Triggers = Triggers{CI: trigger(root, "trigger"), PR: trigger(root, "pr"), Schedules: "Absent"}
@@ -177,7 +194,7 @@ func pipelineFacts(ep engine.EntryPoint, ctx *model.Context, undecided []string)
 				p.Triggers.Schedules = "Unknown" // null, an expression or another shape
 			}
 		}
-		all, byJob, openRead = p.steps(ctx, gap)
+		all, byJob, openRead = p.steps(ctx, gap, unbound)
 		for _, s := range ctx.Environments {
 			if name, ok := environmentName(s.Value); ok {
 				p.Environments = append(p.Environments, EnvironmentFact{Name: name, File: s.File.Path, Line: s.Key.Line})
@@ -226,6 +243,13 @@ func pipelineFacts(ep engine.EntryPoint, ctx *model.Context, undecided []string)
 	p.Pools, p.Environments, p.Repositories, p.YamlVariables = nonNil(p.Pools), nonNil(p.Environments), nonNil(p.Repositories), nonNil(p.YamlVariables)
 	p.VariablesInSinks, p.VariablesInCodeSinks = sortedSet(p.VariablesInSinks), nonNil(sortedSet(p.VariablesInCodeSinks))
 	p.UndefinedVariablesInCodeSinks = nonNil(sortedSet(p.UndefinedVariablesInCodeSinks))
+	if p.Coverage.Status == engine.CoverageEvaluated {
+		for _, name := range p.VariablesInCodeSinks {
+			if !unbound[strings.ToLower(name)] {
+				p.YamlBoundVariablesInCodeSinks = append(p.YamlBoundVariablesInCodeSinks, name)
+			}
+		}
+	}
 	return p
 }
 
@@ -260,7 +284,7 @@ func mergePersist(a, b *bool) *bool {
 // steps reads the checkouts and sinks of every step reached from the entry point: whether
 // credentials persist in the entry point and in each job, and the variables in every sink
 // and in sinks a shell or interpreter parses.
-func (p *PipelineFacts) steps(ctx *model.Context, gap func(string)) (all persistence, byJob map[*model.Job]persistence, openRead bool) {
+func (p *PipelineFacts) steps(ctx *model.Context, gap func(string), unbound map[string]bool) (all persistence, byJob map[*model.Job]persistence, openRead bool) {
 	byJob = map[*model.Job]persistence{}
 	for _, s := range ctx.Steps {
 		if rules.ChecksOut(s) {
@@ -280,12 +304,12 @@ func (p *PipelineFacts) steps(ctx *model.Context, gap func(string)) (all persist
 		for _, reason := range unknowns {
 			gap(reason)
 		}
-		inCode, undefined, open := closure(codeRefs, s.Scope, gap)
+		inCode, undefined, open := closure(codeRefs, s.Scope, gap, unbound)
 		openRead = openRead || open
 		p.VariablesInCodeSinks = append(p.VariablesInCodeSinks, inCode...)
 		p.UndefinedVariablesInCodeSinks = append(p.UndefinedVariablesInCodeSinks, undefined...)
 		p.VariablesInSinks = append(p.VariablesInSinks, inCode...)
-		inArgv, _, _ := closure(argvRefs, s.Scope, gap)
+		inArgv, _, _ := closure(argvRefs, s.Scope, gap, nil)
 		p.VariablesInSinks = append(p.VariablesInSinks, inArgv...)
 	}
 	return all, byJob, openRead
@@ -297,8 +321,9 @@ func (p *PipelineFacts) steps(ctx *model.Context, gap func(string)) (all persist
 // after maxVariableHops is a gap (PropagationDepth); an expression that cannot be followed is
 // DynamicValue: never a complete list. undefined are the runtime references no YAML
 // definition at all gives in a closed scope. openRead records a non-predefined read
-// without a visible definition in an open scope (PIP009).
-func closure(names []string, scope *model.Scope, gap func(string)) (out, undefined []string, openRead bool) {
+// without a visible definition in an open scope (PIP009). For code reads, unbound collects
+// names with even one use lacking an unconditional definition, across all jobs and casings.
+func closure(names []string, scope *model.Scope, gap func(string), unbound map[string]bool) (out, undefined []string, openRead bool) {
 	out = slices.Clone(names)
 	frontier := make([]rules.Reference, len(names))
 	for i, n := range names {
@@ -313,17 +338,16 @@ func closure(names []string, scope *model.Scope, gap func(string)) (out, undefin
 				lookup = r.Scope
 			}
 			v := lookup.Lookup(r.Name)
-			if v == nil {
-				if r.Scope == nil {
-					if scope.Open() {
-						openRead = openRead || !rules.IsPredefinedVariable(r.Name)
-					} else {
-						undefined = append(undefined, r.Name)
-					}
+			if v == nil && r.Scope == nil {
+				if scope.Open() {
+					openRead = openRead || !rules.IsPredefinedVariable(r.Name)
+				} else {
+					undefined = append(undefined, r.Name)
 				}
-				continue
 			}
-			for _, alt := range v.All() {
+			bound := false
+			for alt := v; alt != nil; alt = alt.Prev {
+				bound = bound || !alt.Conditional
 				switch {
 				case seen[alt]:
 				case hop == maxVariableHops:
@@ -339,6 +363,9 @@ func closure(names []string, scope *model.Scope, gap func(string)) (out, undefin
 					}
 					next = append(next, refs...)
 				}
+			}
+			if !bound && unbound != nil {
+				unbound[strings.ToLower(r.Name)] = true
 			}
 		}
 		frontier = next

@@ -34,6 +34,7 @@ go install github.com/cescomar/adotaint/cmd/adotaint@latest
 ```
 adotaint scan                                   # discover pipelines under the current directory
 adotaint scan --root repo azure-pipelines.yml   # explicit entry points
+adotaint scan --root repo --entry-points definitions.json --facts facts.json
 adotaint scan --sarif adotaint.sarif --json adotaint.json   # console plus files
 adotaint scan --format sarif --output adotaint.sarif        # only SARIF
 adotaint scan --fail-on Medium
@@ -51,6 +52,10 @@ JSON report), so a Partial result can be traced to the construct that caused it.
 Facts identify the repository by `--repository-id` (and `--revision`): in Azure Pipelines they
 default to the pipeline's own checkout only. For another repository checked out in the same
 job, pass them explicitly, or adoscope cannot match its pipelines.
+For mapped checkouts, add `--repository-revision templates=SHA` with `--facts` and
+`--repository templates=DIR`. Use the full 40-digit hex commit. These labels do not
+verify the checkout or authenticate the file. Facts distinguish names with an unconditional
+YAML definition at every code use from possible external inputs (see [SPEC §9](SPEC.md#9-facts-file-contract-with-adoscope)).
 
 ## Adopting it on an existing repository
 
@@ -80,9 +85,11 @@ repository), not from the pull request being scanned. As a pull request gate:
   adotaint pin and config live outside the pull request (another repository, or a template
   enforced by a Required template check), and scan the pull request's revision. A step in the
   pull request's own YAML can be removed by that pull request.
-- Name the entry points in that trusted config (`entryPoints:`) instead of relying on
-  discovery: discovery classifies the files of the tree being scanned, which the pull request
-  controls.
+- Name **all** pipeline definitions in that trusted config (`entryPoints:`) or pass a
+  trusted `--entry-points definitions.json` per checkout, for example
+  `["azure-pipelines.yml","pipelines/release.yml"]`. Discovery is the default, but can
+  mistake a pipeline also included by another pipeline for a template only. An invalid
+  or empty inventory fails the scan; an incomplete one scans only what it names.
 
 ```yaml
 steps:
@@ -91,7 +98,7 @@ steps:
     echo "<sha256 from checksums.txt>  adotaint.tar.gz" | sha256sum -c -
     tar -xzf adotaint.tar.gz --strip-components=1 adotaint_v0.8.0_linux_amd64/adotaint
     mkdir -p "$(Build.ArtifactStagingDirectory)/sarif"
-    ./adotaint scan --sarif "$(Build.ArtifactStagingDirectory)/sarif/adotaint.sarif"
+    ./adotaint scan azure-pipelines.yml --sarif "$(Build.ArtifactStagingDirectory)/sarif/adotaint.sarif"
   displayName: adotaint
 # With GitHub Advanced Security for Azure DevOps, publish the results as code scanning alerts:
 - task: AdvancedSecurity-Publish@1

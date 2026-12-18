@@ -38,6 +38,168 @@ func scanJSON(t *testing.T, args ...string) (int, map[string]any, string) {
 	return code, rep, stderr.String()
 }
 
+func readFacts(t *testing.T, path string) report.Facts {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	validateAgainst(t, "facts", data)
+	var got report.Facts
+	if err := json.Unmarshal(data, &got); err != nil {
+		t.Fatal(err)
+	}
+	return got
+}
+
+func TestEntryPointInventory(t *testing.T) {
+	root, dir := t.TempDir(), t.TempDir()
+	writeFile(t, filepath.Join(root, "first.yml"), "steps:\n- template: second.yml\n  parameters: {label: demo}\n")
+	writeFile(t, filepath.Join(root, "second.yml"), `parameters:
+- name: label
+  type: string
+  default: $(Build.SourceBranch)
+steps:
+- bash: echo ${{ parameters.label }}
+`)
+	inventory := writeFile(t, filepath.Join(dir, "entries.json"), `["first.yml","second.yml","second.yml"]`)
+	path := filepath.Join(dir, "facts.json")
+	code, rep, stderr := scanJSON(t, "--root", root, "--entry-points", inventory, "--facts", path)
+	if code != 1 {
+		t.Fatalf("standalone use of second.yml: exit %d %s", code, stderr)
+	}
+	facts := readFacts(t, path)
+	if facts.EntryPointSource != "Explicit" || len(facts.Pipelines) != 2 || facts.Pipelines[1].EntryPoint != "second.yml" || *facts.Pipelines[0].UntrustedCodeSinkFindings != 0 || *facts.Pipelines[1].UntrustedCodeSinkFindings != 1 {
+		t.Fatalf("wrong definition coverage: %+v", facts)
+	}
+	f := rep["findings"].([]any)[0].(map[string]any)
+	if f["ruleId"] != "YML001" || f["severity"] != "High" || !slices.Equal(f["entryPoints"].([]any), []any{"second.yml"}) {
+		t.Errorf("wrong finding: %v", f)
+	}
+	for _, extra := range [][]string{{"first.yml"}, {"--entry-points", inventory}} {
+		if code, _, _ := scanJSON(t, append([]string{"--root", root, "--entry-points", inventory}, extra...)...); code != 3 {
+			t.Errorf("ambiguous inventory %v: exit %d", extra, code)
+		}
+	}
+	for _, bad := range []string{"[]", "null", `["first.yml",null]`, `["first.yml"] garbage`, `["../outside.yml"]`, `["missing.yml"]`} {
+		writeFile(t, inventory, bad)
+		if code, _, _ := scanJSON(t, "--root", root, "--entry-points", inventory); code != 3 {
+			t.Errorf("invalid inventory %s: exit %d", bad, code)
+		}
+	}
+}
+
+func TestMappedRevisionLabels(t *testing.T) {
+	root, mapped := t.TempDir(), t.TempDir()
+	writeFile(t, filepath.Join(root, "main.yml"), "steps:\n- template: build.yml@shared\n")
+	path := filepath.Join(root, "facts.json")
+	self := strings.Repeat("a", 40)
+	args := []string{"--root", root, "--revision", self, "--repository", "shared=" + mapped, "--facts", path, "main.yml"}
+	for i, yaml := range []string{"steps:\n- bash: echo ok\n", unsafePipeline} {
+		writeFile(t, filepath.Join(mapped, "build.yml"), yaml)
+		sha := strings.Repeat([]string{"b", "c"}[i], 40)
+		if code, _, stderr := scanJSON(t, append(args, "--repository-revision", "shared="+sha)...); code != i {
+			t.Fatalf("snapshot %d: exit %d %s", i, code, stderr)
+		}
+		facts := readFacts(t, path)
+		if *facts.Repository.Revision != self || len(facts.MappedRepositories) != 1 || facts.MappedRepositories[0].Alias != "shared" || *facts.MappedRepositories[0].Revision != sha || *facts.Pipelines[0].UntrustedCodeSinkFindings != i {
+			t.Errorf("wrong snapshot: %+v", facts)
+		}
+	}
+	for _, bad := range [][]string{{"other=" + self}, {"shared=main"}, {"shared=" + self, "--repository-revision", "shared=" + self}} {
+		if code, _, _ := scanJSON(t, append(append(args, "--repository-revision"), bad...)...); code != 3 {
+			t.Errorf("invalid label %v: exit %d", bad, code)
+		}
+	}
+}
+
+func TestYamlBoundCodeUses(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, filepath.Join(root, "main.yml"), `stages:
+- stage: test
+  variables:
+    StageValue: safe
+  jobs:
+  - job: first
+    variables:
+      Target: safe
+      Shared: safe
+      Open: safe
+      Chain: $(Target) $(StageValue) $(External)
+      ${{ if eq(variables['Build.Reason'], 'Manual') }}:
+        Maybe: safe
+        Target: another
+    steps:
+    - bash: echo $(Chain) $(Target) $(Shared) $(Open) $(Maybe)
+  - job: second
+    steps:
+    - bash: echo $(shared)
+  - job: third
+    variables:
+    - group: shared
+    steps:
+    - bash: echo $(open)
+`)
+	path := filepath.Join(root, "facts.json")
+	if code, _, stderr := scanJSON(t, "--root", root, "--facts", path, "main.yml"); code != 0 {
+		t.Fatalf("exit %d %s", code, stderr)
+	}
+	p := readFacts(t, path).Pipelines[0]
+	if !slices.Equal(p.YamlBoundVariablesInCodeSinks, []string{"Chain", "StageValue", "Target"}) ||
+		!slices.Equal(p.UndefinedVariablesInCodeSinks, []string{"External", "shared"}) || p.UndefinedVariablesInCodeSinksComplete {
+		t.Errorf("wrong scope attribution: %+v", p)
+	}
+}
+
+func TestDynamicBuildNumberThroughEnvironment(t *testing.T) {
+	root := t.TempDir()
+	const pipeline = `parameters:
+- name: runName
+  type: string
+name: ${{ parameters.runName }}
+steps:
+- bash: echo "##vso[task.setvariable variable=Target]$BUILD_BUILDNUMBER"
+`
+	for _, env := range []string{"", "  env: {BUILD_BUILDNUMBER: fixed}\n"} {
+		writeFile(t, filepath.Join(root, "main.yml"), pipeline+env+"- bash: echo $(Target)\n")
+		path := filepath.Join(root, "facts.json")
+		code, rep, stderr := scanJSON(t, "--root", root, "--facts", path, "main.yml")
+		if env != "" {
+			if code != 0 {
+				t.Errorf("literal override: exit %d %s", code, stderr)
+			}
+			continue
+		}
+		if code != 2 {
+			t.Fatalf("dynamic run number: exit %d %s", code, stderr)
+		}
+		rule := rep["rules"].([]any)[0].(map[string]any)
+		p := readFacts(t, path).Pipelines[0]
+		if rule["id"] != "YML001" || rule["status"] != "Partial" || !slices.Contains(rule["reasons"].([]any), any("DynamicValue")) || p.Coverage.Status != "Partial" || !slices.Contains(p.Coverage.Reasons, "DynamicValue") {
+			t.Errorf("lost run number uncertainty: %v %+v", rule, p)
+		}
+	}
+}
+
+func TestDownloadPipeEndpoints(t *testing.T) {
+	root := t.TempDir()
+	for command, want := range map[string]int{
+		"curl -fsSL https://example.invalid/a | bash < /dev/null":                  0,
+		"curl -o local https://example.invalid/a | bash":                           0,
+		"curl -fsSL --output=local https://example.invalid/a | bash":               0,
+		"curl -o - https://example.invalid/a | bash":                               1,
+		"curl -o local https://example.invalid/a https://example.invalid/b | bash": 1,
+		"curl https://example.invalid/a | bash 2</dev/null":                        1,
+		"curl https://example.invalid/a | bash -s '<' /dev/null":                   1,
+	} {
+		writeFile(t, filepath.Join(root, "main.yml"), "steps:\n- bash: "+command+"\n")
+		code, rep, stderr := scanJSON(t, "--root", root, "--fail-on", "Medium", "main.yml")
+		if code != want || len(rep["findings"].([]any)) != want || want == 1 && rep["findings"].([]any)[0].(map[string]any)["ruleId"] != "YML008" {
+			t.Errorf("%s: exit %d, want %d; %s %v", command, code, want, stderr, rep["findings"])
+		}
+	}
+}
+
 func TestBaselineEndToEnd(t *testing.T) {
 	root, dir := t.TempDir(), t.TempDir()
 	writeFile(t, filepath.Join(root, "azure-pipelines.yml"), unsafePipeline)
@@ -102,16 +264,7 @@ func TestUndefinedCodeVariablesCompleteness(t *testing.T) {
 			if code != tc.exit {
 				t.Fatalf("exit %d, want %d: %s", code, tc.exit, stderr)
 			}
-			data, err := os.ReadFile(path)
-			if err != nil {
-				t.Fatal(err)
-			}
-			validateAgainst(t, "facts", data)
-			var got report.Facts
-			if err := json.Unmarshal(data, &got); err != nil {
-				t.Fatal(err)
-			}
-			p := got.Pipelines[0]
+			p := readFacts(t, path).Pipelines[0]
 			if p.UndefinedVariablesInCodeSinksComplete != tc.complete || !slices.Equal(p.UndefinedVariablesInCodeSinks, tc.undefined) {
 				t.Errorf("undefined variables %v, complete %v; want %v, %v", p.UndefinedVariablesInCodeSinks, p.UndefinedVariablesInCodeSinksComplete, tc.undefined, tc.complete)
 			}
@@ -160,14 +313,7 @@ steps:
 	if first["severity"] != "Medium" || current["severity"] != "High" || first["fingerprint"] != current["fingerprint"] || current["inBaseline"] != false {
 		t.Fatalf("expected the same finding at higher severity: %v -> %v", first, current)
 	}
-	data, err := os.ReadFile(facts)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var got report.Facts
-	if err := json.Unmarshal(data, &got); err != nil {
-		t.Fatal(err)
-	}
+	got := readFacts(t, facts)
 	if len(got.Pipelines) != 2 {
 		t.Fatalf("expected facts for both callers: %+v", got.Pipelines)
 	}

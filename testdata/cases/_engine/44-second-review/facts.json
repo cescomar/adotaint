@@ -114,6 +114,24 @@
         "c9",
         "undefinedVariable"
       ],
+      "yamlBoundVariablesInCodeSinks": [
+        "c1",
+        "c10",
+        "c11",
+        "c12",
+        "c13",
+        "c14",
+        "c15",
+        "c16",
+        "c2",
+        "c3",
+        "c4",
+        "c5",
+        "c6",
+        "c7",
+        "c8",
+        "c9"
+      ],
       "yamlVariables": [
         "c1",
         "c10",
@@ -287,6 +305,10 @@
         "src"
       ],
       "yamlVariables": [
+        "input",
+        "src"
+      ],
+      "yamlBoundVariablesInCodeSinks": [
         "input",
         "src"
       ],

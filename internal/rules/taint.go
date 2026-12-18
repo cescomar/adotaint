@@ -674,6 +674,11 @@ func envTaint(ctx *model.Context, env string, step *model.Step, src sources, rt 
 	}
 	upper := strings.ToUpper(env)
 	exported := mapped
+	for key := range src.dynamic {
+		if envName(key) == upper {
+			t.dynamic = true
+		}
+	}
 	for _, key := range slices.Sorted(maps.Keys(src.names)) {
 		if canon := src.names[key]; !secretSource[key] && envName(canon) == upper {
 			t, exported = t.or(taint{source: canon, reason: src.reason(canon)}), true

@@ -5,6 +5,23 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- `scan --entry-points FILE` accepts a JSON array of definition paths for one checkout.
+  A pipeline also used as a template is scanned independently. Discovery remains the default.
+- Facts (still schema 1) identify variables defined in YAML at every script use, including
+  stage and job definitions. `--repository-revision ALIAS=SHA` records the declared commit
+  of a mapped template checkout; an unknown commit stays null.
+
+### Fixed
+
+- A dynamic run number passed through `BUILD_BUILDNUMBER` and `task.setvariable` to a
+  script now leaves YML001 coverage Partial instead of reporting a clean scan.
+- YML008 ignores simple pipes where `curl -o file` saves the download or the interpreter
+  reads from `/dev/null` instead of the pipe.
+- SARIF results carry the score of the individual finding, including Medium argv findings.
+  Rules with mixed severities no longer advertise a single conflicting score.
+
 ## [0.8.0] - 2026-12-18
 
 The facts schema is still 1. Regenerate baselines with `--baseline-out` to record severity:
