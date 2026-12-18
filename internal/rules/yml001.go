@@ -151,7 +151,9 @@ func yml001Finding(h hit) Finding {
 		Source:         &source,
 		Key:            sk.kind + ":" + source,
 		Detail:         fmt.Sprintf("$(%s) is expanded into %s of step %s: %s.", source, where, step.Path, h.reason),
-		ArgvOnly:       sk.argv,
+	}
+	if !sk.argv {
+		f.CodeEntryPoints = f.EntryPoints
 	}
 	if h.at.path != step.Path {
 		f.Detail = fmt.Sprintf("$(%s) is passed as a template parameter into %s of step %s (%s): %s.", source, where, step.Path, step.File.Path, h.reason)

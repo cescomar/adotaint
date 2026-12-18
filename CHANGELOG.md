@@ -5,6 +5,13 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- When two pipelines use the same template arguments differently, the facts count a code
+  sink only for pipelines that pass those arguments to a shell or interpreter.
+- Baselines now record severity. A finding that rises in severity counts as new and can
+  fail the build again. Older baselines without severity still accept it as before.
+
 ## [0.7.0] - 2026-12-14
 
 The facts schema is still 1. Expect many entry points to turn from `Evaluated` to `Partial`

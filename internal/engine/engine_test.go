@@ -150,7 +150,7 @@ func TestCompleteMergeIsOrderIndependent(t *testing.T) {
 	plain := finding("", "t.yml", 8, 3, "InlineScript:branch", "ci.yml")
 	plain.Source = &other
 	plain.Detail = "high"
-	conditional.ArgvOnly = true // one caller's mode passes the value as argv, the other's to a shell
+	plain.CodeEntryPoints = plain.EntryPoints // only this caller passes the value to a shell
 
 	a := Complete(r, r.Severity, []rules.Finding{conditional, plain})
 	b := Complete(r, r.Severity, []rules.Finding{plain, conditional})
@@ -158,8 +158,8 @@ func TestCompleteMergeIsOrderIndependent(t *testing.T) {
 		t.Fatalf("merge depends on input order:\n%+v\n%+v", a, b)
 	}
 	f := a[0]
-	if f.Conditional != nil || f.Source != nil || f.Severity != rules.High || f.Detail != "high" || f.ArgvOnly {
-		t.Fatalf("an unconditional caller must win, disagreeing sources dropped, worst severity kept, a shell in any context: %+v", f)
+	if f.Conditional != nil || f.Source != nil || f.Severity != rules.High || f.Detail != "high" || !reflect.DeepEqual(f.CodeEntryPoints, []string{"ci.yml"}) {
+		t.Fatalf("expected the worst severity, no shared source or conditional, and only ci.yml reaching a shell: %+v", f)
 	}
 }
 

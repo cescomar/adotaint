@@ -889,7 +889,8 @@ incomplete, never as "none".
   predefined name may be listed.
 - `untrustedSinkFindings`: unsuppressed YML001 findings listing this entry point; `null` when
   YML001 is disabled (unknown, not zero). `untrustedCodeSinkFindings` (since v0.3.0): those
-  whose sink a shell or interpreter parses in at least one inclusion context.
+  whose sink a shell or interpreter parses in at least one inclusion context **of this entry
+  point**. Another caller of the same template cannot turn argv into code for this pipeline.
 - `repositories`: `resources.repositories` of the entry file: `alias`, `type` (`git`,
   `github`, `githubenterprise`, `bitbucket`, else null), `name` (null when not a name) and
   `refKind`: `Branch` (`refs/heads/...`, a bare name or another moving ref), `Tag`
@@ -1026,12 +1027,15 @@ sorted and distinct. Schema: `docs/schema/report.schema.json`, checked against e
 ### 10.4 Baseline
 
 `--baseline-out` writes `kind: Baseline` with `scope`, `rules` (id, parameters) and findings
-(ruleId, file, key, fingerprint, entryPoints, suppressed) only. `--baseline` accepts only
+(ruleId, file, key, fingerprint, entryPoints, suppressed, severity) only. `--baseline` accepts only
 such a file (tool, kind, schemaVersion and every finding's fields are checked; anything else
 is exit 3).
 
 `--baseline FILE` marks known findings `inBaseline` and reports `New`, `Existing`,
-`Resolved`, `Unverified`. A baseline finding that is gone is **Resolved** only if:
+`Resolved`, `Unverified`. A finding whose severity rose since the baseline counts as **New**
+(`inBaseline: false`) and is subject to `--fail-on` again. The fingerprint does not change.
+Older baseline entries without `severity` still accept the finding at any severity.
+A baseline finding that is gone is **Resolved** only if:
 - the baseline and the run have the same `repository.repositoryId` (when both have one);
   a baseline of another repository is rejected (exit 3);
 - **every entry point the baseline recorded for that finding** was analyzed in this run and

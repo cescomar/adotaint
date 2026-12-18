@@ -139,7 +139,7 @@ func NewFacts(run *model.Run, r Report) Facts {
 			for _, finding := range r.Findings {
 				if finding.RuleID == "YML001" && !finding.Suppressed && slices.Contains(finding.EntryPoints, ep.Path) {
 					all++
-					if !finding.ArgvOnly {
+					if slices.Contains(finding.CodeEntryPoints, ep.Path) {
 						code++
 					}
 				}

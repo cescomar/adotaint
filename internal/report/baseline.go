@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/cescomar/adotaint/internal/engine"
+	"github.com/cescomar/adotaint/internal/rules"
 )
 
 // BaselineKind marks a baseline file; a report or another tool's file is refused.
@@ -39,12 +40,13 @@ type BaselineRule struct {
 
 // BaselineFinding is one accepted finding.
 type BaselineFinding struct {
-	RuleID      string   `json:"ruleId"`
-	File        string   `json:"file"`
-	Key         string   `json:"key"`
-	Fingerprint string   `json:"fingerprint"`
-	EntryPoints []string `json:"entryPoints"`
-	Suppressed  bool     `json:"suppressed"`
+	RuleID      string         `json:"ruleId"`
+	File        string         `json:"file"`
+	Key         string         `json:"key"`
+	Fingerprint string         `json:"fingerprint"`
+	EntryPoints []string       `json:"entryPoints"`
+	Suppressed  bool           `json:"suppressed"`
+	Severity    rules.Severity `json:"severity,omitempty"`
 }
 
 // BaselineSummary is the comparison with a baseline (SPEC §10.4). New + Existing are the open
@@ -72,7 +74,7 @@ func NewBaseline(r Report) Baseline {
 	for _, f := range r.Findings {
 		b.Findings = append(b.Findings, BaselineFinding{
 			RuleID: f.RuleID, File: f.Location.File, Key: f.Key, Fingerprint: f.Fingerprint,
-			EntryPoints: sortedSet(f.EntryPoints), Suppressed: f.Suppressed,
+			EntryPoints: sortedSet(f.EntryPoints), Suppressed: f.Suppressed, Severity: f.Severity,
 		})
 	}
 	slices.SortFunc(b.Rules, func(a, b BaselineRule) int { return strings.Compare(a.ID, b.ID) })
@@ -140,8 +142,9 @@ func ApplyBaseline(r *Report, b Baseline, expires *time.Time, today time.Time) (
 	for i := range r.Findings {
 		f := &r.Findings[i]
 		current[f.Fingerprint] = true
-		_, ok := known[f.Fingerprint]
-		f.InBaseline = ok && !s.Expired
+		old, ok := known[f.Fingerprint]
+		// Baselines written before severity was recorded accept any severity.
+		f.InBaseline = ok && !s.Expired && (old.Severity == 0 || f.Severity <= old.Severity)
 		switch {
 		case f.Suppressed:
 		case f.InBaseline:

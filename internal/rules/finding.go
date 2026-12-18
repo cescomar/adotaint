@@ -42,9 +42,10 @@ type Finding struct {
 	// identifies the physical occurrence when the displayed position cannot (two macros in one
 	// folded scalar share the scalar's start). Internal: never exported or hashed.
 	SourceOffset int `json:"-"`
-	// ArgvOnly is true when the sink splits the value into a program's argv without a shell
-	// (it can add or change arguments, not run commands). Internal: facts only, never hashed.
-	ArgvOnly          bool    `json:"-"`
+	// CodeEntryPoints lists the callers where a shell or interpreter parses this YML001
+	// occurrence, rather than only passing it as argv. Internal: facts only, never hashed.
+	CodeEntryPoints []string `json:"-"`
+
 	Detail            string  `json:"detail"`
 	Rationale         string  `json:"rationale"`
 	Remediation       string  `json:"remediation"`

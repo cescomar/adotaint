@@ -104,6 +104,13 @@ func TestApplyBaselineProvesResolvedOnlyWhereItCouldBeSeen(t *testing.T) {
 	if !r.Findings[0].InBaseline || s.Existing != 1 || s.New != 0 {
 		t.Errorf("known finding: %+v %+v", r.Findings[0].InBaseline, s)
 	}
+	legacy := base
+	legacy.Findings = []BaselineFinding{base.Findings[0]}
+	legacy.Findings[0].Severity = 0
+	r = sample()
+	if s, _ := ApplyBaseline(&r, legacy, nil, date("2027-01-01")); !r.Findings[0].InBaseline || s.Existing != 1 || s.New != 0 {
+		t.Errorf("a baseline without severity must still accept a known finding: %+v", s)
+	}
 	expires := date("2026-12-31")
 	r = sample()
 	s, _ = ApplyBaseline(&r, base, &expires, date("2027-01-01"))

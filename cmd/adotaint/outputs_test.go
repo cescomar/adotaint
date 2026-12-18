@@ -6,8 +6,11 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
+
+	"github.com/cescomar/adotaint/internal/report"
 )
 
 const unsafePipeline = "steps:\n- bash: echo $(Build.SourceBranchName)\n"
@@ -67,6 +70,67 @@ func TestBaselineEndToEnd(t *testing.T) {
 	writeFile(t, filepath.Join(dir, "broken.json"), `{"tool":"adotaint","kind":"Baseline","schemaVersion":1,"findings":[{"ruleId":"YML001"}]}`)
 	if code, _, _ := scanJSON(t, "--root", root, "--baseline", filepath.Join(dir, "broken.json")); code != 3 {
 		t.Errorf("malformed baseline: exit %d", code)
+	}
+}
+
+func TestSharedArgumentsFactsAndBaseline(t *testing.T) {
+	root, dir := t.TempDir(), t.TempDir()
+	writeFile(t, filepath.Join(root, "shared.yml"), `parameters:
+- name: options
+  type: object
+  default: {}
+steps:
+- task: AzureCLI@2
+  inputs:
+    azureSubscription: Demo
+    ${{ each v in parameters.options }}:
+      ${{ v.key }}: ${{ v.value }}
+    scriptLocation: scriptPath
+    scriptPath: demo
+    arguments: $(Build.SourceBranch)
+`)
+	for file, mode := range map[string]string{"argv.yml": "bash", "script.yml": "pscore"} {
+		writeFile(t, filepath.Join(root, file), "steps:\n- template: shared.yml\n  parameters:\n    options:\n      scriptType: "+mode+"\n")
+	}
+	baseline, facts := filepath.Join(dir, "baseline.json"), filepath.Join(dir, "facts.json")
+	code, before, stderr := scanJSON(t, "--root", root, "--baseline-out", baseline, "argv.yml")
+	if code != 0 {
+		t.Fatalf("argv only: exit %d %s", code, stderr)
+	}
+	first := before["findings"].([]any)[0].(map[string]any)
+	code, after, stderr := scanJSON(t, "--root", root, "--baseline", baseline, "--facts", facts, "--fail-on", "High", "argv.yml", "script.yml")
+	if code != 1 {
+		t.Fatalf("a new caller reaches a shell: exit %d %s", code, stderr)
+	}
+	findings := after["findings"].([]any)
+	summary := after["baseline"].(map[string]any)
+	if len(findings) != 1 || summary["new"] != 1.0 || summary["existing"] != 0.0 {
+		t.Fatalf("expected one escalated finding: %v %v", findings, summary)
+	}
+	current := findings[0].(map[string]any)
+	if first["severity"] != "Medium" || current["severity"] != "High" || first["fingerprint"] != current["fingerprint"] || current["inBaseline"] != false {
+		t.Fatalf("expected the same finding at higher severity: %v -> %v", first, current)
+	}
+	data, err := os.ReadFile(facts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got report.Facts
+	if err := json.Unmarshal(data, &got); err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Pipelines) != 2 {
+		t.Fatalf("expected facts for both callers: %+v", got.Pipelines)
+	}
+	for i, name := range []string{"argv.yml", "script.yml"} {
+		p := got.Pipelines[i]
+		var want []string
+		if name == "script.yml" {
+			want = []string{"Build.SourceBranch"}
+		}
+		if p.EntryPoint != name || *p.UntrustedSinkFindings != 1 || *p.UntrustedCodeSinkFindings != len(want) || !slices.Equal(p.VariablesInCodeSinks, want) {
+			t.Errorf("wrong facts for %s: %+v", name, p)
+		}
 	}
 }
 

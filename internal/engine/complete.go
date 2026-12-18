@@ -62,13 +62,17 @@ func Complete(r rules.Rule, effective rules.Severity, raw []rules.Finding) []rul
 
 // mergeContexts folds the findings of one physical occurrence, independently of their order.
 func mergeContexts(fs []rules.Finding) rules.Finding {
+	if len(fs) == 1 {
+		return fs[0]
+	}
 	slices.SortStableFunc(fs, func(a, b rules.Finding) int {
 		return cmp.Or(cmp.Compare(b.Severity, a.Severity), slices.Compare(a.EntryPoints, b.EntryPoints), cmp.Compare(a.Detail, b.Detail))
 	})
 	out := fs[0]
-	var entries []string
+	var entries, code []string
 	for _, f := range fs {
 		entries = append(entries, f.EntryPoints...)
+		code = append(code, f.CodeEntryPoints...)
 		if !equalPtr(out.Source, f.Source) {
 			out.Source = nil
 		}
@@ -78,9 +82,10 @@ func mergeContexts(fs []rules.Finding) rules.Finding {
 		if !equalPtr(out.Conditional, f.Conditional) {
 			out.Conditional = nil
 		}
-		out.ArgvOnly = out.ArgvOnly && f.ArgvOnly // a shell or interpreter in any context wins
 	}
 	out.EntryPoints = distinctSorted(entries)
+	slices.Sort(code)
+	out.CodeEntryPoints = slices.Compact(code)
 	return out
 }
 
