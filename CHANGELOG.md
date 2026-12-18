@@ -5,6 +5,12 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-18
+
+The facts schema is still 1. Regenerate baselines with `--baseline-out` to record severity:
+until then a finding whose severity rises is still accepted. adoscope reads the new facts flag
+to tell a complete list of variables without a definition from one a variable group may hide.
+
 ### Added
 
 - Facts include `undefinedVariablesInCodeSinksComplete` per pipeline (still schema 1).

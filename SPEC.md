@@ -888,7 +888,7 @@ incomplete, never as "none".
   per-use evidence a consumer needs before calling a name settable at queue time. A name
   absent proves nothing (coverage gaps, open scopes, definitions only in some branches); a
   predefined name may be listed.
-- `undefinedVariablesInCodeSinksComplete` (additive, schema 1): a boolean emitted for each
+- `undefinedVariablesInCodeSinksComplete` (since v0.8.0, additive, schema 1): a boolean emitted for each
   entry point with the list above. True only when final facts coverage is `Evaluated` and
   **no non-predefined runtime reference in a code sink** (direct or transitive) lacked a
   visible YAML definition in an open scope. Completeness is for PIP009 candidates: ignore
