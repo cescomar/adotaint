@@ -1,9 +1,9 @@
 package report
 
 import (
-	"bytes"
 	"cmp"
 	"encoding/json"
+	jsonv2 "encoding/json/v2"
 	"errors"
 	"fmt"
 	"io"
@@ -92,12 +92,27 @@ func WriteBaseline(w io.Writer, b Baseline) error { return encode(w, b) }
 // malformed is an error, never a shorter baseline.
 func ReadBaseline(data []byte) (Baseline, error) {
 	var b Baseline
-	dec := json.NewDecoder(bytes.NewReader(data))
-	if err := dec.Decode(&b); err != nil {
+	// A missing severity means legacy debt. An explicit null never does.
+	finding := jsonv2.UnmarshalFunc(func(data []byte, f *BaselineFinding) error {
+		wire := struct {
+			*BaselineFinding
+			Suppressed *bool           `json:"suppressed"`
+			Severity   *rules.Severity `json:"severity"`
+		}{BaselineFinding: f, Severity: &f.Severity}
+		if err := jsonv2.Unmarshal(data, &wire); err != nil {
+			return err
+		}
+		if wire.Suppressed == nil {
+			return errors.New("suppressed must be a boolean")
+		}
+		if wire.Severity == nil {
+			return errors.New("severity must not be null")
+		}
+		f.Suppressed = *wire.Suppressed
+		return nil
+	})
+	if err := jsonv2.Unmarshal(data, &b, jsonv2.WithUnmarshalers(finding)); err != nil {
 		return Baseline{}, fmt.Errorf("not a JSON baseline: %w", err)
-	}
-	if dec.More() {
-		return Baseline{}, errors.New("not a JSON baseline: trailing data")
 	}
 	switch {
 	case b.Tool != "adotaint" || b.Kind != BaselineKind:
@@ -105,10 +120,15 @@ func ReadBaseline(data []byte) (Baseline, error) {
 	case b.SchemaVersion != SchemaVersion:
 		return Baseline{}, fmt.Errorf("baseline schemaVersion %d; this adotaint reads %d", b.SchemaVersion, SchemaVersion)
 	}
+	seen := make(map[string]bool, len(b.Findings))
 	for i, f := range b.Findings {
 		if f.RuleID == "" || f.File == "" || f.Key == "" || len(f.Fingerprint) != 64 || len(f.EntryPoints) == 0 {
 			return Baseline{}, fmt.Errorf("baseline finding %d lacks ruleId, file, key, fingerprint or entryPoints; write a new baseline", i)
 		}
+		if seen[f.Fingerprint] {
+			return Baseline{}, fmt.Errorf("baseline finding %d: duplicate fingerprint", i)
+		}
+		seen[f.Fingerprint] = true
 	}
 	return b, nil
 }

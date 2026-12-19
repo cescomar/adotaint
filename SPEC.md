@@ -1107,7 +1107,8 @@ sorted and distinct. Schema: `docs/schema/report.schema.json`, checked against e
 `--baseline-out` writes `kind: Baseline` with `scope`, `rules` (id, parameters) and findings
 (ruleId, file, key, fingerprint, entryPoints, suppressed, severity) only. `--baseline` accepts only
 such a file (tool, kind, schemaVersion and every finding's fields are checked; anything else
-is exit 3).
+is exit 3). Each finding must have a unique fingerprint and an explicit boolean `suppressed`.
+`severity` may be absent but not null. Duplicate JSON keys and trailing data are invalid.
 
 `--baseline FILE` marks known findings `inBaseline` and reports `New`, `Existing`,
 `Resolved`, `Unverified`. A finding whose severity rose since the baseline counts as **New**

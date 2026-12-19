@@ -426,6 +426,68 @@ func TestDownloadPipeEndpoints(t *testing.T) {
 	}
 }
 
+func TestBaselineFindingValidation(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, filepath.Join(root, "azure-pipelines.yml"), unsafePipeline)
+	path := filepath.Join(t.TempDir(), "baseline.json")
+	if code, _, stderr := scanJSON(t, "--root", root, "--baseline-out", path); code != 1 {
+		t.Fatalf("first scan: exit %d %s", code, stderr)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var b report.Baseline
+	if err := json.Unmarshal(data, &b); err != nil {
+		t.Fatal(err)
+	}
+	b.Findings[0].Suppressed = true
+	b.Findings[0].Severity = 0 // v0.6 and v0.7
+	data, err = json.Marshal(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	before, after, ok := strings.Cut(string(data), `,"suppressed":true`)
+	if !ok {
+		t.Fatal("missing suppression in fixture")
+	}
+	for _, tc := range []struct {
+		name, fields, want string
+		exit               int
+	}{
+		{"legacy suppressed", `,"suppressed":true`, "", 1},
+		{"legacy accepted", `,"suppressed":false`, "", 0},
+		{"missing", ``, "suppressed", 3},
+		{"null", `,"suppressed":null`, "suppressed", 3},
+		{"wrong type", `,"suppressed":"false"`, "suppressed", 3},
+		{"duplicate key", `,"suppressed":true,"suppressed":false`, "suppressed", 3},
+		{"null severity", `,"suppressed":false,"severity":null`, "severity", 3},
+		{"wrong severity", `,"suppressed":false,"severity":42`, "severity", 3},
+	} {
+		writeFile(t, path, before+tc.fields+after)
+		code, _, stderr := scanJSON(t, "--root", root, "--baseline", path)
+		if code != tc.exit || tc.want != "" && (!strings.Contains(stderr, tc.want) || !strings.Contains(stderr, "/findings/0")) {
+			t.Errorf("%s: exit %d %s", tc.name, code, stderr)
+		}
+	}
+	b.Findings = append(b.Findings, b.Findings[0])
+	b.Findings[1].Suppressed = false
+	data, err = json.Marshal(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, path, string(data))
+	if code, _, stderr := scanJSON(t, "--root", root, "--baseline", path); code != 3 || !strings.Contains(stderr, "finding 1") || !strings.Contains(stderr, "fingerprint") {
+		t.Errorf("duplicate fingerprint: exit %d %s", code, stderr)
+	}
+	for _, suffix := range []string{"]", "}"} {
+		writeFile(t, path, before+`,"suppressed":false`+after+suffix)
+		if code, _, _ := scanJSON(t, "--root", root, "--baseline", path); code != 3 {
+			t.Errorf("trailing %s: exit %d", suffix, code)
+		}
+	}
+}
+
 func TestBaselineEndToEnd(t *testing.T) {
 	root, dir := t.TempDir(), t.TempDir()
 	writeFile(t, filepath.Join(root, "azure-pipelines.yml"), unsafePipeline)

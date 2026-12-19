@@ -7,6 +7,9 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- `--baseline` now rejects missing or null `suppressed` flags, null severities, duplicate
+  JSON keys or fingerprints, and trailing data (exit 3). Older baselines without `severity`
+  remain valid.
 - `PowerShellOnTargetMachines@3` now checks `NewPsSessionOptionArguments` for injection
   and token exposure regardless of the script mode.
 - Pipeline resource branches and requesters declared in `extends` templates are now
