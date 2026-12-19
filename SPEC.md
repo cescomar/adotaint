@@ -851,7 +851,7 @@ coverage. A
 pipeline whose coverage is not `Evaluated` may miss facts: consumers treat its lists as
 incomplete, never as "none".
 
-- `mappedRepositories` (optional, schema 1) lists **all** `--repository` aliases sorted by
+- `mappedRepositories` (since v0.9.0, optional, schema 1) lists **all** `--repository` aliases sorted by
   alias, not just repositories declared in the YAML or used by one pipeline. Each revision is
   the `--repository-revision` label or `null` if unknown. Omitted without mappings and in
   older files. Missing metadata is not evidence that no templates were used. Like
@@ -904,7 +904,7 @@ incomplete, never as "none".
   documents that a variable in the YAML `variables:` block cannot be overridden at queue
   time. Stage, job and conditional definitions are not listed (other jobs or branches still
   read the queue-time value), nor variable groups.
-- `yamlBoundVariablesInCodeSinks` (optional, schema 1): names in `variablesInCodeSinks`
+- `yamlBoundVariablesInCodeSinks` (since v0.9.0, optional, schema 1): names in `variablesInCodeSinks`
   for which **every** direct and transitive read in **any sink, including argv**, has an
   unconditional definition visible in its YAML scope (pipeline, stage or job). An argv-only
   name never enters the list. A conditional assignment with an

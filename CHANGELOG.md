@@ -5,6 +5,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-19
+
 The updated facts schema still accepts v0.8.0 files. External validators using the v0.8.0
 JSON schema reject the new fields `yamlBoundVariablesInCodeSinks` and `mappedRepositories`.
 Update those validators to the new `docs/schema/facts.schema.json` before sending new facts.
