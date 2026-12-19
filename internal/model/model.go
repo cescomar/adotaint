@@ -85,7 +85,8 @@ type Run struct {
 // pools, and the pools and deployment environments it declares (for the facts file, SPEC §9).
 type Context struct {
 	Entry        string
-	File         *yamlx.File // the entry file (triggers and resources live there only)
+	File         *yamlx.File // the entry file
+	Pipelines    []string    // pipeline resource aliases from the entry file and its extends chain
 	Variables    *Scope      // pipeline-level variables: the entry file's and the extends template's
 	Steps        []*Step
 	Jobs         []*Job // jobs and hooks that run on some pool, in model order
@@ -190,7 +191,7 @@ type Step struct {
 	Kind        string            // script, bash, pwsh, powershell, checkout, task, download, ...
 	Value       *yaml.Node        // the shorthand value: script text, checkout target, task name
 	Task        string            // task name without version, for task steps
-	TaskMajor   int               // -1 when the version is not a number
+	TaskMajor   int               // -1 unless the version is N or N.m.p with a representable major
 	Inputs      map[string]*Input // lowercase input name
 	Conditional *Conditional
 	Scope       *Scope

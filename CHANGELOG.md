@@ -5,6 +5,22 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- `PowerShellOnTargetMachines@3` now checks `NewPsSessionOptionArguments` for injection
+  and token exposure regardless of the script mode.
+- Pipeline resource branches and requesters declared in `extends` templates are now
+  tracked for each pipeline that extends them.
+- `task.setvariable` now handles spaces and case in boolean values and keeps both possible
+  variable names when `isOutput` is uncertain. `build.updatebuildnumber` now propagates
+  untrusted values to later steps of the same job.
+- Pinning a full task version such as `SSH@0.284.0` no longer hides findings. Unrecognized
+  versions and GUIDs with `args` or `commands` now report a coverage gap.
+- An empty `--root` or `entryPoints: []` now fails with exit 3. Omit these options to
+  scan the current directory or discover pipelines, respectively.
+- The Linux CI example now stops before extraction on checksum failure, runs from a
+  fresh agent temp directory and scans the complete list in the trusted config.
+
 ## [0.9.0] - 2026-12-19
 
 The updated facts schema still accepts v0.8.0 files. External validators using the v0.8.0

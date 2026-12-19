@@ -132,7 +132,8 @@ adotaint rules            # list rules with severity and parameters
 adotaint version
 ```
 
-- `--root` defaults to the current directory. `ENTRY` paths are relative to the root.
+- Omitting `--root` selects the current directory. An explicitly empty `--root` is an
+  error (exit 3). `ENTRY` paths are relative to the root.
 - Multiple outputs in one run are allowed: `--format` (default `console`) goes to stdout, or
   to `--output FILE`; `--json`, `--sarif`, `--baseline-out`, `--facts` write files in the
   same run. An empty file argument, an unknown format, an unreadable or malformed baseline, a
@@ -208,6 +209,7 @@ already established before a limit stops a branch are kept.
 
 An entry point is a pipeline definition file; it may **also** be a template. Sources, in order:
 1. `ENTRY` arguments or `--entry-points FILE`, otherwise `entryPoints` in the config file.
+   If present, `entryPoints` must be a nonempty list (exit 3 for `[]`); omit it for discovery.
    The inventory is a nonempty UTF-8 JSON array of repository-relative paths for this
    `--root`, for example `["first.yml","pipelines/second.yml"]`. It is read only when named
    by the caller. Repeating the flag, mixing it with positional paths, an empty or malformed
@@ -495,6 +497,7 @@ AzurePowerShell@6) and the task code.
 | `SSH@0` | `runOptions` (`commands`) | `args` in script mode, appended to the remote command line (sanitized only behind a task feature flag) | `Arguments` | High |
 | `PowerShellOnTargetMachines@3` | `ScriptType` (`Inline`) | `InlineScript` in Inline mode | `InlineScript` | High |
 | `PowerShellOnTargetMachines@3` | `ScriptType` (`Inline`) | `ScriptArguments` in FilePath mode, joined into the remote PowerShell invocation | `Arguments` | High |
+| `PowerShellOnTargetMachines@3` | any `ScriptType` | `NewPsSessionOptionArguments`, evaluated by `Invoke-Expression` to create the session options | `Arguments` | High |
 
 - When the mode input is absent, the task default applies (the agent merges `task.json`
   defaults): a `script` input on `Bash@3` without `targetType` is never run and is **not** a
@@ -509,10 +512,12 @@ AzurePowerShell@6) and the task code.
   is kept at the worst severity (High) and the rule also emits `DynamicValue`; it is argv
   (Medium) only when every possible `scriptType` is `bash`.
 - A task named by an expression (`task: ${{ parameters.task }}`) with an input named like a
-  sink (`script`, `inline`, `inlineScript`, `arguments`, `scriptArguments`) is `DynamicValue`.
+  sink (`script`, `inline`, `inlineScript`, `arguments`, `scriptArguments`, `args`, `commands`,
+  `NewPsSessionOptionArguments`) is `DynamicValue`.
 - Task names and input names match case-insensitively; aliases are resolved. A fully
   qualified name (`publisher.extension.contribution.TaskName@N`) is matched on its last
-  segment. A task referenced by GUID, or a major version not in the table, is `Unknown`
+  segment. Both `@N` and a pinned `@N.m.p` (decimal components) use major `N`. A GUID,
+  an unrecognized version of a known task or an unsupported major is `Unknown`
   (`UnknownTaskVersion`) when it has inputs named like a known sink. Any other task is not
   modeled: an input named like code (`script`, `inlineScript`, `inline`, `commands`) whose
   value references a variable, parameter or expression is `Unknown` (`UnmodeledTask`), never
@@ -608,7 +613,8 @@ up to three locations as `file:line (Reason)`, then a count.
   Optional, not in the default list: `System.PullRequest.TargetBranch`,
   `Build.RequestedForEmail`, `Build.QueuedBy`.
   **Derived sources** (since v0.6.0, always on, per entry point, runtime only): for each
-  alias of `resources.pipelines` in the entry file, `resources.pipeline.<alias>.sourceBranch`
+  alias of `resources.pipelines` in the entry file or its `extends` chain,
+  `resources.pipeline.<alias>.sourceBranch`
   (branch of the upstream run) and `resources.pipeline.<alias>.requestedFor` (an alias may
   contain `-`); Microsoft documents pipeline resource metadata as runtime only, so
   `${{ variables[...] }}` of them is not a finding. And `Build.BuildNumber` when the entry
@@ -647,8 +653,14 @@ up to three locations as `file:line (Reason)`, then a count.
   logging command `##vso[task.setvariable variable=NAME;...]VALUE` may set `NAME` for the
   **later steps of the same job**, in model order (with `isOutput=true`, under every name the
   step may have, also the values of a `name: ${{ parameters.x }}`; a name given by another
-  expression is `DynamicValue`). Recognition follows the agent's parser:
-  ordinal `##vso[`, area and event case-insensitive, one space, property keys as written. The
+  expression is `DynamicValue`). `##vso[build.updatebuildnumber]VALUE` may likewise
+  set `Build.BuildNumber` for later steps of that job, independently of the initial `name:`.
+  Recognition follows the agent's parser: ordinal `##vso[`, area and event case-insensitive,
+  one space before properties, no trimming of property keys or variable names.
+  `isOutput` and `isSecret` accept `true` ignoring case and surrounding whitespace, not `1`.
+  A single known YAML value or parameter binding can determine the flag; when indeterminate,
+  keep both the qualified and plain names for `isOutput`, and the possible public export
+  for `isSecret`. The
   value is the rest of the command line up to the first unquoted `;` `|` `&` `>` (echo joins
   its arguments; a quote mark ends a variable name); the shell expands no environment variable
   inside single quotes or after its escape character (bash `\`, PowerShell `` ` ``); `script`
@@ -667,8 +679,9 @@ up to three locations as `file:line (Reason)`, then a count.
   step without `name:` cannot be read; names allow `-`).
   **Every command is a possible write joined with what was there:** nothing proves the script
   printed it, so a later safe value never clears an earlier one, and `isreadonly` is not
-  honored (the agent enforces it only behind a server flag). The command is ineffective in a
-  step with `enabled: false`, or when every possible `target.settableVariables` forbids it
+  honored (the agent enforces it only behind a server flag). Neither command takes effect in a
+  step with `enabled: false`. Only `task.setvariable` is also excluded when every possible
+  `target.settableVariables` forbids it
   (`none`, or a list of literal names without it; a pattern may allow it; a target set only
   in conditional branches may be absent). A value that is not literal (command substitution,
   including a macro-shaped `$(date)` with no such variable; a shell or unknown environment

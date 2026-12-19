@@ -155,6 +155,9 @@ func Parse(data []byte, catalog []rules.Rule) (Config, error) {
 	var errs []error
 	add := func(format string, args ...any) { errs = append(errs, fmt.Errorf("config: "+format, args...)) }
 
+	if raw.EntryPoints != nil && len(raw.EntryPoints) == 0 {
+		add("entryPoints: expected at least one path (omit entryPoints for discovery)")
+	}
 	cfg.EntryPoints = raw.EntryPoints
 	checkList("entryPoints", raw.EntryPoints, add)
 	// Defaults stay unless exclude is given; `exclude: []` clears them on purpose.

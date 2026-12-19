@@ -164,7 +164,7 @@ func yml001Finding(h hit) Finding {
 		f.Detail += fmt.Sprintf(" It arrives through variable %s.", via)
 	}
 	if s := h.setBy; s != nil {
-		f.Detail += fmt.Sprintf(" Variable %s may be set at runtime by step %s with a task.setvariable logging command (%s:%d).", s.name, s.step, s.file, s.line)
+		f.Detail += fmt.Sprintf(" Variable %s may be set at runtime by step %s with a %s logging command (%s:%d).", s.name, s.step, s.command, s.file, s.line)
 	}
 	if h.key != "" {
 		f.Key = h.key

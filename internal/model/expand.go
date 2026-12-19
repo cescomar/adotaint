@@ -370,7 +370,7 @@ func (e *expander) pipeline(f *yamlx.File) {
 	e.openIfDynamic(fr, scope, f.Root)
 	e.each(fr, f.Root, "variables", "", func(vf frame, en yamlx.Entry, _ string) { e.variables(vf, en.Value, scope, en.Cond != nil) })
 	e.copiedKeys(fr, f.Root, "trigger", "pr", "schedules", "resources", "name")
-	ext := e.extendsOf(fr, f.Root)
+	ext := e.pipelineRoot(fr, f.Root)
 	fr = fr.enclosing(e.settings(fr, f.Root, false)) // a pool next to extends applies to the template's jobs
 	if ext != nil {
 		e.extends(fr, ext)
@@ -551,7 +551,7 @@ func (e *expander) extends(fr frame, ext *yaml.Node) {
 	e.include(fr, ref, ext, "extends", func(tf frame, root *yaml.Node) {
 		e.openIfDynamic(tf, tf.scope, root)
 		e.each(tf, root, "variables", "", func(vf frame, en yamlx.Entry, _ string) { e.variables(vf, en.Value, tf.scope, en.Cond != nil) })
-		next := e.extendsOf(tf, root)
+		next := e.pipelineRoot(tf, root)
 		in := tf.enclosing(e.settings(tf, root, false))
 		e.body(in, root, "") // a body next to extends (a gap) is still read: its findings are kept
 		if next != nil {
@@ -565,12 +565,21 @@ func (e *expander) extends(fr frame, ext *yaml.Node) {
 	})
 }
 
-// extendsOf returns the `extends:` written at the root m of the entry file or of an extends
-// template (the last one). It records DynamicStructure at every other `extends` key (under
+// pipelineRoot collects pipeline resource aliases and returns the last `extends:` written
+// in the entry file or an extends template. It records DynamicStructure at every other `extends` key (under
 // `${{ if }}` or `${{ insert }}`, or copied by `${{ each }}`: which template runs is not
 // modeled; it never replaces the written one) and, when m extends, at every `stages`, `jobs`
 // or `steps` key next to it (not run as written).
-func (e *expander) extendsOf(fr frame, m *yaml.Node) *yaml.Node {
+func (e *expander) pipelineRoot(fr frame, m *yaml.Node) *yaml.Node {
+	res, _ := yamlx.Get(m, "resources")
+	if list, _ := yamlx.Get(res, "pipelines"); list != nil {
+		for _, item := range list.Content {
+			alias, _ := yamlx.Get(item, "pipeline")
+			if name, ok := yamlx.Scalar(alias); ok {
+				e.ctx.Pipelines = append(e.ctx.Pipelines, name)
+			}
+		}
+	}
 	ext, _ := yamlx.Get(m, "extends")
 	entries, _ := e.entries(fr, m)
 	for _, en := range entries {
@@ -1083,6 +1092,7 @@ func mayTargetVMs(entries []yamlx.Entry) bool {
 }
 
 var stepKinds = []string{"script", "bash", "pwsh", "powershell", "checkout", "task", "download", "downloadBuild", "getPackage", "publish", "reviewApp"}
+var taskVersion = regexp.MustCompile(`^[0-9]+(?:\.[0-9]+\.[0-9]+)?$`)
 
 func (e *expander) step(fr frame, item *yaml.Node, prefix string, next func(string) string) {
 	entries, dynamic := e.entries(fr, item)
@@ -1108,8 +1118,11 @@ func (e *expander) step(fr frame, item *yaml.Node, prefix string, next func(stri
 		if v, ok := yamlx.Scalar(s.Value); ok {
 			name, version, _ := strings.Cut(v, "@")
 			s.Task = name
-			if major, err := strconv.Atoi(version); err == nil {
-				s.TaskMajor = major
+			if taskVersion.MatchString(version) {
+				part, _, _ := strings.Cut(version, ".")
+				if major, err := strconv.Atoi(part); err == nil {
+					s.TaskMajor = major
+				}
 			}
 		}
 		s.Inputs = map[string]*Input{}

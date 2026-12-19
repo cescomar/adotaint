@@ -83,6 +83,9 @@ func runScan(args []string, stdout, stderr io.Writer) int {
 		}
 		return fail(stderr, "adotaint scan: %s", err)
 	}
+	if *root == "" {
+		return fail(stderr, "adotaint scan: --root needs a directory")
+	}
 	set := map[string]bool{}
 	fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
 	threshold, err := engine.ParseFailOn(*failOn)

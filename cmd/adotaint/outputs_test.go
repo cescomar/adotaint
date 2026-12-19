@@ -52,6 +52,196 @@ func readFacts(t *testing.T, path string) report.Facts {
 	return got
 }
 
+func TestScanRoot(t *testing.T) {
+	t.Chdir(t.TempDir())
+	writeFile(t, "pipeline.yml", unsafePipeline)
+	for _, tc := range []struct {
+		args []string
+		exit int
+	}{
+		{nil, 1},
+		{[]string{"--root", ""}, 3},
+		{[]string{"--root=", "--root", "."}, 1},
+		{[]string{"--root", ".", "--root="}, 3},
+	} {
+		var stdout, stderr bytes.Buffer
+		if code := run(append([]string{"scan"}, tc.args...), &stdout, &stderr); code != tc.exit {
+			t.Errorf("%q: exit %d, want %d: %s", tc.args, code, tc.exit, stderr.String())
+		}
+	}
+}
+
+func TestEmptyConfigEntryPoints(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, filepath.Join(root, "pipeline.yml"), unsafePipeline)
+	config := filepath.Join(t.TempDir(), "config.yml")
+	for body, want := range map[string]int{"entryPoints: []\n": 3, "rules: {}\n": 1} {
+		writeFile(t, config, body)
+		if code, _, stderr := scanJSON(t, "--root", root, "--config", config); code != want {
+			t.Errorf("%q: exit %d, want %d: %s", body, code, want, stderr)
+		}
+	}
+}
+
+func TestTaskArgumentSinks(t *testing.T) {
+	for _, tc := range []struct {
+		task, mode, input string
+		gap               string
+	}{
+		{"PowerShellOnTargetMachines@3", "ScriptType: Inline", "NewPsSessionOptionArguments", ""},
+		{"PowerShellOnTargetMachines@3", "ScriptType: FilePath", "NewPsSessionOptionArguments", ""},
+		{"PowerShellOnTargetMachines@3", "ScriptType: $(mode)", "NewPsSessionOptionArguments", "DynamicValue"},
+		{"SSH@0.284.0", "runOptions: script", "args", ""},
+		{"SSH@0.284", "runOptions: script", "args", "UnknownTaskVersion"},
+		{"SSH@0.a.0", "runOptions: script", "args", "UnknownTaskVersion"},
+		{"SSH@99.1.2", "runOptions: script", "args", "UnknownTaskVersion"},
+		{"91443475-df55-4874-944b-39253b558790@0", "runOptions: script", "args", "UnknownTaskVersion"},
+		{"91443475-df55-4874-944b-39253b558790@0", "runOptions: commands", "commands", "UnknownTaskVersion"},
+		{"${{ parameters.task }}", "runOptions: commands", "commands", "DynamicValue"},
+	} {
+		t.Run(tc.task+"/"+tc.mode, func(t *testing.T) {
+			root := t.TempDir()
+			writeFile(t, filepath.Join(root, "p.yml"), "steps:\n- task: "+tc.task+"\n  inputs:\n    "+tc.mode+"\n    "+tc.input+": $(Build.SourceBranchName) $(System.AccessToken)\n")
+			path := filepath.Join(root, "facts.json")
+			code, rep, stderr := scanJSON(t, "--root", root, "--facts", path, "p.yml")
+			if code == 3 {
+				t.Fatal(stderr)
+			}
+			p := readFacts(t, path).Pipelines[0]
+			if tc.gap != "" && !slices.Contains(p.Coverage.Reasons, tc.gap) {
+				t.Errorf("want %s, got %+v", tc.gap, p.Coverage)
+			}
+			findings := rep["findings"].([]any)
+			if tc.gap != "" && tc.input != "NewPsSessionOptionArguments" {
+				if code != 2 || len(findings) != 0 {
+					t.Errorf("expected a gap only: exit %d, %d findings", code, len(findings))
+				}
+				return
+			}
+			if code != 1 || len(findings) != 2 || !slices.Equal(p.VariablesInCodeSinks, []string{"Build.SourceBranchName", "System.AccessToken"}) {
+				t.Fatalf("exit %d, %d findings, code inputs %v", code, len(findings), p.VariablesInCodeSinks)
+			}
+			for i, want := range []string{"YML001 High Arguments:Build.SourceBranchName", "YML009 Medium Arguments:System.AccessToken"} {
+				f := findings[i].(map[string]any)
+				if got := f["ruleId"].(string) + " " + f["severity"].(string) + " " + f["key"].(string); got != want {
+					t.Errorf("got %s, want %s", got, want)
+				}
+			}
+		})
+	}
+}
+
+func TestExtendedPipelineResources(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, filepath.Join(root, "a.yml"), "extends: {template: upstream.yml}\n")
+	writeFile(t, filepath.Join(root, "b.yml"), "extends: {template: shared.yml}\n")
+	writeFile(t, filepath.Join(root, "upstream.yml"), `resources:
+  pipelines:
+  - pipeline: up
+    source: sourcePipeline
+extends: {template: shared.yml}
+`)
+	writeFile(t, filepath.Join(root, "shared.yml"), `steps:
+- bash: echo $(resources.pipeline.up.sourceBranch) $(resources.pipeline.up.requestedFor)
+- bash: echo ${{ variables['resources.pipeline.up.sourceBranch'] }}
+`)
+	code, rep, stderr := scanJSON(t, "--root", root, "a.yml", "b.yml")
+	if code != 1 {
+		t.Fatalf("exit %d, want 1: %s", code, stderr)
+	}
+	findings := rep["findings"].([]any)
+	if len(findings) != 2 {
+		t.Fatalf("want two runtime reads: %v", findings)
+	}
+	for _, finding := range findings {
+		f := finding.(map[string]any)
+		if f["severity"] != "High" || !slices.Equal(f["entryPoints"].([]any), []any{"a.yml"}) {
+			t.Errorf("wrong scope: %v", f)
+		}
+	}
+}
+
+func TestSetVariableFlags(t *testing.T) {
+	for flag, want := range map[string][]string{
+		"isOutput= TrUe ":                   {"pub.x"},
+		"isOutput=1":                        {"copied", "x"},
+		" isOutput=true":                    {"copied", "x"},
+		"isOutput=$(publish)":               {"pub.x"},
+		"isOutput=$(disabled)":              {"copied", "x"},
+		"isOutput=${{ variables.publish }}": {"pub.x"},
+		"isOutput=${{ parameters.q }}":      {"pub.x"},
+		"isOutput=$(unknown)":               {"copied", "pub.x", "x"},
+		"isOutput=${{ parameters.p }}":      {"copied", "pub.x", "x"},
+		"isOutput=$FLAG":                    {"copied", "pub.x", "x"},
+		"issecret= TRUE ":                   {"x"},
+		"issecret=$(publish)":               {"x"},
+		"issecret=$(unknown)":               {"copied", "x"},
+	} {
+		t.Run(flag, func(t *testing.T) {
+			root := t.TempDir()
+			writeFile(t, filepath.Join(root, "p.yml"), `parameters:
+- name: p
+  type: boolean
+  default: true
+- name: q
+  type: string
+  default: 'true'
+  values: ['true']
+variables: {publish: true, disabled: false, x: safe}
+steps:
+- bash: echo "##vso[task.setvariable variable=x;`+flag+`]$BUILD_SOURCEBRANCHNAME"
+  name: pub
+- bash: echo "##vso[task.setvariable variable=copied]$X"
+- bash: echo $(x) $(pub.x) $(copied)
+`)
+			code, rep, stderr := scanJSON(t, "--root", root, "p.yml")
+			if code != 1 {
+				t.Fatalf("exit %d, want 1: %s", code, stderr)
+			}
+			var got []string
+			for _, finding := range rep["findings"].([]any) {
+				got = append(got, finding.(map[string]any)["via"].(string))
+			}
+			slices.Sort(got)
+			if !slices.Equal(got, want) {
+				t.Errorf("tainted %v, want %v", got, want)
+			}
+		})
+	}
+}
+
+func TestUpdateBuildNumber(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, filepath.Join(root, "p.yml"), `name: stable
+jobs:
+- job: producer
+  steps:
+  - bash: |
+      echo "##vso[build.updatebuildnumber]$BUILD_SOURCEBRANCHNAME"
+      echo $(Build.BuildNumber)
+    target:
+      settableVariables: none
+  - bash: echo "##vso[build.updatebuildnumber]stable"
+  - bash: echo $(Build.BuildNumber)
+    name: consumer
+- job: independent
+  steps:
+  - bash: echo $(Build.BuildNumber)
+`)
+	code, rep, stderr := scanJSON(t, "--root", root, "p.yml")
+	if code != 1 {
+		t.Fatalf("exit %d, want 1: %s", code, stderr)
+	}
+	findings := rep["findings"].([]any)
+	if len(findings) != 1 {
+		t.Fatalf("want one later read in the same job, got %v", findings)
+	}
+	f := findings[0].(map[string]any)
+	if f["via"] != "Build.BuildNumber" || !strings.Contains(f["structuralPath"].(string), "steps[consumer]") || !strings.Contains(f["detail"].(string), "build.updatebuildnumber") {
+		t.Errorf("wrong runtime flow: %v", f)
+	}
+}
+
 func TestEntryPointInventory(t *testing.T) {
 	root, dir := t.TempDir(), t.TempDir()
 	writeFile(t, filepath.Join(root, "first.yml"), "steps:\n- template: second.yml\n  parameters: {label: demo}\n")

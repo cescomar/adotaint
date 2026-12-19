@@ -56,6 +56,50 @@ func TestCanariesNeverReachOutput(t *testing.T) {
 	}
 }
 
+// Exercise the documented Linux step offline, with a real archive and a wrong digest.
+func TestCIChecksumFailure(t *testing.T) {
+	bash, err := exec.LookPath("bash")
+	if runtime.GOOS == "windows" {
+		// Prefer Git Bash over the Windows launcher for WSL.
+		if git, e := exec.LookPath("git"); e == nil {
+			path := filepath.Join(filepath.Dir(git), "..", "bin", "bash.exe")
+			if _, e := os.Stat(path); e == nil {
+				bash, err = path, nil
+			}
+		}
+	}
+	if err != nil {
+		t.Skip("requires bash")
+	}
+	data, err := os.ReadFile(filepath.Join("..", "..", "README.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, rest, _ := strings.Cut(string(data), "- script: |\n")
+	step, _, ok := strings.Cut(rest, "\n  displayName: adotaint")
+	if !ok {
+		t.Fatal("cannot locate the CI step")
+	}
+	step = strings.NewReplacer("<sha256 from checksums.txt>", strings.Repeat("0", 64),
+		"$(Agent.TempDirectory)", "$work", "$(Build.ArtifactStagingDirectory)", "$work",
+		"$(Build.SourcesDirectory)", "$work").Replace(step)
+	cmd := exec.Command(bash, "--noprofile", "--norc", "-c", `export LC_ALL=C
+work=$PWD
+release=adotaint_v0.9.0_linux_amd64
+mkdir "$release" || exit 10
+printf '#!/bin/bash\necho scanned\n' > "$release/adotaint"
+chmod +x "$release/adotaint"
+tar czf release.tar.gz "$release" && rm -r "$release" || exit 11
+curl() { cp "$work/release.tar.gz" "$3"; }
+tar() { echo extracting; command tar "$@"; }
+`+step)
+	cmd.Dir = t.TempDir()
+	out, err := cmd.CombinedOutput()
+	if err == nil || !bytes.Contains(out, []byte("FAILED")) || bytes.Contains(out, []byte("extracting")) || bytes.Contains(out, []byte("scanned")) {
+		t.Errorf("wrong digest must stop the step: %v\n%s", err, out)
+	}
+}
+
 func TestScanErrors(t *testing.T) {
 	root := filepath.Join("..", "..", "testdata", "cases", "YML001", "01-bash-source-branch-name", "repo")
 	for name, args := range map[string][]string{

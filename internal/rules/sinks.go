@@ -31,7 +31,7 @@ type sink struct {
 
 var taskGUID = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 
-var sinkLikeInputs = []string{"script", "inlinescript", "inline", "arguments", "scriptarguments"}
+var sinkLikeInputs = []string{"script", "inlinescript", "inline", "arguments", "scriptarguments", "args", "commands", "newpssessionoptionarguments"}
 
 // codeLikeInputs are input names that hold code in the tasks of the table: another task with
 // one of them referencing a variable or parameter may run that text.
@@ -215,6 +215,7 @@ func stepSinks(s *model.Step) (sinks []sink, unknowns []string) {
 			}
 		}
 	case "powershellontargetmachines": // ScriptType Inline (default) or FilePath, whose arguments join the remote PowerShell command
+		add("NewPsSessionOptionArguments", SinkArguments, High) // Invoke-Expression before script selection
 		if set, ok := modes("ScriptType", "inline"); !ok {
 			dynamic()
 		} else {

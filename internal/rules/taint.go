@@ -67,7 +67,7 @@ func (a taint) or(b taint) taint {
 	return a
 }
 
-// runtimeVar is what steps of a job may have set with ##vso[task.setvariable] (SPEC §7.3),
+// runtimeVar is what steps of a job may have set with logging commands (SPEC §7.3),
 // as later steps see it: through $(name) (value), and through the environment (env), which
 // only public settings feed. Settings only add possibilities: nothing proves that a command
 // ran, so a later safe value never clears an earlier one.
@@ -79,6 +79,7 @@ type runtimeVar struct {
 	file     string
 	line     int
 	step     string
+	command  string
 }
 
 var (
@@ -86,9 +87,9 @@ var (
 	indirectMacro = regexp.MustCompile(`\$\(\$\{\{\s*parameters\.([A-Za-z0-9_]+)\s*\}\}\)`)
 	macroRef      = regexp.MustCompile(`\$\(([A-Za-z0-9_.-]+)\)`)
 	wholeParam    = regexp.MustCompile(`^\$\{\{\s*parameters\.([A-Za-z0-9_]+)\s*\}\}$`)
-	// setVariable is the logging command as the agent parses it (Command.TryParse): an
-	// ordinal "##vso[", area and event matched case-insensitively, one space, properties.
-	setVariable = regexp.MustCompile(`##vso\[(?i:task\.setvariable) ([^\]\r\n]*)\]`)
+	// Command.TryParse: ordinal "##vso[", case-insensitive area and event, one space
+	// before properties. The second capture holds task.setvariable properties only.
+	loggingCommand = regexp.MustCompile(`##vso\[(?i:(task\.setvariable ([^\]\r\n]*)|build\.updatebuildnumber))\]`)
 	// envRef is an environment variable read by bash, PowerShell or cmd (also %X:a=b%, %X:~n%
 	// and delayed !X!).
 	envRef = regexp.MustCompile(`(?i)\$\{?env:([A-Za-z_][A-Za-z0-9_]*)\}?|\$\{?([A-Za-z_][A-Za-z0-9_]*)\}?|%([A-Za-z_][A-Za-z0-9_]*)(?::[^%\r\n]*)?%|!([A-Za-z_][A-Za-z0-9_]*)(?::[^!\r\n]*)?!`)
@@ -413,7 +414,7 @@ func scanSources(run *model.Run, sourcesOf func(*model.Context) sources, found f
 	return unknowns
 }
 
-// setVariables records the ##vso[task.setvariable] commands printed by the inline scripts of
+// setVariables records variable writes from logging commands in the inline scripts of
 // a step for the later steps of its job. Every command is a possible write joined with what
 // was there: the script may branch, the step may not run, and nothing here proves the command
 // was printed. isreadonly is not honored (the agent enforces it only behind a server flag).
@@ -437,43 +438,25 @@ func setVariables(ctx *model.Context, step *model.Step, sinks []sink, src source
 		texts, _ := sinkTexts(ctx, step, sk) // an unreadable script body is YML008's gap, not a variable
 		for _, t := range texts {
 			text, _ := yamlx.Scalar(t.node)
-			refs := t.file.Find(t.node, setVariable)
-			for i, m := range setVariable.FindAllStringSubmatchIndex(text, -1) {
-				props := map[string]string{}
-				for _, p := range strings.Split(text[m[2]:m[3]], ";") {
-					k, v, _ := strings.Cut(p, "=")
-					props[strings.ToLower(k)] = v // keys are not trimmed by the agent
-				}
+			refs := t.file.Find(t.node, loggingCommand)
+			for i, m := range loggingCommand.FindAllStringSubmatchIndex(text, -1) {
 				raw, expanded := payload(text, m[0], m[1], shellOf(step))
 				value := valueTaint(ctx, raw, expanded, step, src, rt)
-				name := props["variable"]
-				if !macroName.MatchString(name) {
-					if value.source != "" || value.dynamic && src.unclassified {
-						unknowns = append(unknowns, "DynamicValue") // a name computed at runtime
-					}
-					continue
-				}
-				if !settable(step, name) {
-					continue
-				}
-				names := []string{name}
-				if strings.EqualFold(props["isoutput"], "true") {
-					// Read as $(step.name): unreachable without a step name; every possible name.
+				command, names, public := "build.updatebuildnumber", []string{"Build.BuildNumber"}, true
+				if m[4] >= 0 {
+					command = "task.setvariable"
 					var unknown bool
-					names, unknown = stepNames(ctx, step)
+					names, public, unknown = variableTargets(ctx, step, rt, text[m[4]:m[5]])
 					if unknown && (value.source != "" || value.dynamic && src.unclassified) {
 						unknowns = append(unknowns, "DynamicValue") // a later read may use a name not known here
-					}
-					for i := range names {
-						names[i] += "." + name
 					}
 				}
 				if value.source != "" {
 					value.dynamic = false
 				}
 				for _, n := range names {
-					v := &runtimeVar{name: n, value: value, file: t.file.Path, step: step.Path}
-					if !strings.EqualFold(props["issecret"], "true") {
+					v := &runtimeVar{name: n, value: value, file: t.file.Path, step: step.Path, command: command}
+					if public {
 						v.env, v.exported = value, true
 					}
 					if i < len(refs) {
@@ -491,6 +474,81 @@ func setVariables(ctx *model.Context, step *model.Step, sinks []sink, src source
 	return unknowns
 }
 
+// variableTargets returns all possible macro names, whether the setting may be exported,
+// and whether some name could not be established.
+func variableTargets(ctx *model.Context, step *model.Step, rt map[string]*runtimeVar, properties string) (names []string, public, unknown bool) {
+	var name, output, secret string
+	for p := range strings.SplitSeq(properties, ";") {
+		k, v, _ := strings.Cut(p, "=")
+		switch strings.ToLower(k) { // the agent does not trim property keys or variable names
+		case "variable":
+			name = v
+		case "isoutput":
+			output = v
+		case "issecret":
+			secret = v
+		}
+	}
+	if !macroName.MatchString(name) {
+		return nil, false, true
+	}
+	if !settable(step, name) {
+		return nil, false, false
+	}
+	qualified, plain := commandFlag(ctx, step, rt, output)
+	if qualified {
+		names, unknown = stepNames(ctx, step)
+		for i := range names {
+			names[i] += "." + name
+		}
+	}
+	if plain {
+		names = append(names, name)
+	}
+	_, public = commandFlag(ctx, step, rt, secret)
+	return names, public, unknown
+}
+
+// commandFlag models Boolean.TryParse (invalid literals mean false). Preserve both
+// possibilities when the macro, template or shell can supply an unknown value.
+func commandFlag(ctx *model.Context, step *model.Step, rt map[string]*runtimeVar, value string) (yes, no bool) {
+	value = strings.TrimSpace(value)
+	var name string
+	switch {
+	case strings.HasPrefix(value, "$(") && strings.HasSuffix(value, ")"):
+		name = value[2 : len(value)-1]
+		if rt[strings.ToLower(name)] != nil {
+			return true, true
+		}
+	case strings.HasPrefix(value, "${{") && strings.HasSuffix(value, "}}"):
+		if m := varExpr.FindStringSubmatch(value[3 : len(value)-2]); m != nil {
+			name = m[1] + m[2]
+		} else if m := wholeParam.FindStringSubmatch(value); m != nil {
+			texts, free, deep := choices(ctx, step, m[1])
+			if free || deep || len(texts) != 1 {
+				return true, true
+			}
+			text, ok := yamlx.Scalar(texts[0].node)
+			if !ok {
+				return true, true
+			}
+			value = strings.TrimSpace(text)
+		}
+	}
+	if name != "" {
+		v := step.Scope.Lookup(name)
+		if v == nil || v.Conditional || v.Value == nil || step.Scope.Open() {
+			return true, true
+		}
+		value = strings.TrimSpace(v.Value.Value)
+	}
+	if strings.ContainsAny(value, "$`") || strings.ContainsAny(value, "%!") && envRef.MatchString(value) {
+		return true, true
+	}
+	yes = strings.EqualFold(value, "true")
+	return yes, !yes
+}
+
 // join keeps every possibility of the macro value and of the exported value; the location
 // named in findings is the setting that brought the source.
 func join(a, b *runtimeVar) *runtimeVar {
@@ -499,7 +557,7 @@ func join(a, b *runtimeVar) *runtimeVar {
 	}
 	out := *a
 	if a.value.source == "" && b.value.source != "" {
-		out.file, out.line, out.step = b.file, b.line, b.step
+		out.file, out.line, out.step, out.command = b.file, b.line, b.step, b.command
 	}
 	out.value = a.value.or(b.value)
 	out.env = a.env.or(b.env)
@@ -591,7 +649,7 @@ func allows(target *yaml.Node, name string) bool {
 	return false
 }
 
-// valueTaint classifies the value of a setvariable command: the source it reaches through
+// valueTaint classifies the payload of a logging command: the source it reaches through
 // macros or environment variables, else dynamic when it holds anything that is not literal
 // text (command substitution, an unknown shell or environment variable).
 func valueTaint(ctx *model.Context, raw, expanded string, step *model.Step, src sources, rt map[string]*runtimeVar) taint {
@@ -705,7 +763,7 @@ func envTaint(ctx *model.Context, env string, step *model.Step, src sources, rt 
 
 func envName(name string) string { return strings.ToUpper(strings.ReplaceAll(name, ".", "_")) }
 
-// pipelineSources adds the sources a context derives from its entry file (SPEC §7.3): the
+// pipelineSources adds the sources a context derives from its pipeline (SPEC §7.3): the
 // branch and requester of each pipeline resource, and the run number when its `name:`
 // format includes a source. All are set when the run starts: runtime only.
 func pipelineSources(ctx *model.Context, base map[string]string) sources {
@@ -721,18 +779,13 @@ func pipelineSources(ctx *model.Context, base map[string]string) sources {
 		}
 		s.runtimeOnly[key] = true
 	}
-	root := ctx.File.Root
-	res, _ := yamlx.Get(root, "resources")
-	if list, _ := yamlx.Get(res, "pipelines"); list != nil {
-		for _, item := range list.Content {
-			alias, _ := yamlx.Get(item, "pipeline")
-			if a, ok := yamlx.Scalar(alias); ok && macroName.MatchString(a) {
-				add("resources.pipeline."+a+".sourceBranch", "branch of the run of pipeline resource "+a+", chosen by whoever pushed it")
-				add("resources.pipeline."+a+".requestedFor", "display name of whoever started the run of pipeline resource "+a)
-			}
+	for _, a := range ctx.Pipelines {
+		if macroName.MatchString(a) {
+			add("resources.pipeline."+a+".sourceBranch", "branch of the run of pipeline resource "+a+", chosen by whoever pushed it")
+			add("resources.pipeline."+a+".requestedFor", "display name of whoever started the run of pipeline resource "+a)
 		}
 	}
-	name, _ := yamlx.Get(root, "name")
+	name, _ := yamlx.Get(ctx.File.Root, "name")
 	if name == nil {
 		return s
 	}

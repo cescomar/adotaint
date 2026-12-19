@@ -92,14 +92,23 @@ repository), not from the pull request being scanned. As a pull request gate:
   mistake a pipeline also included by another pipeline for a template only. An invalid
   or empty inventory fails the scan; an incomplete one scans only what it names.
 
+On a Linux x64 agent, stage that trusted config with its complete `entryPoints` list at
+`$(Agent.TempDirectory)/adotaint.yml` before this step. Pin the verified archive digest
+in the trusted template, not in the checkout being scanned.
+
 ```yaml
 steps:
 - script: |
+    set -euo pipefail
+    scratch="$(mktemp -d "$(Agent.TempDirectory)/adotaint.XXXXXXXX")"
+    trap 'rm -rf -- "$scratch"' EXIT
+    cd "$scratch"
     curl -sSfL -o adotaint.tar.gz https://github.com/cescomar/adotaint/releases/download/v0.9.0/adotaint_v0.9.0_linux_amd64.tar.gz
     echo "<sha256 from checksums.txt>  adotaint.tar.gz" | sha256sum -c -
     tar -xzf adotaint.tar.gz --strip-components=1 adotaint_v0.9.0_linux_amd64/adotaint
     mkdir -p "$(Build.ArtifactStagingDirectory)/sarif"
-    ./adotaint scan azure-pipelines.yml --sarif "$(Build.ArtifactStagingDirectory)/sarif/adotaint.sarif"
+    ./adotaint scan --root "$(Build.SourcesDirectory)" --config "$(Agent.TempDirectory)/adotaint.yml" \
+      --sarif "$(Build.ArtifactStagingDirectory)/sarif/adotaint.sarif"
   displayName: adotaint
 # With GitHub Advanced Security for Azure DevOps, publish the results as code scanning alerts:
 - task: AdvancedSecurity-Publish@1
