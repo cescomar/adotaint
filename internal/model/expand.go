@@ -361,8 +361,9 @@ func (e *expander) useFile(f *yamlx.File) {
 }
 
 // pipeline models the entry file: parameters (their defaults: values chosen at queue time
-// are not known), variables, then extends or stages/jobs/steps.
-func (e *expander) pipeline(f *yamlx.File) {
+// are not known), variables, then extends or stages/jobs/steps. It reports whether the file
+// has an extends or a stages, jobs or steps key (in any conditional branch).
+func (e *expander) pipeline(f *yamlx.File) bool {
 	scope := newScope(nil)
 	e.ctx.Variables = scope
 	fr := frame{file: f, scope: scope}
@@ -374,18 +375,19 @@ func (e *expander) pipeline(f *yamlx.File) {
 	fr = fr.enclosing(e.settings(fr, f.Root, false)) // a pool next to extends applies to the template's jobs
 	if ext != nil {
 		e.extends(fr, ext)
-		return
+		return true
 	}
-	e.body(fr, f.Root, "")
+	return e.body(fr, f.Root, "")
 }
 
 // body expands stages, jobs or steps of a pipeline or extends template, in every conditional
 // branch (a branch may choose stages and another jobs), with fr the frame enclosing what the
-// root contains (its pools applied). A steps body is one implicit job.
-func (e *expander) body(fr frame, m *yaml.Node, prefix string) {
+// root contains (its pools applied). A steps body is one implicit job. It reports whether m
+// has any of those keys.
+func (e *expander) body(fr frame, m *yaml.Node, prefix string) (found bool) {
 	job := &Job{} // a steps body is one implicit job, whichever branch chooses it
 	for _, kind := range []string{"stages", "jobs", "steps"} {
-		e.each(fr, m, kind, prefix, func(inner frame, en yamlx.Entry, p string) {
+		if e.each(fr, m, kind, prefix, func(inner frame, en yamlx.Entry, p string) {
 			if kind == "steps" {
 				e.runOn(job, fr.inherit...)
 				if !fr.pooled {
@@ -394,8 +396,11 @@ func (e *expander) body(fr frame, m *yaml.Node, prefix string) {
 				inner.job = job
 			}
 			e.list(inner, en.Value, kind, p)
-		})
+		}) {
+			found = true
+		}
 	}
+	return found
 }
 
 // each calls f for every value of key in mapping m: the last unconditional one (a repeated key

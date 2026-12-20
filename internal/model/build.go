@@ -237,16 +237,24 @@ func (b *Builder) model(run *Run, entry string) {
 	if reason == "" && (f.Root == nil || f.Root.Kind != yaml.MappingNode) {
 		reason = yamlx.ReasonUnsupportedYaml
 	}
+	var e *expander
+	if reason == "" {
+		e = &expander{b: b, ctx: &Context{Entry: entry, File: f}, gaps: map[Gap]bool{}, files: map[string]bool{}}
+		e.useFile(f)
+		e.stack = []string{"\x00" + entry}
+		if !e.pipeline(f) && len(e.gaps) == 0 && run.Source == "Explicit" {
+			// Named as a pipeline, but no extends, stages, jobs or steps and no gap saying why:
+			// nothing that runs was modeled (a variables-only file, another tool's YAML), so it
+			// must not read as clean. Discovery keeps such files (a kustomization's `resources`).
+			reason = yamlx.ReasonUnsupportedYaml
+		}
+	}
 	if reason != "" {
 		// The whole file is unusable: located at its start.
 		gap := Gap{Reason: reason, File: entry, Line: 1, Column: 1}
 		run.Entries = append(run.Entries, EntryCoverage{Path: entry, Status: NotEvaluated, Reasons: []string{reason}, Gaps: []Gap{gap}})
 		return
 	}
-	e := &expander{b: b, ctx: &Context{Entry: entry, File: f}, gaps: map[Gap]bool{}, files: map[string]bool{}}
-	e.useFile(f)
-	e.stack = []string{"\x00" + entry}
-	e.pipeline(f)
 	cov := EntryCoverage{Path: entry, Status: Evaluated, Files: e.files, Gaps: SortGaps(slices.Collect(maps.Keys(e.gaps)))}
 	for _, g := range cov.Gaps {
 		cov.Reasons = append(cov.Reasons, g.Reason)

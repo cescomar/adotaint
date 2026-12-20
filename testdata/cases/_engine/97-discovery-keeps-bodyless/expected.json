@@ -1,0 +1,15 @@
+{
+  "description": "Discovery keeps the old behavior for a file with a pipeline key but no extends, stages, jobs or steps (a kustomization's resources list): it is modeled and stays Evaluated, so another tool's YAML does not make the run incomplete. Only explicit entry points without a body are NotEvaluated (_engine/96).",
+  "exitCode": 0,
+  "entryPoints": [
+    { "path": "azure-pipelines.yml", "status": "Evaluated", "reasons": [] },
+    { "path": "kustomization.yaml", "status": "Evaluated", "reasons": [] }
+  ],
+  "rules": {
+    "YML001": { "status": "Evaluated", "reasons": [] },
+    "YML002": { "status": "Evaluated", "reasons": [] },
+    "YML008": { "status": "Evaluated", "reasons": [] },
+    "YML009": { "status": "Evaluated", "reasons": [] }
+  },
+  "findings": []
+}

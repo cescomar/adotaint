@@ -106,6 +106,35 @@ func runScan(args []string, stdout, stderr io.Writer) int {
 			return fail(stderr, "adotaint scan: --%s needs a file", name)
 		}
 	}
+	// Each output replaces its file: two naming the same file would silently keep only the last.
+	// Names are compared as absolute paths; existing files also by identity (links).
+	written := map[string]string{}
+	existing := map[string]os.FileInfo{}
+	for _, name := range []string{"output", "json", "sarif", "facts", "baseline-out"} {
+		p := fs.Lookup(name).Value.String()
+		if p == "" {
+			continue
+		}
+		key, err := filepath.Abs(p)
+		if err != nil {
+			return fail(stderr, "adotaint scan: --%s %q: %s", name, p, err)
+		}
+		if runtime.GOOS == "windows" || runtime.GOOS == "darwin" { // case-insensitive file systems by default
+			key = strings.ToLower(key)
+		}
+		if other, ok := written[key]; ok {
+			return fail(stderr, "adotaint scan: --%s and --%s name the same file %q", other, name, p)
+		}
+		written[key] = name
+		if info, err := os.Stat(p); err == nil {
+			for other, o := range existing {
+				if os.SameFile(info, o) {
+					return fail(stderr, "adotaint scan: --%s and --%s name the same file %q", other, name, p)
+				}
+			}
+			existing[name] = info
+		}
+	}
 	writeFormat, ok := map[string]func(io.Writer, report.Report) error{
 		"json":  report.WriteJSON,
 		"sarif": report.WriteSARIF,

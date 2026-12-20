@@ -102,6 +102,8 @@ tar() { echo extracting; command tar "$@"; }
 
 func TestScanErrors(t *testing.T) {
 	root := filepath.Join("..", "..", "testdata", "cases", "YML001", "01-bash-source-branch-name", "repo")
+	dir := t.TempDir()
+	same := filepath.Join(dir, "report.out")
 	for name, args := range map[string][]string{
 		"missing entry":     {"scan", "--root", root, "missing.yml"},
 		"entry outside":     {"scan", "--root", root, "../expected.json"},
@@ -114,11 +116,31 @@ func TestScanErrors(t *testing.T) {
 		"repository twice":  {"scan", "--root", root, "--repository", "t=" + root, "--repository", "t=" + root},
 		"repository dir":    {"scan", "--root", root, "--repository", "t=" + filepath.Join(root, "nope")},
 		"empty facts flag":  {"scan", "--root", root, "--facts="},
+		"outputs collide":   {"scan", "--root", root, "--json", same, "--sarif", same},
+		"outputs alias":     {"scan", "--root", root, "--format", "json", "--output", same, "--baseline-out", dir + string(filepath.Separator) + "x" + string(filepath.Separator) + ".." + string(filepath.Separator) + "report.out"},
 	} {
 		var stdout, stderr bytes.Buffer
 		if code := run(args, &stdout, &stderr); code != 3 || strings.Contains(stderr.String(), "##vso[") {
 			t.Errorf("%s: exit %d, stderr %q", name, code, stderr.String())
 		}
+	}
+	if _, err := os.Stat(same); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("colliding outputs must be rejected before anything is written: %v", err)
+	}
+	// Two names of one existing file (a hard link) are the same output too.
+	original, link := filepath.Join(dir, "a.json"), filepath.Join(dir, "b.sarif")
+	if err := os.WriteFile(original, []byte("keep"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Link(original, link); err != nil {
+		t.Skipf("hard links unsupported: %v", err)
+	}
+	var stdout, stderr bytes.Buffer
+	if code := run([]string{"scan", "--root", root, "--json", original, "--sarif", link}, &stdout, &stderr); code != 3 {
+		t.Errorf("hard-linked outputs: exit %d, stderr %q", code, stderr.String())
+	}
+	if data, _ := os.ReadFile(original); string(data) != "keep" {
+		t.Errorf("hard-linked outputs must not be written: %q", data)
 	}
 }
 

@@ -1,0 +1,17 @@
+{
+  "description": "Explicit entry points that are mappings without extends, stages, jobs or steps (a variables-only file, another tool's YAML) run nothing that can be checked: NotEvaluated with UnsupportedYaml, never clean. A real pipeline next to them stays Evaluated, so the rules are Partial and the run exits 2.",
+  "args": { "entryPoints": [ "azure-pipelines.yml", "other.yml", "vars.yml" ] },
+  "exitCode": 2,
+  "entryPoints": [
+    { "path": "azure-pipelines.yml", "status": "Evaluated", "reasons": [] },
+    { "path": "other.yml", "status": "NotEvaluated", "reasons": [ "UnsupportedYaml" ], "gaps": [ { "reason": "UnsupportedYaml", "file": "other.yml", "line": 1, "column": 1 } ] },
+    { "path": "vars.yml", "status": "NotEvaluated", "reasons": [ "UnsupportedYaml" ] }
+  ],
+  "rules": {
+    "YML001": { "status": "Partial", "reasons": [ "UnsupportedYaml" ] },
+    "YML002": { "status": "Partial", "reasons": [ "UnsupportedYaml" ] },
+    "YML008": { "status": "Partial", "reasons": [ "UnsupportedYaml" ] },
+    "YML009": { "status": "Partial", "reasons": [ "UnsupportedYaml" ] }
+  },
+  "findings": []
+}

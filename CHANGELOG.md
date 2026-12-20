@@ -7,6 +7,11 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- An explicit entry point without `extends`, `stages`, `jobs` or `steps` (for example a
+  variables-only file) is now `NotEvaluated` (exit 2) instead of fully evaluated and clean.
+- Two of `--output`, `--json`, `--sarif`, `--facts` and `--baseline-out` naming the same
+  file now fail with exit 3 before anything is written; previously the last one silently
+  replaced the others.
 - `--baseline` now rejects missing or null `suppressed` flags, null severities, duplicate
   JSON keys or fingerprints, and trailing data (exit 3). Older baselines without `severity`
   remain valid.

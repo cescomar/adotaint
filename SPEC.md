@@ -136,7 +136,10 @@ adotaint version
   error (exit 3). `ENTRY` paths are relative to the root.
 - Multiple outputs in one run are allowed: `--format` (default `console`) goes to stdout, or
   to `--output FILE`; `--json`, `--sarif`, `--baseline-out`, `--facts` write files in the
-  same run. An empty file argument, an unknown format, an unreadable or malformed baseline, a
+  same run. Two of these outputs naming the same file (compared as absolute paths, ignoring
+  case on Windows and macOS, and by file identity when the file exists, so links count) are
+  exit 3, before anything is written. An empty file argument,
+  an unknown format, an unreadable or malformed baseline, a
   bad `--repository` (not `ALIAS=DIR`, `self`, an alias given twice, a directory that cannot
   be opened) are exit 3. Flags may come before or after the entry points; `--` ends them.
 - `--repository-id`, `--project-id`, `--revision` identify the repository for the facts file
@@ -239,6 +242,10 @@ An entry point is a pipeline definition file; it may **also** be a template. Sou
    - A file with several documents, or that is not valid YAML, is not a pipeline (Azure
      Pipelines does not accept it): ignored silently in discovery; as an explicit entry point
      it is `NotEvaluated` with `UnsupportedYaml`.
+   - An explicit entry point that is a mapping without `extends`, `stages`, `jobs` or
+     `steps` (in any conditional branch), and with no other coverage gap, runs nothing that
+     can be checked (for example a variables template or another tool's YAML): it is
+     `NotEvaluated` with `UnsupportedYaml`, never clean (golden case `_engine/96`).
    - A single-document file whose top level has a pipeline key but that uses an unsupported
      feature (anchors, aliases, merge keys, complex keys, custom or set tags) is a discovered
      entry point with status `NotEvaluated`, reason `UnsupportedYaml`: it looks like a
