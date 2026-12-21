@@ -5,16 +5,25 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-21
+
+YML010 is enabled by default and can add High findings, so a gate using the default
+`--fail-on High` may now exit 1. To avoid this, baseline existing findings or disable
+YML010 in the config. `--root ""`, `entryPoints: []`, colliding output paths and
+malformed baselines now fail with exit 3.
+
 ### Added
 
 - [DESIGN.md](DESIGN.md): problem, goals, non-goals and the key design decisions with their
   trade-offs. README links it with the other documents and summarizes the real-world study.
-- YML010 (High): an AI agent CLI (Aider, Claude Code, Codex, Copilot CLI, Cursor CLI,
-  Gemini CLI, Grok Build, OpenCode) run without a terminal in an inline script while the job's OAuth token
-  is mapped into its `env:`, persisted by an earlier checkout of the same job, or while an
-  `AzureCLI`/`AzurePowerShell` task holds a service connection sign-in. The agent reads text
-  written by whoever opens the pull request or pushes the branch, so it can be steered into
-  using those credentials.
+- YML010 (High): an inline script runs Aider, Claude Code, Codex, Copilot CLI, Cursor CLI,
+  Gemini CLI, Grok Build or OpenCode without a terminal and with access to pipeline
+  credentials. The rule checks for `$(System.AccessToken)` in the step's `env:` (directly
+  or through variables), an earlier checkout with `persistCredentials: true` in the same
+  job, or an `AzureCLI` or `AzurePowerShell` task's service connection sign-in. It also
+  recognizes prompts on standard input for Copilot CLI and Gemini CLI, and quoted
+  positional prompts containing a space for Gemini CLI. Whoever writes the text the
+  agent reads can steer it into using those credentials.
 
 ### Fixed
 
