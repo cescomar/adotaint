@@ -269,3 +269,37 @@ Every disagreement was checked by hand at the reported line:
   point: neither is an Azure pipeline finding, and the file should not have been discovered.
 - adotaint's positives without a competitor rule (tokenInScript, and the injections and
   pipeToShell findings the others also report) were checked too: all match the rule.
+
+## YML010 (0.10.0)
+
+Same 80 repositories and pinned commits (`realworld-repos.txt`), YAML-only clones as above.
+adotaint built from tag v0.10.0, run in discovery mode on 2026-12-21. Raw results are not
+committed.
+
+53 of the 80 repositories have at least one discovered entry point (54 in the first run
+above). Of 2057 entry points, 704 were Evaluated, 1351 Partial and 2 NotEvaluated.
+
+YML010 reported **0 findings**. Per repository, YML010 was Evaluated in 30, Partial in 23
+and NotEvaluated in 27 (the 27 with no entry point).
+
+To check for missed agents, every YAML file in the clones was searched for an agent CLI
+package name (Claude Code, Codex, Copilot, Gemini CLI, Cursor agent, OpenCode) or a
+non-interactive run of `claude`, `codex`, `copilot`, `gemini`, `aider`, `opencode` or
+`grok`. 7 files in 4 repositories matched; all 7 were checked by hand:
+
+| Kind | Files |
+|---|---|
+| pnpm lockfiles or workspace configuration listing agent CLI packages, in 1 repository | 3 |
+| GitHub Actions workflows in 3 repositories | 4 |
+
+The workflows install the Copilot SDK, check the Copilot CLI with `--version` or run
+`claude plugin validate`; adotaint does not scan GitHub Actions workflows. None of the
+matches is an Azure pipeline step. Scripts called by pipelines were not searched (YAML-only
+clones).
+
+On the same clones, v0.9.0 and v0.10.0 gave identical entry point statuses and identical
+finding counts for every other rule.
+
+This is a convenience sample, with commits pinned on 2026-12-13. With no positive case in the
+corpus, the study measures false positives (none), not recall. Recall rests on the golden
+cases in `testdata/cases/YML010`.
