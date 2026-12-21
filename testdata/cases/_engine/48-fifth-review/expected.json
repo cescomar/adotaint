@@ -89,6 +89,13 @@
         "UnmodeledTask"
       ],
       "status": "Partial"
+    },
+    "YML010": {
+      "reasons": [
+        "DynamicStructure",
+        "UnmodeledTask"
+      ],
+      "status": "Partial"
     }
   }
 }

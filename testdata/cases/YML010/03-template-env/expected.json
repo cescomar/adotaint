@@ -1,0 +1,56 @@
+{
+  "description": "An env: mapping passed as a template parameter is followed to the token; the same template called without it is not a finding; env: given by another expression is a DynamicValue gap.",
+  "entryPoints": [
+    {
+      "path": "azure-pipelines.yml",
+      "status": "Evaluated",
+      "reasons": []
+    }
+  ],
+  "rules": {
+    "YML001": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML002": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML008": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML009": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML010": {
+      "status": "Partial",
+      "reasons": [
+        "DynamicValue"
+      ],
+      "gaps": [
+        {
+          "reason": "DynamicValue",
+          "file": "azure-pipelines.yml",
+          "line": 12,
+          "column": 3
+        }
+      ]
+    }
+  },
+  "findings": [
+    {
+      "ruleId": "YML010",
+      "severity": "High",
+      "file": "templates/review.yml",
+      "line": 7,
+      "column": 9,
+      "structuralPath": "steps[bash#0]",
+      "key": "InlineScript:claude",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    }
+  ]
+}

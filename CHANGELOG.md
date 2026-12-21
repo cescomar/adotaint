@@ -9,6 +9,12 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 - [DESIGN.md](DESIGN.md): problem, goals, non-goals and the key design decisions with their
   trade-offs. README links it with the other documents and summarizes the real-world study.
+- YML010 (High): an AI agent CLI (Aider, Claude Code, Codex, Copilot CLI, Cursor CLI,
+  Gemini CLI, Grok Build, OpenCode) run without a terminal in an inline script while the job's OAuth token
+  is mapped into its `env:`, persisted by an earlier checkout of the same job, or while an
+  `AzureCLI`/`AzurePowerShell` task holds a service connection sign-in. The agent reads text
+  written by whoever opens the pull request or pushes the branch, so it can be steered into
+  using those credentials.
 
 ### Fixed
 

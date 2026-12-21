@@ -96,9 +96,9 @@ from another repository.
 
 ## Verification
 
-- **Golden cases**: 115 input trees with `expected.json` (findings, statuses, reasons).
+- **Golden cases**: 118 input trees with `expected.json` (findings, statuses, reasons).
   YML001 has compliant, non-compliant, safe-remediation, template, conditional, parameter
-  and unsupported cases; the other three rules have two cases each, with their template and
+  and unsupported cases; YML010 has three, the other three rules two each, with their template and
   conditional coverage in YML001 and engine cases. The report and facts produced for every
   case are validated against their JSON Schemas.
 - **Secrecy canaries**: unique markers in script text, values, conditions, expressions,
@@ -121,5 +121,5 @@ from another repository.
   resolved, even when bound to a literal.
 - Queue-time and free-form string parameters spliced into scripts are `DynamicValue`, not
   findings (backlog rule YML003).
-- Four rules. Breadth (pinning, secrets in variables) is deliberately left to broader
+- Five rules. Breadth (pinning, secrets in variables) is deliberately left to broader
   scanners.

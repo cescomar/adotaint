@@ -9,7 +9,8 @@
     "YML001": { "status": "Evaluated", "reasons": [] },
     "YML002": { "status": "Evaluated", "reasons": [] },
     "YML008": { "status": "Evaluated", "reasons": [] },
-    "YML009": { "status": "Evaluated", "reasons": [] }
+    "YML009": { "status": "Evaluated", "reasons": [] },
+    "YML010": { "status": "Evaluated", "reasons": [] }
   },
   "findings": []
 }

@@ -1,0 +1,178 @@
+{
+  "description": "An AI agent CLI started without a terminal (its non-interactive flag or subcommand, a prompt piped into Copilot CLI, a quoted prompt for Gemini CLI, the agent alias of Cursor, a backslash-newline continuation) with the job token mapped into env: (directly or through a variable), after a checkout of the same job that persists credentials, or inside an Azure CLI task is a finding.",
+  "entryPoints": [
+    {
+      "path": "azure-pipelines.yml",
+      "status": "Evaluated",
+      "reasons": []
+    }
+  ],
+  "rules": {
+    "YML001": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML002": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML008": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML009": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML010": {
+      "status": "Evaluated",
+      "reasons": []
+    }
+  },
+  "findings": [
+    {
+      "ruleId": "YML010",
+      "severity": "High",
+      "file": "azure-pipelines.yml",
+      "line": 10,
+      "column": 7,
+      "structuralPath": "jobs[review].steps[bash#0]",
+      "key": "InlineScript:claude",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML010",
+      "severity": "High",
+      "file": "azure-pipelines.yml",
+      "line": 13,
+      "column": 23,
+      "structuralPath": "jobs[review].steps[bash#1]",
+      "key": "InlineScript:codex",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML002",
+      "severity": "Medium",
+      "file": "azure-pipelines.yml",
+      "line": 19,
+      "column": 5,
+      "structuralPath": "jobs[fix].steps[checkout#0]",
+      "key": "checkout:self",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML010",
+      "severity": "High",
+      "file": "azure-pipelines.yml",
+      "line": 20,
+      "column": 11,
+      "structuralPath": "jobs[fix].steps[pwsh#0]",
+      "key": "InlineScript:copilot",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML010",
+      "severity": "High",
+      "file": "azure-pipelines.yml",
+      "line": 22,
+      "column": 30,
+      "structuralPath": "jobs[fix].steps[bash#0]",
+      "key": "InlineScript:copilot",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML010",
+      "severity": "High",
+      "file": "azure-pipelines.yml",
+      "line": 23,
+      "column": 7,
+      "structuralPath": "jobs[fix].steps[bash#0]",
+      "key": "InlineScript:gemini",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML010",
+      "severity": "High",
+      "file": "azure-pipelines.yml",
+      "line": 24,
+      "column": 7,
+      "structuralPath": "jobs[fix].steps[bash#0]",
+      "key": "InlineScript:cursor-agent",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML010",
+      "severity": "High",
+      "file": "azure-pipelines.yml",
+      "line": 25,
+      "column": 7,
+      "structuralPath": "jobs[fix].steps[bash#0]",
+      "key": "InlineScript:grok",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML010",
+      "severity": "High",
+      "file": "azure-pipelines.yml",
+      "line": 26,
+      "column": 7,
+      "structuralPath": "jobs[fix].steps[bash#0]",
+      "key": "InlineScript:codex",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML010",
+      "severity": "High",
+      "file": "azure-pipelines.yml",
+      "line": 27,
+      "column": 7,
+      "structuralPath": "jobs[fix].steps[bash#0]",
+      "key": "InlineScript:aider",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML010",
+      "severity": "High",
+      "file": "azure-pipelines.yml",
+      "line": 28,
+      "column": 7,
+      "structuralPath": "jobs[fix].steps[bash#0]",
+      "key": "InlineScript:opencode",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML010",
+      "severity": "High",
+      "file": "azure-pipelines.yml",
+      "line": 37,
+      "column": 9,
+      "structuralPath": "jobs[deploy].steps[task#0]",
+      "key": "InlineScript:claude",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    }
+  ]
+}

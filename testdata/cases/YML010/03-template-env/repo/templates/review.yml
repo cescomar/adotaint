@@ -1,0 +1,8 @@
+parameters:
+- name: env
+  type: object
+  default: {}
+
+steps:
+- bash: claude -p "Review the changes"
+  env: ${{ parameters.env }}

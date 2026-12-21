@@ -106,11 +106,7 @@ func stepSinks(s *model.Step) (sinks []sink, unknowns []string) {
 		}
 		return nil, nil
 	}
-	// publisher.extension.contribution.TaskName@N is the same task as TaskName@N.
-	name := strings.ToLower(s.Task)
-	if i := strings.LastIndexByte(name, '.'); i >= 0 {
-		name = name[i+1:]
-	}
+	name := taskName(s)
 	known := map[string][]int{"cmdline": {2}, "bash": {3}, "powershell": {2}, "pythonscript": {0}, "azurecli": {2, 3}, "azurepowershell": {5},
 		"ssh": {0}, "powershellontargetmachines": {3}}
 	majors, isKnown := known[name]
@@ -228,6 +224,16 @@ func stepSinks(s *model.Step) (sinks []sink, unknowns []string) {
 		}
 	}
 	return sinks, unknowns
+}
+
+// taskName is a task step's name in lower case, without version or publisher prefix:
+// publisher.extension.contribution.TaskName@N is the same task as TaskName@N.
+func taskName(s *model.Step) string {
+	name := strings.ToLower(s.Task)
+	if i := strings.LastIndexByte(name, '.'); i >= 0 {
+		name = name[i+1:]
+	}
+	return name
 }
 
 // SinkVariables returns the names referenced by $(...) in the sinks of a step, including

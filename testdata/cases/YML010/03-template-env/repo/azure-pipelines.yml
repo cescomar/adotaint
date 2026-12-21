@@ -1,0 +1,13 @@
+trigger: none
+
+variables:
+  agentEnv: none
+
+steps:
+- template: templates/review.yml
+  parameters:
+    env:
+      SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+- template: templates/review.yml
+- bash: gemini -p "Explain the changes"
+  env: ${{ variables.agentEnv }}

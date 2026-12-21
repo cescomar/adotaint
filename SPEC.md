@@ -777,6 +777,49 @@ up to three locations as `file:line (Reason)`, then a count.
 - **Key:** `<sink kind>:<name as referenced>`; `source` is `System.AccessToken`.
 - **Remediation:** map the token through `env:` to the step that needs it.
 
+#### YML010 — AI agent runs with pipeline credentials (High, CICD-SEC-4, CICD-SEC-6)
+
+- **Finding:** in an `InlineScript` sink (never argv), or the bound text when the whole sink
+  is one `${{ parameters.x }}` (as YML008), an AI agent CLI started without a terminal. The
+  command name (any case, optional `.exe`/`.cmd`, also after an npm scope such as
+  `@openai/codex`; not preceded or followed by `-` or `.`, so not `ssh-agent` or `CLAUDE.md`)
+  followed on its command line (words as YML008, up to an unquoted `;`, `&`, `|`, `)` or `#`;
+  a backslash-newline continues it) by one of these words, compared case-sensitively
+  (`--flag=value` also counts), per each CLI's documentation as of December 2026:
+
+  | CLI | Command | Runs without a terminal with |
+  |---|---|---|
+  | Aider | `aider` | `-m`, `--message`, `--msg`, `-f`, `--message-file` |
+  | Claude Code | `claude`, `claude-code` | `-p`, `--print` |
+  | Codex | `codex` | `exec`, `e` |
+  | Copilot CLI | `copilot` | `-p`, `--prompt`; or a prompt piped into it (`… \| copilot`) |
+  | Cursor CLI | `cursor-agent`, `agent` | `-p`, `--print` |
+  | Gemini CLI | `gemini`, `gemini-cli` | `-p`, `--prompt`; a prompt piped into it; a quoted argument containing a space (a positional prompt: Gemini CLI is headless without a TTY) |
+  | Grok Build | `grok` | `-p`, `--single` |
+  | OpenCode | `opencode` | `run` |
+
+  It is a finding only when the step can use a credential:
+  - `$(System.AccessToken)` in a value of its `env:` (every branch, a mapping bound to a
+    template parameter included), directly or through variables (as YML001, up to 16 hops);
+  - an earlier checkout of the same job with `persistCredentials: true` (YML002);
+  - the step is an `AzureCLI` or `AzurePowerShell` task (the service connection's sign-in).
+- An agent with only its own API key, a credential in another job, or the CLI without one of
+  the forms above (`--version`, an install, a management subcommand) is not a finding.
+  Matching is textual: a commented or echoed command line is still a finding (suppress it).
+- When no credential is known to be in reach: `env:` given by an expression that cannot be
+  followed, or a value in it that is not literal text, and an earlier undecidable
+  `persistCredentials` of the job, are reason codes (`DynamicValue`, `PropagationDepth`,
+  `AmbiguousBoolean`); so are sinks the rule cannot decide (§6.5).
+- **Rationale:** the agent follows instructions in what it reads (the change's files, diff
+  and commit messages, branch names, pull request text), and some agents read their
+  permissions from settings files in the checked-out repository, so its flags do not bound
+  it [INFERENCE from the agents' documented project settings].
+- **Key:** `<sink kind>:<agent>`: `aider`, `claude`, `codex`, `copilot`, `cursor-agent` (also
+  for `agent`), `gemini`, `grok`, `opencode`. **Position:** the start of the command name.
+- **Remediation:** run the agent in a job without credentials and publish its result from a
+  later job that does not run it; if the agent must write, limit the job authorization scope
+  and the build identity's permissions.
+
 ### 7.4 Backlog (not v1; each needs its own fixtures before it is written)
 
 | Id | Rule | Notes |

@@ -187,6 +187,12 @@
       "reasons": [
         "DynamicStructure"
       ]
+    },
+    "YML010": {
+      "status": "Partial",
+      "reasons": [
+        "DynamicStructure"
+      ]
     }
   },
   "findings": [

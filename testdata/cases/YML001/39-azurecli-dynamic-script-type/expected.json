@@ -6,7 +6,8 @@
     "YML001": { "status": "Partial", "reasons": [ "DynamicValue" ] },
     "YML002": { "status": "Evaluated", "reasons": [] },
     "YML008": { "status": "Partial", "reasons": [ "DynamicValue" ] },
-    "YML009": { "status": "Partial", "reasons": [ "DynamicValue" ] }
+    "YML009": { "status": "Partial", "reasons": [ "DynamicValue" ] },
+    "YML010": { "status": "Partial", "reasons": [ "DynamicValue" ] }
   },
   "findings": [
     {

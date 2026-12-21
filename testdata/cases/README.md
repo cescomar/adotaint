@@ -33,7 +33,7 @@ the case lists it.
 
 `line`/`column` are 1-based, columns in UTF-16 code units, and point at the `$` of the
 `$(...)` occurrence for YML001 and YML009, at the `persistCredentials` key for YML002 and at
-the start of the matched command for YML008.
+the start of the matched command for YML008 and at the agent's command name for YML010.
 
 Some inputs are intentionally rejected by Azure Pipelines (`_engine/18` anchors, `_engine/21`
 and `22` several documents, `_engine/25` and `94` duplicate keys, the scalar `extends` files of `_engine/52`); every other input is meant to be a

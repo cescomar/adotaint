@@ -25,6 +25,12 @@
     "YML009": {
       "status": "Evaluated",
       "reasons": []
+    },
+    "YML010": {
+      "status": "Partial",
+      "reasons": [
+        "DynamicValue"
+      ]
     }
   },
   "findings": [

@@ -686,32 +686,8 @@ func lookupTaint(name string, step *model.Step, src sources, rt map[string]*runt
 func envTaint(ctx *model.Context, env string, step *model.Step, src sources, rt map[string]*runtimeVar) taint {
 	var t taint
 	mapped, hidden := false, false
-	type mapping struct {
-		node        *yaml.Node
-		conditional bool
-	}
-	var mappings []mapping
-	for _, e := range step.All("env") {
-		text, isScalar := yamlx.Scalar(e.Value)
-		m := wholeParam.FindStringSubmatch(strings.TrimSpace(text))
-		switch {
-		case e.Value == nil || isScalar && e.Value.Tag == "!!null":
-		case e.Value.Kind == yaml.MappingNode:
-			mappings = append(mappings, mapping{e.Value, e.Cond != nil})
-		case isScalar && m != nil:
-			texts, free, tooDeep := choices(ctx, step, m[1])
-			t.dynamic = t.dynamic || free || tooDeep
-			for _, c := range texts {
-				if c.node.Kind == yaml.MappingNode {
-					mappings = append(mappings, mapping{c.node, true}) // a choice: never hides the rest
-				} else {
-					t.dynamic = true
-				}
-			}
-		default:
-			t.dynamic = true // env: given by another expression may map any name
-		}
-	}
+	mappings, dynamic := envMappings(ctx, step)
+	t.dynamic = dynamic
 	for _, mp := range mappings {
 		entries, dynamic := yamlx.Entries(mp.node)
 		t.dynamic = t.dynamic || dynamic != nil
@@ -759,6 +735,41 @@ func envTaint(ctx *model.Context, env string, step *model.Step, src sources, rt 
 		t.dynamic = t.dynamic || !prefixed || !slices.Contains(predefinedNamespaces, ns)
 	}
 	return t
+}
+
+// envMapping is an env: mapping a step may have; conditional when other executions may use
+// another one (a ${{ if }} branch, or one of the values a template parameter may hold).
+type envMapping struct {
+	node        *yaml.Node
+	conditional bool
+}
+
+// envMappings returns the env: mappings of a step: every branch, also a mapping a
+// ${{ parameters.x }} stands for. dynamic: env: given by a value that cannot be followed
+// (another expression, a parameter any text may be queued for) may map any name.
+func envMappings(ctx *model.Context, step *model.Step) (mappings []envMapping, dynamic bool) {
+	for _, e := range step.All("env") {
+		text, isScalar := yamlx.Scalar(e.Value)
+		m := wholeParam.FindStringSubmatch(strings.TrimSpace(text))
+		switch {
+		case e.Value == nil || isScalar && e.Value.Tag == "!!null":
+		case e.Value.Kind == yaml.MappingNode:
+			mappings = append(mappings, envMapping{e.Value, e.Cond != nil})
+		case isScalar && m != nil:
+			texts, free, tooDeep := choices(ctx, step, m[1])
+			dynamic = dynamic || free || tooDeep
+			for _, c := range texts {
+				if c.node.Kind == yaml.MappingNode {
+					mappings = append(mappings, envMapping{c.node, true}) // a choice: never hides the rest
+				} else {
+					dynamic = true
+				}
+			}
+		default:
+			dynamic = true
+		}
+	}
+	return mappings, dynamic
 }
 
 func envName(name string) string { return strings.ToUpper(strings.ReplaceAll(name, ".", "_")) }

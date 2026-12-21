@@ -45,6 +45,21 @@
         "status": "Evaluated",
         "reasons": [],
         "gaps": []
+      },
+      {
+        "id": "YML010",
+        "status": "Partial",
+        "reasons": [
+          "DynamicValue"
+        ],
+        "gaps": [
+          {
+            "reason": "DynamicValue",
+            "file": "templates/inner.yml",
+            "line": 10,
+            "column": 11
+          }
+        ]
       }
     ],
     "findings": [

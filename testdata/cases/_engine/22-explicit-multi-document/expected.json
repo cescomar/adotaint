@@ -7,7 +7,8 @@
     "YML001": { "status": "NotEvaluated", "reasons": [ "UnsupportedYaml" ] },
     "YML002": { "status": "NotEvaluated", "reasons": [ "UnsupportedYaml" ] },
     "YML008": { "status": "NotEvaluated", "reasons": [ "UnsupportedYaml" ] },
-    "YML009": { "status": "NotEvaluated", "reasons": [ "UnsupportedYaml" ] }
+    "YML009": { "status": "NotEvaluated", "reasons": [ "UnsupportedYaml" ] },
+    "YML010": { "status": "NotEvaluated", "reasons": [ "UnsupportedYaml" ] }
   },
   "findings": []
 }

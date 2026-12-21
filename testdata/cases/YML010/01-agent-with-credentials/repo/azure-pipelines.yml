@@ -1,0 +1,38 @@
+trigger: none
+
+variables:
+  token: $(System.AccessToken)
+
+jobs:
+- job: review
+  steps:
+  - bash: |
+      claude -p "Review the changes in this pull request" > review.json
+    env:
+      SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+  - bash: npx @openai/codex exec "Summarize the changes" > summary.md
+    env:
+      AZDO_TOKEN: $(token)
+- job: fix
+  steps:
+  - checkout: self
+    persistCredentials: true
+  - pwsh: copilot --model gpt-5 -p "Fix the failing tests" --allow-all-tools
+  - bash: |
+      git diff origin/main | copilot --allow-all-tools > notes.md
+      gemini "Explain the failing tests" > explain.md
+      agent -p --force "Update the changelog"
+      grok --single "Write release notes" > notes.md
+      codex e "Fix the lint errors"
+      aider --msg="Rename the module" src/app.py
+      opencode run "Tidy the imports"
+- job: deploy
+  steps:
+  - task: AzureCLI@2
+    inputs:
+      azureSubscription: production
+      scriptType: bash
+      scriptLocation: inlineScript
+      inlineScript: |
+        claude \
+          --print "Check the resource group"

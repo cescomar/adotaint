@@ -39,6 +39,20 @@
     "YML009": {
       "status": "Evaluated",
       "reasons": []
+    },
+    "YML010": {
+      "status": "Partial",
+      "reasons": [
+        "DynamicValue"
+      ],
+      "gaps": [
+        {
+          "reason": "DynamicValue",
+          "file": "templates/inner.yml",
+          "line": 7,
+          "column": 9
+        }
+      ]
     }
   },
   "findings": []

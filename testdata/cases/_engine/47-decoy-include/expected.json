@@ -59,6 +59,12 @@
         "DynamicStructure"
       ],
       "status": "Partial"
+    },
+    "YML010": {
+      "reasons": [
+        "DynamicStructure"
+      ],
+      "status": "Partial"
     }
   }
 }

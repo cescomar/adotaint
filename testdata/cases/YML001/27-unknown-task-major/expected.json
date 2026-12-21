@@ -6,7 +6,8 @@
     "YML001": { "status": "Partial", "reasons": [ "UnknownTaskVersion" ], "gaps": [ { "reason": "UnknownTaskVersion", "file": "azure-pipelines.yml", "line": 5, "column": 3 } ] },
     "YML002": { "status": "Evaluated", "reasons": [] },
     "YML008": { "status": "Partial", "reasons": [ "UnknownTaskVersion" ] },
-    "YML009": { "status": "Partial", "reasons": [ "UnknownTaskVersion" ] }
+    "YML009": { "status": "Partial", "reasons": [ "UnknownTaskVersion" ] },
+    "YML010": { "status": "Partial", "reasons": [ "UnknownTaskVersion" ] }
   },
   "findings": []
 }

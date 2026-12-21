@@ -49,6 +49,12 @@
         "TemplateCycle"
       ],
       "status": "Partial"
+    },
+    "YML010": {
+      "reasons": [
+        "TemplateCycle"
+      ],
+      "status": "Partial"
     }
   }
 }

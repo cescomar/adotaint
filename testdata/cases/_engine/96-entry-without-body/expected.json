@@ -11,7 +11,8 @@
     "YML001": { "status": "Partial", "reasons": [ "UnsupportedYaml" ] },
     "YML002": { "status": "Partial", "reasons": [ "UnsupportedYaml" ] },
     "YML008": { "status": "Partial", "reasons": [ "UnsupportedYaml" ] },
-    "YML009": { "status": "Partial", "reasons": [ "UnsupportedYaml" ] }
+    "YML009": { "status": "Partial", "reasons": [ "UnsupportedYaml" ] },
+    "YML010": { "status": "Partial", "reasons": [ "UnsupportedYaml" ] }
   },
   "findings": []
 }

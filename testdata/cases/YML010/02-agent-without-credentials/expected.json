@@ -1,0 +1,46 @@
+{
+  "description": "An agent with only its own API key and a checkout persisting credentials in another job are not findings; with the token in reach, installs, --version, management subcommands, ssh-agent, CLAUDE.md, the name as another program's argument and an uppercase -P are not agent runs.",
+  "entryPoints": [
+    {
+      "path": "azure-pipelines.yml",
+      "status": "Evaluated",
+      "reasons": []
+    }
+  ],
+  "rules": {
+    "YML001": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML002": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML008": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML009": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML010": {
+      "status": "Evaluated",
+      "reasons": []
+    }
+  },
+  "findings": [
+    {
+      "ruleId": "YML002",
+      "severity": "Medium",
+      "file": "azure-pipelines.yml",
+      "line": 7,
+      "column": 5,
+      "structuralPath": "jobs[publish].steps[checkout#0]",
+      "key": "checkout:self",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    }
+  ]
+}

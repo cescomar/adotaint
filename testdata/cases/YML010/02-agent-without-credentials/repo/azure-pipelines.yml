@@ -1,0 +1,25 @@
+trigger: none
+
+jobs:
+- job: publish
+  steps:
+  - checkout: self
+    persistCredentials: true
+- job: review
+  steps:
+  - bash: claude -p "Summarize the changes" > summary.md
+    env:
+      ANTHROPIC_API_KEY: $(ANTHROPIC_API_KEY)
+  - bash: |
+      npm install -g @anthropic-ai/claude-code @google/gemini-cli
+      claude --version
+      gemini extensions list
+      copilot --version
+      codex login --with-api-key
+      pip install aider-chat
+      eval "$(ssh-agent -s)" && ssh-agent -P /usr/lib/*
+      cat CLAUDE.md | head -p
+      ./scripts/review.sh -p claude
+      claude -P
+    env:
+      SYSTEM_ACCESSTOKEN: $(System.AccessToken)

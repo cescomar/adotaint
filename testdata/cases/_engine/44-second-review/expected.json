@@ -172,6 +172,12 @@
         "DynamicValue"
       ],
       "status": "Partial"
+    },
+    "YML010": {
+      "reasons": [
+        "DuplicateKey"
+      ],
+      "status": "Partial"
     }
   }
 }
