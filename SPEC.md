@@ -784,7 +784,7 @@ up to three locations as `file:line (Reason)`, then a count.
   command name (any case, optional `.exe`/`.cmd`, also after an npm scope such as
   `@openai/codex`; not preceded or followed by `-` or `.`, so not `ssh-agent` or `CLAUDE.md`)
   followed on its command line (words as YML008, up to an unquoted `;`, `&`, `|`, `)` or `#`;
-  a backslash-newline continues it) by one of these words, compared case-sensitively
+  see continuations below) by one of these words, compared case-sensitively
   (`--flag=value` also counts), per each CLI's documentation as of December 2026:
 
   | CLI | Command | Runs without a terminal with |
@@ -792,11 +792,35 @@ up to three locations as `file:line (Reason)`, then a count.
   | Aider | `aider` | `-m`, `--message`, `--msg`, `-f`, `--message-file` |
   | Claude Code | `claude`, `claude-code` | `-p`, `--print` |
   | Codex | `codex` | `exec`, `e` |
-  | Copilot CLI | `copilot` | `-p`, `--prompt`; or a prompt piped into it (`… \| copilot`) |
+  | Copilot CLI | `copilot` | `-p`, `--prompt`; or a prompt on standard input |
   | Cursor CLI | `cursor-agent`, `agent` | `-p`, `--print` |
-  | Gemini CLI | `gemini`, `gemini-cli` | `-p`, `--prompt`; a prompt piped into it; a quoted argument containing a space (a positional prompt: Gemini CLI is headless without a TTY) |
+  | Gemini CLI | `gemini`, `gemini-cli` | `-p`, `--prompt`; a prompt on standard input; a quoted positional argument containing a space (Gemini CLI is headless without a TTY) |
   | Grok Build | `grok` | `-p`, `--single` |
   | OpenCode | `opencode` | `run` |
+
+  Only the generic Cursor alias `agent` must be in command position: at the start of
+  a logical line or after `;`, `&` (including `&&` and PowerShell's call operator),
+  `|`, `(` (including `$(`), `{` or a backtick. Spaces, tabs, a path in the same word
+  and repeated `NAME=value`, `sudo`, `env`, `exec`, `time`, `nohup`, `command` or
+  `timeout <duration>` prefixes with option words are allowed, including options with
+  operands such as `sudo -u root` and `timeout -k 5 10`. An option operand is not a
+  command (`sudo -u agent` names a user). A PowerShell assignment
+  (`$x = agent …`) or shell keyword (`if`, `then`, `else`, `elif`, `do`, `while`,
+  `until`, `!`) can also introduce a command.
+
+  Before and after the name, a newline escaped by a backslash (bash), backtick
+  (PowerShell), or either backslash or caret (unknown shell, including `script:` and
+  CmdLine) continues the line. LF and CRLF behave alike. A trailing pipe also
+  continues onto the next line.
+  Standard input means a single pipe (not `||`), directly or through `npx`, `bunx`,
+  `pnpm dlx` or `yarn dlx` with optional flags and package scope, or an unquoted
+  redirection starting a word with `<` or `0<` (including `<<` and `<<<`). The last
+  stdin redirection overrides earlier ones and any pipe. A literal `/dev/null`
+  target supplies no prompt, regardless of preceding flags; explicit prompt flags
+  and positional prompts still count. For Gemini, `--option=value` and the
+  word after a [value-taking option](https://geminicli.com/docs/cli/cli-reference/#cli-options)
+  (including [policy and session options](https://github.com/google-gemini/gemini-cli/blob/main/packages/cli/src/config/config.ts))
+  are not positional prompts; a boolean flag such as `--yolo` can precede one.
 
   It is a finding only when the step can use a credential:
   - `$(System.AccessToken)` in a value of its `env:` (every branch, a mapping bound to a
@@ -805,7 +829,8 @@ up to three locations as `file:line (Reason)`, then a count.
   - the step is an `AzureCLI` or `AzurePowerShell` task (the service connection's sign-in).
 - An agent with only its own API key, a credential in another job, or the CLI without one of
   the forms above (`--version`, an install, a management subcommand) is not a finding.
-  Matching is textual: a commented or echoed command line is still a finding (suppress it).
+  Matching remains textual: for names other than `agent`, even a commented or echoed
+  command line can be a finding (suppress it).
 - When no credential is known to be in reach: `env:` given by an expression that cannot be
   followed, or a value in it that is not literal text, and an earlier undecidable
   `persistCredentials` of the job, are reason codes (`DynamicValue`, `PropagationDepth`,

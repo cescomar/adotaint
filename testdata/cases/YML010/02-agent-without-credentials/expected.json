@@ -1,5 +1,5 @@
 {
-  "description": "An agent with only its own API key and a checkout persisting credentials in another job are not findings; with the token in reach, installs, --version, management subcommands, ssh-agent, CLAUDE.md, the name as another program's argument and an uppercase -P are not agent runs.",
+  "description": "An agent with only its own API key cannot use credentials persisted in another job. Even with the job token mapped, installs, management commands, unrelated arguments (including Docker's --name agent and launcher option values), uppercase -P, Gemini option values, quoted redirects, /dev/null input (including with flags or CRLF) and a logical OR before Copilot are not headless agent runs.",
   "entryPoints": [
     {
       "path": "azure-pipelines.yml",

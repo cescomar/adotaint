@@ -21,5 +21,27 @@ jobs:
       cat CLAUDE.md | head -p
       ./scripts/review.sh -p claude
       claude -P
+      docker run -d --name agent -p 8080:8080 jenkins/inbound-agent
+      echo agent -p
+      gemini --include-directories "a b"
+      cat f || copilot
+      gemini --include-directories="a b"
+      docker run --name \
+        agent -p 8080:8080 jenkins/inbound-agent
+      copilot --agent "<x>"
+      copilot < /dev/null
+      gemini < /dev/null
+      gemini --policy "a b"
+      copilot --allow-all-tools < /dev/null
+      gemini --yolo < /dev/null
+      copilot --model x </dev/null
+      copilot 0< /dev/null
+      copilot < p.md < /dev/null
+      sudo -u agent -p x
+      sudo --user agent -p x
+      timeout --signal 10 agent -p x
+    env:
+      SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+  - bash: "copilot < /dev/null\r\nexit 0"
     env:
       SYSTEM_ACCESSTOKEN: $(System.AccessToken)

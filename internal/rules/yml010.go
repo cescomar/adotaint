@@ -31,25 +31,25 @@ var agentCommand = regexp.MustCompile(`(?i)\b(aider|claude(?:-code)?|codex|copil
 
 // agentCLI is how an agent CLI runs without a terminal, from its documentation (December
 // 2026): one of words (a flag, as --flag=value too, or a subcommand) on its command line, a
-// prompt piped into it, or a quoted argument with a space (a positional prompt, headless
+// prompt on stdin, or a quoted argument with a space (a positional prompt, headless
 // without a TTY).
 type agentCLI struct {
 	name   string // the finding's key
 	words  []string
-	piped  bool
+	stdin  bool
 	quoted bool
 }
 
 var (
 	cursorCLI = agentCLI{name: "cursor-agent", words: []string{"-p", "--print"}} // also installed as agent
 	claudeCLI = agentCLI{name: "claude", words: []string{"-p", "--print"}}
-	geminiCLI = agentCLI{name: "gemini", words: []string{"-p", "--prompt"}, piped: true, quoted: true}
+	geminiCLI = agentCLI{name: "gemini", words: []string{"-p", "--prompt"}, stdin: true, quoted: true}
 	agentCLIs = map[string]agentCLI{
 		"aider":        {name: "aider", words: []string{"-m", "--message", "--msg", "-f", "--message-file"}},
 		"claude":       claudeCLI,
 		"claude-code":  claudeCLI,
 		"codex":        {name: "codex", words: []string{"exec", "e"}},
-		"copilot":      {name: "copilot", words: []string{"-p", "--prompt"}, piped: true},
+		"copilot":      {name: "copilot", words: []string{"-p", "--prompt"}, stdin: true},
 		"agent":        cursorCLI,
 		"cursor-agent": cursorCLI,
 		"gemini":       geminiCLI,
@@ -59,28 +59,130 @@ var (
 	}
 )
 
-// agentRun reports whether the agentCommand match at text[start:end] starts the agent
-// without a terminal: the name stands alone (not part of ssh-agent or claude.md), and its
-// command line (up to an unquoted ; & | ) #, a backslash-newline continuing it) has a word
-// that runs it, or it is piped into or quoted as the CLI allows. Flags are case-sensitive.
-func agentRun(cli agentCLI, text string, start, end int) bool {
-	if start > 0 && strings.IndexByte("-.", text[start-1]) >= 0 || end < len(text) && strings.IndexByte("-.", text[end]) >= 0 {
-		return false
+// Join explicit continuations once per script, keeping the byte offsets of agentCommand.
+var agentContinuations = [...]*strings.Replacer{
+	shellUnknown:    strings.NewReplacer("\\\r\n", "   ", "\\\n", "  ", "^\r\n", "   ", "^\n", "  ", "\r\n", " \n"),
+	shellBash:       strings.NewReplacer("\\\r\n", "   ", "\\\n", "  ", "\r\n", " \n"),
+	shellPowerShell: strings.NewReplacer("`\r\n", "   ", "`\n", "  ", "\r\n", " \n"),
+}
+
+const launcherOptions = `[ \t]+(?:-[^\s;&|]*[ \t]+)*`
+
+var (
+	agentPrefix = regexp.MustCompile(`(?i)^(?:\$[a-z_]\w*[ \t]*=[ \t]*|` +
+		`(?:if|then|else|elif|do|while|until|!|sudo|timeout)[ \t]+|` +
+		`(?:[a-z_]\w*=(?:"[^"]*"|'[^']*'|\S*)|env|exec|time|nohup|command)` + launcherOptions + `)`)
+	sudoOperand    = regexp.MustCompile(`^(?:-[ugCDhpRrTU]|--(?:user|group|host|prompt|role|type|chdir|chroot|close-from|command-timeout))[ \t]+`)
+	timeoutOperand = regexp.MustCompile(`^(?:-[ks]|--kill-after|--signal)[ \t]+`)
+	launcherWord   = regexp.MustCompile(`^(?:"[^"]*"|'[^']*'|\S+)[ \t]+`)
+	timeoutLength  = regexp.MustCompile(`(?i)^\d+(?:\.\d+)?[smhd]?[ \t]+`)
+	// A single pipe can itself continue the line, including before a package launcher.
+	agentPipe = regexp.MustCompile(`(?i)(?:^|[^|])\|[ \t]*(?:\n[ \t]*)?` +
+		`(?:(?:npx|bunx|(?:pnpm|yarn)` + launcherOptions + `dlx)` + launcherOptions + `)?(?:@[^\s/]+/)?$`)
+	// Greedily skip to the last stdin redirect, keeping quoted "<x>" and other fds out.
+	agentInput = regexp.MustCompile(`^(?:'[^']*'|"(?:[^"\\]|\\.)*"|\\.|[^'"\\;&|)#])*(?:^|[ \t])0?<`)
+)
+
+// agentPosition accepts only launchers and a possible path before the Cursor alias.
+// Consume mandatory operands before looking for another launcher: in sudo -u agent,
+// agent is the user, not the command.
+func agentPosition(before string) bool {
+	rest := strings.TrimLeft(before[strings.LastIndexAny(before, ";&|({`")+1:], " \t")
+	for rest != "" {
+		prefix := agentPrefix.FindString(rest)
+		if prefix == "" {
+			return !strings.ContainsAny(rest, " \t") && (strings.HasSuffix(rest, "/") || strings.HasSuffix(rest, `\`))
+		}
+		rest = rest[len(prefix):]
+		var operand *regexp.Regexp
+		switch strings.ToLower(strings.TrimRight(prefix, " \t")) {
+		case "sudo":
+			operand = sudoOperand
+		case "timeout":
+			operand = timeoutOperand
+		default:
+			continue
+		}
+		for strings.HasPrefix(rest, "-") {
+			rest = rest[len(operand.FindString(rest)):]
+			word := launcherWord.FindString(rest)
+			if word == "" {
+				return false
+			}
+			rest = rest[len(word):]
+		}
+		if operand == timeoutOperand {
+			duration := timeoutLength.FindString(rest)
+			if duration == "" {
+				return false
+			}
+			rest = rest[len(duration):]
+		}
 	}
-	line := strings.NewReplacer("\\\r\n", " ", "\\\n", " ").Replace(text[end:])
-	line, _, _ = strings.Cut(line, "\n")
-	for _, w := range shellWords(line) {
-		if cli.quoted && strings.ContainsAny(w, " \t") {
-			return true
+	return true
+}
+
+// A redirect overrides a pipe. Only a literal /dev/null target supplies no prompt.
+func agentStdin(before, line string) bool {
+	if redirect := agentInput.FindString(line); redirect != "" {
+		target := strings.TrimLeft(line[len(redirect):], " \t")
+		tail, null := strings.CutPrefix(target, "/dev/null")
+		return !null || tail != "" && strings.IndexByte(" \t;|&#)<>", tail[0]) < 0
+	}
+	from := strings.LastIndexByte(before, '\n') + 1
+	if from > 0 {
+		from = strings.LastIndexByte(before[:from-1], '\n') + 1
+	}
+	return agentPipe.MatchString(before[from:])
+}
+
+// Gemini options taking a value, not a positional prompt:
+// https://geminicli.com/docs/cli/cli-reference/#cli-options
+// https://github.com/google-gemini/gemini-cli/blob/main/docs/reference/configuration.md
+// https://github.com/google-gemini/gemini-cli/blob/main/packages/cli/src/config/config.ts
+func geminiValueFlag(word string) bool {
+	switch word {
+	case "--model", "-m", "--prompt", "-p", "--prompt-interactive", "-i", "--worktree", "-w",
+		"--approval-mode", "--allowed-mcp-server-names", "--allowed-tools", "--extensions", "-e",
+		"--resume", "-r", "--delete-session", "--include-directories", "--output-format", "-o",
+		"--policy", "--admin-policy", "--session-file", "--session-id",
+		"--fake-responses", "--fake-responses-non-strict", "--record-responses":
+		return true
+	}
+	return false
+}
+
+// agentRun returns the canonical name of a headless run at text[start:end], or "".
+// The name must stand alone (not ssh-agent or claude.md); only the generic alias agent
+// needs command position. After joining escaped lines, Copilot and Gemini accept stdin
+// from an unquoted redirect or a pipe, including a pipe on the previous line or through
+// a package launcher. Gemini also accepts a quoted prompt with spaces, not an option's
+// value. Flags and subcommands are case-sensitive.
+func agentRun(name, text string, start, end int) string {
+	if start > 0 && strings.IndexByte("-.", text[start-1]) >= 0 || end < len(text) && strings.IndexByte("-.", text[end]) >= 0 {
+		return ""
+	}
+	if name == "agent" && !agentPosition(text[strings.LastIndexByte(text[:start], '\n')+1:start]) {
+		return ""
+	}
+	cli := agentCLIs[name]
+	line, _, _ := strings.Cut(text[end:], "\n")
+	if cli.stdin && agentStdin(text[:start], line) {
+		return cli.name
+	}
+	words := shellWords(line)
+	for i, w := range words {
+		if cli.quoted && strings.ContainsAny(w, " \t") && !(strings.HasPrefix(w, "--") && strings.Contains(w, "=")) &&
+			(i == 0 || !geminiValueFlag(words[i-1])) {
+			return cli.name
 		}
 		for _, f := range cli.words {
 			if w == f || strings.HasPrefix(f, "--") && strings.HasPrefix(w, f+"=") {
-				return true
+				return cli.name
 			}
 		}
 	}
-	before := strings.TrimRight(text[strings.LastIndexByte(text[:start], '\n')+1:start], " \t")
-	return cli.piped && strings.HasSuffix(before, "|") && !strings.HasSuffix(before, "||")
+	return ""
 }
 
 // agentHit is one agent run found in a step's scripts.
@@ -109,11 +211,16 @@ func testYML010(run *model.Run, _ map[string]any) Output {
 				out.Unknowns = append(out.Unknowns, gapsAt(sk.file, sk.node, u...)...)
 				for _, t := range texts {
 					text, _ := yamlx.Scalar(t.node)
+					matches := agentCommand.FindAllStringSubmatchIndex(text, -1)
+					if len(matches) == 0 {
+						continue
+					}
 					refs := t.file.Find(t.node, agentCommand)
-					for i, m := range agentCommand.FindAllStringSubmatchIndex(text, -1) {
-						cli := agentCLIs[strings.ToLower(text[m[2]:m[3]])]
-						if agentRun(cli, text, m[0], m[1]) {
-							hits = append(hits, agentHit{cli.name, sk, t, refs[i]})
+					text = agentContinuations[shellOf(step)].Replace(text)
+					for i, m := range matches {
+						name := strings.ToLower(text[m[2]:m[3]])
+						if agent := agentRun(name, text, m[0], m[1]); agent != "" {
+							hits = append(hits, agentHit{agent, sk, t, refs[i]})
 						}
 					}
 				}

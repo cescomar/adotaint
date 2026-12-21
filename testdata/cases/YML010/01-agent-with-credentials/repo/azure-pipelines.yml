@@ -26,6 +26,32 @@ jobs:
       codex e "Fix the lint errors"
       aider --msg="Rename the module" src/app.py
       opencode run "Tidy the imports"
+      copilot < prompt.md
+      gemini <<'EOF'
+      Summarize the changes
+      EOF
+      cat f | npx @github/copilot
+      git diff |
+        copilot --allow-all-tools
+      sudo agent -p "Update the tests"
+      FOO=1 timeout 30 ./agent.exe -p "Update the changelog"
+      gemini --yolo "Fix the tests"
+      cat f | npx -y \
+        @google/gemini-cli
+      if ok; then agent -p x; fi
+      sudo -u root agent -p y
+      timeout -k 5 10 agent -p y
+      copilot -p x < /dev/null
+      gemini < /dev/null "do the thing"
+      copilot < /dev/null.md
+      copilot < /dev/null < p.md
+  - pwsh: |
+      claude `
+        -p "Review the changes"
+      $x = agent -p y
+  - script: |
+      claude ^
+        -p "Summarize the changes"
 - job: deploy
   steps:
   - task: AzureCLI@2
