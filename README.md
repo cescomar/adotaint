@@ -18,8 +18,18 @@ What it cannot analyze (a template in another repository, a dynamic structure, a
 version) is reported as a coverage gap, never as clean. No network access, no execution, and
 no script text, values or expressions from your files in any output.
 
-The design is in [SPEC.md](SPEC.md), the rule catalog in [docs/rules.md](docs/rules.md), the
-JSON report schema in [docs/schema](docs/schema/report.schema.json).
+**On real repositories** ([bench/README.md](bench/README.md), 80 public projects, 358 entry
+points compared with poutine and pipeline-check, every disagreement checked by hand):
+the injections and checkout-credential findings that only adotaint reported were all true
+positives, most of them reached through templates or `setvariable`.
+
+| Document | What |
+|---|---|
+| [DESIGN.md](DESIGN.md) | Problem, goals and non-goals, architecture, key decisions and their trade-offs, limitations |
+| [docs/rules.md](docs/rules.md) | Every rule: sources, sinks, severity, remediation |
+| [SPEC.md](SPEC.md) | Full specification: trust boundary, pipeline model, sinks, facts contract, outputs |
+| [docs/schema](docs/schema) | JSON Schema of the report and of the facts file |
+| [bench/README.md](bench/README.md) | Comparison with other scanners and the real-world study |
 
 ## Install
 

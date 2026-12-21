@@ -5,6 +5,11 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- [DESIGN.md](DESIGN.md): problem, goals, non-goals and the key design decisions with their
+  trade-offs. README links it with the other documents and summarizes the real-world study.
+
 ### Fixed
 
 - An explicit entry point without `extends`, `stages`, `jobs` or `steps` (for example a
