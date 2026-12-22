@@ -1,0 +1,24 @@
+{
+  "description": "A pipeline variable computed from a parameter and read as a macro is unknown, even through a second variable. Other dynamic variables do not affect YML003.",
+  "exitCode": 2,
+  "entryPoints": [
+    { "path": "azure-pipelines.yml", "status": "Evaluated", "reasons": [] }
+  ],
+  "rules": {
+    "YML001": { "status": "Partial", "reasons": [ "DynamicValue" ] },
+    "YML002": { "status": "Evaluated", "reasons": [] },
+    "YML003": {
+      "status": "Partial",
+      "reasons": [ "DynamicValue" ],
+      "gaps": [
+        { "reason": "DynamicValue", "file": "azure-pipelines.yml", "line": 9, "column": 11 },
+        { "reason": "DynamicValue", "file": "azure-pipelines.yml", "line": 10, "column": 9 }
+      ]
+    },
+    "YML008": { "status": "Evaluated", "reasons": [] },
+    "YML009": { "status": "Partial", "reasons": [ "DynamicValue" ] },
+    "YML010": { "status": "Evaluated", "reasons": [] },
+    "YML011": { "status": "Evaluated", "reasons": [] }
+  },
+  "findings": []
+}

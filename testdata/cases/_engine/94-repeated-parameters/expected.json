@@ -79,6 +79,12 @@
         }
       ]
     },
+    "YML003": {
+      "status": "Partial",
+      "reasons": [
+        "DuplicateKey"
+      ]
+    },
     "YML008": {
       "status": "Partial",
       "reasons": [

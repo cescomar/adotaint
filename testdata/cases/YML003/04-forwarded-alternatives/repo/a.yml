@@ -1,0 +1,13 @@
+parameters:
+- name: Message
+  type: string
+  default: hello
+- name: other
+  type: string
+steps:
+- template: outer.yml
+  parameters:
+    ${{ if eq(variables.branch, 'main') }}:
+      text: ${{ parameters.message }}
+    ${{ else }}:
+      text: ${{ parameters.other }}

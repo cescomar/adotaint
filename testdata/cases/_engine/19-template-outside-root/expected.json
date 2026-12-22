@@ -4,6 +4,7 @@
   "rules": {
     "YML001": { "status": "Partial", "reasons": [ "PathOutsideRoot" ] },
     "YML002": { "status": "Partial", "reasons": [ "PathOutsideRoot" ] },
+    "YML003": { "status": "Partial", "reasons": [ "PathOutsideRoot" ] },
     "YML008": { "status": "Partial", "reasons": [ "PathOutsideRoot" ] },
     "YML009": { "status": "Partial", "reasons": [ "PathOutsideRoot" ] },
     "YML010": { "status": "Partial", "reasons": [ "PathOutsideRoot" ] },

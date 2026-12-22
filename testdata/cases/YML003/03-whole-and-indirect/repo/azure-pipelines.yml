@@ -1,0 +1,6 @@
+parameters:
+- name: cmd
+  type: string
+steps:
+- script: ${{ parameters.cmd }}
+- bash: echo $(${{ parameters.cmd }})

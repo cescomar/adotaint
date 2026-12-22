@@ -1,0 +1,5 @@
+parameters:
+- name: label
+  type: string
+steps:
+- bash: echo ${{ parameters.label }}

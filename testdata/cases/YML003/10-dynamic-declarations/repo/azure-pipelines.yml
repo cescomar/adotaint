@@ -1,0 +1,17 @@
+parameters:
+- name: x
+  type: ${{ variables.kind }}
+- name: y
+  type: string
+  values: ${{ variables.allowed }}
+- name: z
+  type: string
+  values:
+  - safe
+  - ${{ variables.choice }}
+- name: extra
+  type: string
+  values:
+  - { key: value }
+steps:
+- bash: echo ${{ parameters.x }} ${{ parameters.y }} ${{ parameters.z }} ${{ parameters.extra }}

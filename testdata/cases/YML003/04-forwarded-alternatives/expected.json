@@ -1,0 +1,48 @@
+{
+  "description": "Two callers forward a parameter through two templates. At one physical sink a conditional alternative introduces a second entry parameter, not another occurrence of the first.",
+  "args": {
+    "entryPoints": [
+      "a.yml",
+      "b.yml"
+    ]
+  },
+  "exitCode": 0,
+  "entryPoints": [
+    { "path": "a.yml", "status": "Evaluated", "reasons": [] },
+    { "path": "b.yml", "status": "Evaluated", "reasons": [] }
+  ],
+  "rules": {
+    "YML001": { "status": "Evaluated", "reasons": [] },
+    "YML002": { "status": "Evaluated", "reasons": [] },
+    "YML003": { "status": "Evaluated", "reasons": [] },
+    "YML008": { "status": "Evaluated", "reasons": [] },
+    "YML009": { "status": "Evaluated", "reasons": [] },
+    "YML010": { "status": "Evaluated", "reasons": [] },
+    "YML011": { "status": "Evaluated", "reasons": [] }
+  },
+  "findings": [
+    {
+      "ruleId": "YML003",
+      "severity": "Medium",
+      "file": "inner.yml",
+      "line": 5,
+      "column": 14,
+      "structuralPath": "steps[bash#0]",
+      "key": "InlineScript:parameters.Message",
+      "entryPoints": [
+        "a.yml",
+        "b.yml"
+      ]
+    },
+    {
+      "ruleId": "YML003",
+      "severity": "Medium",
+      "file": "inner.yml",
+      "line": 5,
+      "column": 14,
+      "structuralPath": "steps[bash#0]",
+      "key": "InlineScript:parameters.other",
+      "entryPoints": [ "a.yml" ]
+    }
+  ]
+}

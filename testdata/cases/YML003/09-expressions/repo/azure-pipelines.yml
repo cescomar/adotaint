@@ -1,0 +1,11 @@
+parameters:
+- name: msg
+  type: string
+steps:
+- bash: echo ${{ lower(parameters.msg) }}
+- pwsh: Write-Host ${{ parameters['msg'] }}
+- script: echo ${{ lower(variables.branch) }}
+- template: use.yml
+  parameters:
+    x: prefix-${{ parameters.msg }}
+- script: echo ${{ lower('literal parameters.msg') }}

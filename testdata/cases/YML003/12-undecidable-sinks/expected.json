@@ -1,0 +1,27 @@
+{
+  "description": "An unknown task version or mode is a gap for a sink-like input that may receive a parameter, not one with only an unrelated macro.",
+  "exitCode": 2,
+  "entryPoints": [
+    { "path": "azure-pipelines.yml", "status": "Evaluated", "reasons": [] }
+  ],
+  "rules": {
+    "YML001": { "status": "Partial", "reasons": [ "DynamicValue", "UnknownTaskVersion" ] },
+    "YML002": { "status": "Evaluated", "reasons": [] },
+    "YML003": {
+      "status": "Partial",
+      "reasons": [
+        "DynamicValue",
+        "UnknownTaskVersion"
+      ],
+      "gaps": [
+        { "reason": "UnknownTaskVersion", "file": "azure-pipelines.yml", "line": 7, "column": 3 },
+        { "reason": "DynamicValue", "file": "azure-pipelines.yml", "line": 10, "column": 3 }
+      ]
+    },
+    "YML008": { "status": "Partial", "reasons": [ "DynamicValue", "UnknownTaskVersion" ] },
+    "YML009": { "status": "Partial", "reasons": [ "DynamicValue", "UnknownTaskVersion" ] },
+    "YML010": { "status": "Partial", "reasons": [ "DynamicValue", "UnknownTaskVersion" ] },
+    "YML011": { "status": "Partial", "reasons": [ "DynamicValue", "UnknownTaskVersion" ] }
+  },
+  "findings": []
+}

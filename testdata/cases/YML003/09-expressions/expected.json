@@ -1,0 +1,28 @@
+{
+  "description": "A computed parameter in a sink or a binding is unknown. A function of a variable alone does not affect YML003.",
+  "args": {
+    "entryPoints": [ "azure-pipelines.yml" ]
+  },
+  "exitCode": 2,
+  "entryPoints": [
+    { "path": "azure-pipelines.yml", "status": "Evaluated", "reasons": [] }
+  ],
+  "rules": {
+    "YML001": { "status": "Partial", "reasons": [ "DynamicValue" ] },
+    "YML002": { "status": "Evaluated", "reasons": [] },
+    "YML003": {
+      "status": "Partial",
+      "reasons": [ "DynamicValue" ],
+      "gaps": [
+        { "reason": "DynamicValue", "file": "azure-pipelines.yml", "line": 5, "column": 9 },
+        { "reason": "DynamicValue", "file": "azure-pipelines.yml", "line": 6, "column": 9 },
+        { "reason": "DynamicValue", "file": "azure-pipelines.yml", "line": 10, "column": 8 }
+      ]
+    },
+    "YML008": { "status": "Evaluated", "reasons": [] },
+    "YML009": { "status": "Partial", "reasons": [ "DynamicValue" ] },
+    "YML010": { "status": "Evaluated", "reasons": [] },
+    "YML011": { "status": "Evaluated", "reasons": [] }
+  },
+  "findings": []
+}

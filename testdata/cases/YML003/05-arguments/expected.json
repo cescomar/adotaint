@@ -1,0 +1,38 @@
+{
+  "description": "Bash file arguments become shell text (Medium). Python arguments are split into argv without a shell (Low).",
+  "exitCode": 0,
+  "entryPoints": [
+    { "path": "azure-pipelines.yml", "status": "Evaluated", "reasons": [] }
+  ],
+  "rules": {
+    "YML001": { "status": "Evaluated", "reasons": [] },
+    "YML002": { "status": "Evaluated", "reasons": [] },
+    "YML003": { "status": "Evaluated", "reasons": [] },
+    "YML008": { "status": "Evaluated", "reasons": [] },
+    "YML009": { "status": "Evaluated", "reasons": [] },
+    "YML010": { "status": "Evaluated", "reasons": [] },
+    "YML011": { "status": "Evaluated", "reasons": [] }
+  },
+  "findings": [
+    {
+      "ruleId": "YML003",
+      "severity": "Medium",
+      "file": "azure-pipelines.yml",
+      "line": 8,
+      "column": 22,
+      "structuralPath": "steps[task#0]",
+      "key": "Arguments:parameters.flag",
+      "entryPoints": [ "azure-pipelines.yml" ]
+    },
+    {
+      "ruleId": "YML003",
+      "severity": "Low",
+      "file": "azure-pipelines.yml",
+      "line": 12,
+      "column": 22,
+      "structuralPath": "steps[task#1]",
+      "key": "Arguments:parameters.flag",
+      "entryPoints": [ "azure-pipelines.yml" ]
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+parameters:
+- name: msg
+  type: string
+steps:
+- bash: echo "$MSG"
+  env:
+    MSG: ${{ parameters.msg }}
+- script: echo $(UISetting)

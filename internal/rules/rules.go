@@ -82,7 +82,7 @@ var (
 	standardPattern = regexp.MustCompile(`^CICD-SEC-(10|[1-9])$`)
 )
 
-var catalog = mustCheck([]Rule{yml001, yml002, yml008, yml009, yml010, yml011})
+var catalog = mustCheck([]Rule{yml001, yml002, yml003, yml008, yml009, yml010, yml011})
 
 // Catalog returns the rules sorted by id. Callers must not modify the returned rules.
 func Catalog() []Rule { return catalog }

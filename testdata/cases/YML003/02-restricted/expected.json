@@ -1,0 +1,17 @@
+{
+  "description": "A literal values list, number, boolean and object parameters and a name not declared by the entry point are not free strings.",
+  "exitCode": 0,
+  "entryPoints": [
+    { "path": "azure-pipelines.yml", "status": "Evaluated", "reasons": [] }
+  ],
+  "rules": {
+    "YML001": { "status": "Evaluated", "reasons": [] },
+    "YML002": { "status": "Evaluated", "reasons": [] },
+    "YML003": { "status": "Evaluated", "reasons": [] },
+    "YML008": { "status": "Evaluated", "reasons": [] },
+    "YML009": { "status": "Evaluated", "reasons": [] },
+    "YML010": { "status": "Evaluated", "reasons": [] },
+    "YML011": { "status": "Evaluated", "reasons": [] }
+  },
+  "findings": []
+}

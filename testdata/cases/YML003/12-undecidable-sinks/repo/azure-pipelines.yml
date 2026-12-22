@@ -1,0 +1,16 @@
+parameters:
+- name: msg
+  type: string
+variables:
+  v: ${{ parameters.msg }}
+steps:
+- task: Bash@99
+  inputs:
+    script: echo ${{ lower(parameters.msg) }}
+- task: Bash@3
+  inputs:
+    targetType: $(mode)
+    script: echo $(v)
+- task: Bash@99
+  inputs:
+    script: echo $(notSet)

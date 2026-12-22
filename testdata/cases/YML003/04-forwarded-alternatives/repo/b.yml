@@ -1,0 +1,7 @@
+parameters:
+- name: Message
+  type: string
+steps:
+- template: outer.yml
+  parameters:
+    text: ${{ parameters.Message }}

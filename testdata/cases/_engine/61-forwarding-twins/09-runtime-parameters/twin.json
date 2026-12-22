@@ -26,6 +26,12 @@
         "gaps": []
       },
       {
+        "id": "YML003",
+        "status": "Evaluated",
+        "reasons": [],
+        "gaps": []
+      },
+      {
         "id": "YML008",
         "status": "Partial",
         "reasons": [
@@ -110,6 +116,44 @@
         "fingerprint": "a1ad0e42f8026e14881aeadce0f1d9d496416a1bf79a306860d16a4989a71db7",
         "occurrence": 0,
         "source": "Build.SourceBranchName",
+        "via": null,
+        "conditional": null,
+        "entryPoints": [
+          "azure-pipelines.yml"
+        ]
+      },
+      {
+        "ruleId": "YML003",
+        "severity": "Medium",
+        "location": {
+          "file": "templates/use.yml",
+          "line": 18,
+          "column": 11
+        },
+        "structuralPath": "steps[script#1]",
+        "key": "InlineScript:parameters.free",
+        "fingerprint": "74f49ccbdd5f2e697d9edba42968d8ec8d202e04464445480cb77fe382e10782",
+        "occurrence": 0,
+        "source": null,
+        "via": null,
+        "conditional": null,
+        "entryPoints": [
+          "azure-pipelines.yml"
+        ]
+      },
+      {
+        "ruleId": "YML003",
+        "severity": "Medium",
+        "location": {
+          "file": "templates/use.yml",
+          "line": 20,
+          "column": 11
+        },
+        "structuralPath": "steps[script#2]",
+        "key": "InlineScript:parameters.open",
+        "fingerprint": "ebef4303ac5a52e16f53996b30b320a274a2e20407f110d712a614cd7ba277ec",
+        "occurrence": 0,
+        "source": null,
         "via": null,
         "conditional": null,
         "entryPoints": [

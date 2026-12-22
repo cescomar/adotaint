@@ -26,6 +26,12 @@
         "gaps": []
       },
       {
+        "id": "YML003",
+        "status": "Evaluated",
+        "reasons": [],
+        "gaps": []
+      },
+      {
         "id": "YML008",
         "status": "Evaluated",
         "reasons": [],
@@ -64,6 +70,25 @@
         "fingerprint": "1862364cfd2a222651b0e7ba8afbd98130dc8badd0ddb70289f6284b7230ad84",
         "occurrence": 0,
         "source": "Build.SourceVersionMessage",
+        "via": null,
+        "conditional": null,
+        "entryPoints": [
+          "azure-pipelines.yml"
+        ]
+      },
+      {
+        "ruleId": "YML003",
+        "severity": "Medium",
+        "location": {
+          "file": "templates/stage.yml",
+          "line": 20,
+          "column": 15
+        },
+        "structuralPath": "stages[stage#0].jobs[run].steps[script#0]",
+        "key": "InlineScript:parameters.preCommands",
+        "fingerprint": "2d87aaa04f77a06f67d161f7486ba2c249c9e3eeac84a31f3768539680b65e49",
+        "occurrence": 0,
+        "source": null,
         "via": null,
         "conditional": null,
         "entryPoints": [

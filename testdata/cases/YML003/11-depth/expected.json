@@ -1,0 +1,26 @@
+{
+  "description": "Seventeen forwards exceed the limit. The gap belongs to the sink, not the last argument inspected.",
+  "args": {
+    "entryPoints": [ "azure-pipelines.yml" ]
+  },
+  "exitCode": 2,
+  "entryPoints": [
+    { "path": "azure-pipelines.yml", "status": "Evaluated", "reasons": [] }
+  ],
+  "rules": {
+    "YML001": { "status": "Partial", "reasons": [ "PropagationDepth" ] },
+    "YML002": { "status": "Evaluated", "reasons": [] },
+    "YML003": {
+      "status": "Partial",
+      "reasons": [ "PropagationDepth" ],
+      "gaps": [
+        { "reason": "PropagationDepth", "file": "t17.yml", "line": 5, "column": 11 }
+      ]
+    },
+    "YML008": { "status": "Evaluated", "reasons": [] },
+    "YML009": { "status": "Partial", "reasons": [ "PropagationDepth" ] },
+    "YML010": { "status": "Evaluated", "reasons": [] },
+    "YML011": { "status": "Evaluated", "reasons": [] }
+  },
+  "findings": []
+}

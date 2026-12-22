@@ -28,6 +28,12 @@
         "DynamicStructure"
       ]
     },
+    "YML003": {
+      "status": "Partial",
+      "reasons": [
+        "DynamicStructure"
+      ]
+    },
     "YML008": {
       "status": "Partial",
       "reasons": [
@@ -53,5 +59,18 @@
       ]
     }
   },
-  "findings": []
+  "findings": [
+    {
+      "ruleId": "YML003",
+      "severity": "Medium",
+      "file": "use.yml",
+      "line": 7,
+      "column": 9,
+      "structuralPath": "steps[bash#0]",
+      "key": "InlineScript:parameters.body",
+      "entryPoints": [
+        "use.yml"
+      ]
+    }
+  ]
 }

@@ -1,0 +1,11 @@
+parameters:
+- name: msg
+  type: string
+variables:
+  v: ${{ parameters.msg }}
+  alias: $(v)
+  unrelated: ${{ lower(variables.branch) }}
+steps:
+- script: echo $(v)
+- bash: echo $(alias)
+- bash: echo $(unrelated)

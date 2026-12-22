@@ -5,6 +5,7 @@
   "rules": {
     "YML001": { "status": "Partial", "reasons": [ "UnknownTaskVersion" ] },
     "YML002": { "status": "Evaluated", "reasons": [] },
+    "YML003": { "status": "Evaluated", "reasons": [] },
     "YML008": { "status": "Partial", "reasons": [ "UnknownTaskVersion" ] },
     "YML009": { "status": "Partial", "reasons": [ "UnknownTaskVersion" ] },
     "YML010": { "status": "Partial", "reasons": [ "UnknownTaskVersion" ] },

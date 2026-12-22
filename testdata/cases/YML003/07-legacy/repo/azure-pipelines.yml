@@ -1,0 +1,3 @@
+parameters: { x: '' }
+steps:
+- script: echo ${{ parameters.X }}

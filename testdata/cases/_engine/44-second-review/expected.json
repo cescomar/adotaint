@@ -160,6 +160,12 @@
       ],
       "status": "Partial"
     },
+    "YML003": {
+      "status": "Partial",
+      "reasons": [
+        "DuplicateKey"
+      ]
+    },
     "YML008": {
       "reasons": [
         "DuplicateKey"

@@ -1,0 +1,23 @@
+{
+  "description": "The legacy declaration is an open template parameter with unknown callers when the file is scanned as an entry point.",
+  "exitCode": 2,
+  "entryPoints": [
+    { "path": "azure-pipelines.yml", "status": "Evaluated", "reasons": [] }
+  ],
+  "rules": {
+    "YML001": { "status": "Evaluated", "reasons": [] },
+    "YML002": { "status": "Evaluated", "reasons": [] },
+    "YML003": {
+      "status": "Partial",
+      "reasons": [ "DynamicValue" ],
+      "gaps": [
+        { "reason": "DynamicValue", "file": "azure-pipelines.yml", "line": 1, "column": 15 }
+      ]
+    },
+    "YML008": { "status": "Evaluated", "reasons": [] },
+    "YML009": { "status": "Evaluated", "reasons": [] },
+    "YML010": { "status": "Evaluated", "reasons": [] },
+    "YML011": { "status": "Evaluated", "reasons": [] }
+  },
+  "findings": []
+}

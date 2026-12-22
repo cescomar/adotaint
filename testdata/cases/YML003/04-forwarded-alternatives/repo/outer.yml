@@ -1,0 +1,7 @@
+parameters:
+- name: text
+  type: string
+steps:
+- template: inner.yml
+  parameters:
+    label: ${{ parameters.text }}

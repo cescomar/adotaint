@@ -30,7 +30,7 @@ shows what they miss, not adotaint's accuracy.
    interpreter parses.
 2. **Safe on hostile input.** Reading a malicious repository cannot execute anything, read
    outside the checkout, exhaust memory or inject commands into the CI log.
-3. **Honest coverage.** What cannot be analyzed is reported as a gap with its location
+3. **Honest coverage.** What a rule cannot decide within its scope is a gap with its location
    (except the run-level `NoEntryPoints` and `DiscoveryIncomplete`), never as clean.
 4. **Deterministic.** Same input, same output byte for byte, apart from the report timestamp.
 5. **Gate-able.** Stable fingerprints, baselines that do not mistake a narrower scan for a
@@ -96,10 +96,9 @@ from another repository.
 
 ## Verification
 
-- **Golden cases**: 122 input trees with `expected.json` (findings, statuses, reasons).
-  YML001 has compliant, non-compliant, safe-remediation, template, conditional, parameter
-  and unsupported cases; YML010 has four and YML011 three, the other three rules two each,
-  with their template and conditional coverage in YML001 and engine cases. The report and
+- **Golden cases**: 134 input trees with `expected.json` (findings, statuses, reasons).
+  YML001 and YML003 cover direct and forwarded values, conditional alternatives, safe
+  remediations and cases the rules cannot decide. The report and
   facts produced for every case are validated against their JSON Schemas.
 - **Secrecy canaries**: unique markers in script text, values, conditions, expressions,
   `displayName` and syntax errors; tests assert none reaches any output.
@@ -119,7 +118,14 @@ from another repository.
   closes the gap; without it the result is honest but incomplete.
 - Template paths computed from expressions (`template: ${{ parameters.x }}`) are not
   resolved, even when bound to a literal.
-- Queue-time and free-form string parameters spliced into scripts are `DynamicValue`, not
-  findings (backlog rule YML003).
-- Six rules. Breadth (pinning, secrets in variables) is deliberately left to broader
+- YML003 reports free-form string parameters spliced into scripts or arguments, including
+  through templates. Exploitation takes permission to queue the pipeline, not just to push.
+  In a template that discovery scans on its own the caller chooses the text; these were most
+  of the findings on real repositories ([bench/README.md](bench/README.md#yml003-unreleased)).
+- A `$(name)` without a YAML definition is not by itself a finding or gap. It may come from
+  the pipeline UI, a variable group or queue time. In known scopes the facts file exports
+  `undefinedVariablesInCodeSinks` for adoscope's PIP009 to check which are settable.
+- Scripts that re-parse environment values (`eval "$BUILD_SOURCEVERSIONMESSAGE"`,
+  `Invoke-Expression $env:BUILD_SOURCEVERSIONMESSAGE`) are not detected.
+- Seven rules. Breadth (pinning, secrets in variables) is deliberately left to broader
   scanners.

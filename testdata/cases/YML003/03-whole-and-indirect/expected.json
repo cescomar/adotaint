@@ -1,0 +1,38 @@
+{
+  "description": "A parameter can replace an entire script or close a macro name. The finding starts at the template expression, not at the outer macro.",
+  "exitCode": 2,
+  "entryPoints": [
+    { "path": "azure-pipelines.yml", "status": "Evaluated", "reasons": [] }
+  ],
+  "rules": {
+    "YML001": { "status": "Partial", "reasons": [ "DynamicValue" ] },
+    "YML002": { "status": "Evaluated", "reasons": [] },
+    "YML003": { "status": "Evaluated", "reasons": [] },
+    "YML008": { "status": "Partial", "reasons": [ "DynamicValue" ] },
+    "YML009": { "status": "Partial", "reasons": [ "DynamicValue" ] },
+    "YML010": { "status": "Partial", "reasons": [ "DynamicValue" ] },
+    "YML011": { "status": "Partial", "reasons": [ "DynamicValue" ] }
+  },
+  "findings": [
+    {
+      "ruleId": "YML003",
+      "severity": "Medium",
+      "file": "azure-pipelines.yml",
+      "line": 5,
+      "column": 11,
+      "structuralPath": "steps[script#0]",
+      "key": "InlineScript:parameters.cmd",
+      "entryPoints": [ "azure-pipelines.yml" ]
+    },
+    {
+      "ruleId": "YML003",
+      "severity": "Medium",
+      "file": "azure-pipelines.yml",
+      "line": 6,
+      "column": 16,
+      "structuralPath": "steps[bash#0]",
+      "key": "InlineScript:parameters.cmd",
+      "entryPoints": [ "azure-pipelines.yml" ]
+    }
+  ]
+}

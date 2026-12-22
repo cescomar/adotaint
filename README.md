@@ -11,14 +11,21 @@ conditional branch, and reports:
 |---|---|---|
 | [YML001](docs/rules.md#yml001) | High | An untrusted value (branch name, commit message, author, PR source branch, the branch of a pipeline resource, a run number built from the branch) expanded with `$(...)` into an inline script or shell-parsed arguments, directly, through variables, or set at runtime by an earlier step: command injection by whoever can push a branch or write a commit message |
 | [YML002](docs/rules.md#yml002) | Medium | A `checkout` with `persistCredentials: true`: the job token stays in `.git/config` for every later step |
+| [YML003](docs/rules.md#yml003) | Medium | A free-form string parameter expanded into a script or arguments, even through templates. Whoever queues the pipeline, or a template's caller, chooses the text. Low for arguments passed without a shell |
 | [YML008](docs/rules.md#yml008) | Medium | A script downloaded and piped into an interpreter (`curl … \| bash`, `iwr … \| iex`) with no verification |
 | [YML009](docs/rules.md#yml009) | Medium | `$(System.AccessToken)` written into script text instead of mapped through `env:` |
 | [YML010](docs/rules.md#yml010) | High | An AI agent CLI (`claude -p`, `codex exec`, `copilot -p`, `gemini -p`, `agent -p`, `grok -p`, `aider -m`, `opencode run`) run without a terminal where it can use the job token (mapped through `env:`, expanded into its script, or persisted by the checkout) or an `AzureCLI`/`AzurePowerShell` task's service connection: whoever writes the text it reads can steer it |
 | [YML011](docs/rules.md#yml011) | Medium | The same agent CLI run without a credential of its own, but in a job where a later step uses one (token in its `env:` or its script, a checkout with `persistCredentials: true`, an `AzureCLI`/`AzurePowerShell` task's service connection): same machine, same user, same workspace |
 
-What it cannot analyze (a template in another repository, a dynamic structure, an unknown task
-version) is reported as a coverage gap, never as clean. No network access, no execution, and
-no script text, values or expressions from your files in any output.
+Within each rule's scope, what it cannot analyze (a template in another repository, a dynamic
+structure, an unknown task version) is reported as a coverage gap, never as clean.
+A `$(name)` with no YAML definition is not by itself a finding or gap: it may come from the
+pipeline UI, a variable group or queue time. The facts file lists such names in
+`undefinedVariablesInCodeSinks` when the scope is known. adoscope's PIP009 checks which are
+settable at queue time.
+
+No network access, no execution, and no script text, values or expressions from your files
+in any output.
 
 **On real repositories** ([bench/README.md](bench/README.md), 80 public projects, 358 entry
 points compared with poutine and pipeline-check, every disagreement checked by hand):

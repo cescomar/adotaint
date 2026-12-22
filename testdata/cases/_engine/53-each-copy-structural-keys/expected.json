@@ -16,6 +16,7 @@
       ]
     },
     "YML002": { "status": "Partial", "reasons": [ "DynamicStructure" ] },
+    "YML003": { "status": "Partial", "reasons": [ "DynamicStructure" ] },
     "YML008": { "status": "Partial", "reasons": [ "DynamicStructure" ] },
     "YML009": { "status": "Partial", "reasons": [ "DynamicStructure" ] },
     "YML010": { "status": "Partial", "reasons": [ "DynamicStructure" ] },

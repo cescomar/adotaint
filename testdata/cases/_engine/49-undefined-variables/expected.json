@@ -38,6 +38,13 @@
         "TemplateNotFound"
       ]
     },
+    "YML003": {
+      "status": "Partial",
+      "reasons": [
+        "DynamicStructure",
+        "TemplateNotFound"
+      ]
+    },
     "YML008": {
       "status": "Partial",
       "reasons": [

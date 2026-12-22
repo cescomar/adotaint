@@ -25,20 +25,22 @@ are compared; everything else (titles, details, fingerprints, timestamps) is not
 | `findings` | Exact list; order: file, line, column, ruleId |
 
 A finding lists `ruleId`, `severity`, `file`, `line`, `column`, `structuralPath`, `key`,
-`entryPoints` (only those through which the source reaches the sink) and, for YML001 and YML009,
-`source` (canonical predefined variable), `via` (variable it flowed through, when any) and
-`conditional` (`{file, line}` of the enclosing `${{ if/elseif/else/each }}`, when any).
+`entryPoints` (only those through which the source reaches the sink) and `conditional`
+(`{file, line}` of the enclosing `${{ if/elseif/else/each }}`, when any). YML001 and YML009
+also list `source` (canonical predefined variable) and `via` (variable it flowed through,
+when any). YML003 names the entry parameter in `key`, even when a template renames it.
 Fields not listed for a finding are `null` in the report. `occurrence` is compared only when
 the case lists it.
 
 `line`/`column` are 1-based, columns in UTF-16 code units, and point at the `$` of the
-`$(...)` occurrence for YML001 and YML009, at the `persistCredentials` key for YML002 and at
-the start of the matched command for YML008 and at the agent's command name for YML010 and
-YML011.
+`$(...)` occurrence for YML001 and YML009, at the `persistCredentials` key for YML002, at
+the `$` of the `${{ ... }}` in the sink for YML003, at the start of the matched command for
+YML008 and at the agent's command name for YML010 and YML011.
 
-Some inputs are intentionally rejected by Azure Pipelines (`_engine/18` anchors, `_engine/21`
-and `22` several documents, `_engine/25` and `94` duplicate keys, the scalar `extends` files of `_engine/52`); every other input is meant to be a
-valid pipeline or template.
+Some inputs test unsupported or invalid forms (`YML003/10` dynamic parameter declarations,
+`_engine/18` anchors, `_engine/21` and `22` several documents, `_engine/25` and `94`
+duplicate keys, the scalar `extends` files of `_engine/52`); every other input is meant to
+be a valid pipeline or template.
 
 `cmd/adotaint/golden_test.go` scans every case end to end and compares the report with this
 projection; `internal/engine/corpus_test.go` checks the corpus format and its consistency.

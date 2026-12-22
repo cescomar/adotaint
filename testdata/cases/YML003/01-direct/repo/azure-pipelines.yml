@@ -1,0 +1,11 @@
+parameters:
+- name: msg
+  type: string
+- name: Label
+  type: String
+  default: hello
+- name: untyped
+  default: world
+steps:
+- script: echo "${{ parameters.msg }}"
+- bash: echo ${{ parameters.label }} ${{ parameters.untyped }}

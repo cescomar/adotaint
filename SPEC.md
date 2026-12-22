@@ -423,12 +423,12 @@ each the references of its value), `Parameters` (name, type, whether `values:` i
 - Template expressions **inside a sink value** are replaced before the job runs, and what
   they insert is then macro-expanded:
   - `${{ parameters.X }}` follows the binding chain through forwarding templates (at most 16
-    forwards; a longer chain is `Unknown` with `PropagationDepth`, never read as unbound). A
-    scalar binding is scanned for macros, and a finding is located at the binding
-    (the caller's file and path, where the text physically is). A non-scalar binding or one
-    that is itself built from an expression is `Unknown` (`DynamicValue`). A parameter with no
-    binding (an entry-point parameter without default) gives nothing here: its value is chosen
-    at queue time (backlog YML003).
+    forwards; a longer chain is `Unknown` with `PropagationDepth`, never read as unbound).
+    YML001 and YML009 scan scalar bindings, defaults and `values:` for macros. A finding is
+    located where the text is written. A non-scalar binding or one built from an expression
+    is `Unknown` (`DynamicValue`). An entry parameter with no default or `values:` supplies
+    no text to those rules. YML003 checks the entry declaration instead and reports a
+    free-form string at the expression in the sink, with or without a default.
   - `${{ variables.X }}` / `${{ variables['X'] }}`: a pipeline variable is safe when its value is
     a literal and `DynamicValue` when it is an expression; a name in `untrustedVariables` is a
     finding located at the expression when the predefined value is available at compile time
@@ -453,6 +453,9 @@ each the references of its value), `Parameters` (name, type, whether `values:` i
   the scope that declares the variable (it was replaced before the job's own variables
   existed); any other template expression in a variable value is `DynamicValue` when the
   variable reaches a sink.
+- A `$(name)` without a YAML definition is not by itself a finding or gap. It may come from
+  the pipeline UI, a variable group or queue time. In known scopes the facts file exports
+  `undefinedVariablesInCodeSinks` (§9) for adoscope's PIP009 to check which are settable.
 
 ### 6.4 Template resolution
 
@@ -531,7 +534,9 @@ AzurePowerShell@6) and the task code.
   modeled: an input named like code (`script`, `inlineScript`, `inline`, `commands`) whose
   value references a variable, parameter or expression is `Unknown` (`UnmodeledTask`), never
   clean.
-- Values of `env:` are **not** sinks.
+- Values of `env:` are **not** sinks. Re-parsing an environment value in the script
+  (`eval "$BUILD_SOURCEVERSIONMESSAGE"`, `Invoke-Expression $env:BUILD_SOURCEVERSIONMESSAGE`)
+  is not detected.
 - Backlog sinks (not v1): `ServiceFabricPowerShell@1` `Inline`, `AzureCLI@1`,
   `BatchScript@1` arguments (its invocation is not verified). `ShellScript@2` `args` are
   passed to Bash with the script path, not as inline code.
@@ -648,9 +653,10 @@ up to three locations as `file:line (Reason)`, then a count.
   only under `${{ if }}` keys (inside `parameters:` or around it) is one more value the
   parameter may hold, beside the default unless every branch passes it (§6.3); a stepList
   passed that way is expanded too. Findings sit at
-  the expression with Key `<sink kind>:${{parameters.x}}`, a spelling no macro can have, so
-  the occurrences and fingerprints of existing findings do not move. An unbound parameter, an
-  expression or a chain too deep is `DynamicValue` / `PropagationDepth`, in the facts too.
+  the indirect macro with Key `<sink kind>:${{parameters.x}}`, a spelling no macro can have,
+  so the occurrences and fingerprints of existing findings do not move. For this indirect
+  macro an unbound name, an expression or a chain too deep is `DynamicValue` /
+  `PropagationDepth`, in the facts too.
 - **Propagation:** a pipeline or job variable whose value references a source (`$(source)`,
   `$[ variables['source'] ]`, a text function of it) is itself a source "via variable X". The
   agent expands variables recursively, again before each step, so the chain is real: it is followed
@@ -733,6 +739,41 @@ up to three locations as `file:line (Reason)`, then a count.
 - **Remediation:** remove `persistCredentials: true`; if a later step must push or fetch,
   pass `$(System.AccessToken)` to that step only, through `env:`. If the job also runs an AI
   agent, do this in a separate job (YML011).
+
+#### YML003 — Free-form parameter expanded into a script (Medium, CICD-SEC-4)
+
+- **Source:** a runtime parameter declared in the entry file, of type `string` (compared
+  case-insensitively), without `values:`. A `default:` does not restrict whoever queues the
+  run. Number, boolean and structured parameters are not findings. Microsoft's
+  [parameter schema](https://learn.microsoft.com/en-us/azure/devops/pipelines/yaml-schema/parameters-parameter)
+  says in its remarks that `type` is required, but the
+  [template documentation](https://learn.microsoft.com/en-us/azure/devops/pipelines/process/templates)
+  says untyped scalar parameters are strings. The rule conservatively treats an omitted
+  `type` as `string`. A template scanned on its own as an entry file looks the same as a
+  pipeline without `trigger:`, so its parameters are sources too: there the caller, not
+  whoever queues, chooses the text. Name the real pipelines as entry points to follow what
+  the callers pass.
+- **Sink:** `${{ parameters.X }}` anywhere in a sink (§6.5), including the whole script and
+  `$(${{ parameters.X }})` (the value can close the parenthesis). Follow plain forwarding
+  through templates, including conditional alternatives (§6.3). A literal passed by a
+  caller, a template default or a name not declared by the entry file is not a source.
+  A literal sequence of allowed values rules out free text. `$(name)` in such a list is a
+  literal queue choice; YML001 and YML009 still check what it expands to.
+- **Unknown:** `DynamicValue` at a computed type, a `values:` that is not a literal list or
+  its nonliteral item, or the key of a legacy mapping declaration when scanned as an entry
+  file (its callers are unknown). A parameter in another expression, including a computed
+  binding or a pipeline variable read as `$(v)`, is `DynamicValue` at the binding or sink.
+  More than 16 forwards is `PropagationDepth` at the sink. An undecidable task or mode
+  contributes the §6.5 gap at the step only when a sink-like input may read a parameter.
+- **Severity:** Medium for scripts and shell-parsed arguments. The value is inserted before
+  parsing, so quoting in the script does not help. Exploitation takes permission to queue
+  the pipeline, not just to push a branch. Low for argv without a shell: the value can
+  change arguments, not run shell commands.
+- **Location and key:** the `$` of `${{` in the sink, with `<sink kind>:parameters.<name>`
+  in the entry declaration's spelling. Two entry parameters reaching one expression are two
+  findings. Callers with the same key merge (§10.2). `source` and `via` are `null`.
+- **Remediation:** map the parameter through `env:` and read it quoted (`"$MSG"` in bash),
+  or restrict it to a list of safe values with `values:`.
 
 #### YML008 — Downloaded script run without verification (Medium, CICD-SEC-3)
 
@@ -958,7 +999,6 @@ up to three locations as `file:line (Reason)`, then a count.
 
 | Id | Rule | Notes |
 |---|---|---|
-| YML003 | `string` parameter without `values:` expanded into a sink | Separate injection (sink) from pool/template-path selection (policy) |
 | YML004 | Repository resource or `@alias` template with a mutable ref (`Branch`, `Omitted`, `Expression`) | Declaration fact; `Omitted` means `refs/heads/main`, not the repo default |
 | YML005 | (merged into YML001 in v0.6.0: variables set at runtime are followed) | The agent turns `##vso` into `**vso` in Build/System.SourceVersionMessage, Build/System.DefinitionName, Build.SourceVersionAuthor, System.Job/Phase/StageDisplayName, Release.DefinitionName, Release.EnvironmentName, Agent.Name, Agent.MachineName (PRs #3987, #4048, #5184); branch names, PR variables and RequestedFor are **not** deactivated |
 | YML006 | Floating task versions (`Task@N` is always floating within a major) / Marketplace publisher allowlist | Needs a parameterized allowlist |
@@ -1218,8 +1258,9 @@ adotaint lacks them, and a reader then uses the pipeline-wide fields as before.
 One finding is one thing to fix: a template used by several pipelines yields **one**
 finding at the template location, listing the entry points that reach it.
 
-`location` points at the `$` of the macro occurrence for YML001 (inside literal block
-scalars too) and at the key of the offending setting for other rules. Lines and columns are
+`location` points at the `$` of the macro or expression for YML001 and YML009 (inside
+literal block scalars too), at the `${{` in the sink for YML003 and at the offending key or
+command for the other rules. Lines and columns are
 1-based; columns count **UTF-16 code units** (the SARIF default `columnKind`, used by GitHub
 code scanning). The literal macro text is searched in the source after the scalar's start,
 so folded (`>`) and quoted scalars point at the macro itself; only a double-quoted scalar

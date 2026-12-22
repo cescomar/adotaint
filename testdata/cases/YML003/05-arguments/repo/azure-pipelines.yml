@@ -1,0 +1,12 @@
+parameters:
+- name: flag
+  type: string
+steps:
+- task: Bash@3
+  inputs:
+    filePath: run.sh
+    arguments: --key ${{ parameters.flag }}
+- task: PythonScript@0
+  inputs:
+    scriptPath: run.py
+    arguments: --key ${{ parameters.flag }}

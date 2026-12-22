@@ -1,0 +1,16 @@
+parameters:
+- name: flavor
+  type: string
+  values: [debug, release]
+- name: count
+  type: number
+  default: 1
+- name: debug
+  type: boolean
+  default: false
+- name: config
+  type: object
+  default: scalar
+steps:
+- bash: echo ${{ parameters.flavor }} ${{ parameters.count }} ${{ parameters.debug }}
+- pwsh: Write-Host ${{ parameters.config }} ${{ parameters.missing }}

@@ -1,0 +1,5 @@
+parameters:
+- name: x
+  type: string
+steps:
+- script: echo ${{ parameters.x }}

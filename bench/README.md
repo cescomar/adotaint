@@ -258,8 +258,11 @@ Every disagreement was checked by hand at the reported line:
   commit SHA, which pipeline-check counts as untrusted with pull request ids and numbers).
   The other 14 are its second check: a free-form `string` template or runtime parameter
   spliced into a script. No predefined untrusted value is involved, so it is not YML001.
-  adotaint marks YML001 Partial (`DynamicValue`) there and never reports them clean.
-  Parameters chosen at queue time are adotaint's backlog YML003.
+  In v0.6.0–v0.11.0 YML001 checked the known text (defaults and `values:`) for predefined
+  variables, not the free text chosen at queue time. An entry parameter without a default
+  or `values:` contributed no text to that check. Splicing it into a script could scan
+  clean. YML003 now reports free-form entry strings, including through templates. The
+  numbers above are from the original comparison.
 - **persistCredentials, adotaint only (7):** all true, in templates (vscode, terminal) that
   pipeline-check does not follow.
 - **pipeToShell (6):** adotaint only, 3 true (`bash -c "$(curl …)"` in a shared azure-cli
@@ -306,3 +309,16 @@ corpus, it shows no false positives on pipelines without agents; it says little 
 precision on agent-like text and nothing about recall, which rests on the golden cases in
 `testdata/cases/YML010`. The detection changes after v0.10.0 and YML011 were not re-measured
 on this corpus.
+
+## YML003 (unreleased)
+
+77 of the 80 repositories at the same pinned commits (without dotnet/runtime and the Azure
+SDKs for Python and JS), YAML-only clones, discovery mode, run on 2026-12-22. `diffruns.py`
+against v0.11.0: no finding lost, no entry point status changed, and only YML003 findings
+gained.
+
+YML003 reported 407 findings in 13 repositories, one per occurrence: 146 are in azure-cli.
+152 reach an entry file with a top-level key such as `trigger`, `pr`, `schedules`,
+`resources`, `extends`, `pool` or `name`. The other 255 are only in entry files without one,
+mostly templates scanned on their own, where the caller chooses the text. The findings were
+not adjudicated by hand, so this measures volume, not precision.

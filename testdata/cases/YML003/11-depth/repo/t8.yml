@@ -1,0 +1,7 @@
+parameters:
+- name: p
+  type: string
+steps:
+- template: t9.yml
+  parameters:
+    p: ${{ parameters.p }}

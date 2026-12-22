@@ -24,7 +24,8 @@ type sources struct {
 	dynamic     map[string]bool
 	// unclassified: a variable set at runtime to a value that cannot be classified is unknown
 	// when read (injection); an exposure rule only follows values that do reach its source.
-	unclassified bool
+	unclassified   bool
+	parametersOnly bool // YML003: only expressions reading parameters make a YAML variable dynamic
 }
 
 func (s sources) reason(canon string) string {
@@ -154,6 +155,9 @@ func trace(name string, scope *model.Scope, src sources, rt map[string]*runtimeV
 		}
 		seen[n.v] = true
 		refs, dyn := VariableReferences(n.v)
+		if dyn && src.parametersOnly {
+			dyn = slices.ContainsFunc(n.v.File.Expressions(n.v.Value), readsParameter)
+		}
 		dynamic = dynamic || dyn
 		for _, r := range refs {
 			rk := strings.ToLower(r.Name)
@@ -238,10 +242,22 @@ func sinkTexts(ctx *model.Context, step *model.Step, sk sink) (texts []located, 
 // entry; without values:, any text (free; the default is the one known). Unbound elsewhere:
 // no text, free.
 func choices(ctx *model.Context, step *model.Step, param string) (texts []located, free, tooDeep bool) {
+	return parameterChoices(ctx, step, param, nil)
+}
+
+// With an entry callback, stop each route at the entry parameter, before reading its
+// default. YML003 needs the declaration, not the texts the other rules scan.
+func parameterChoices(ctx *model.Context, step *model.Step, param string, entry func(string, *yaml.Node)) (texts []located, free, tooDeep bool) {
 	var walk func(b *model.Binding, name string, file *yamlx.File, depth int)
 	walk = func(b *model.Binding, name string, file *yamlx.File, depth int) {
 		if depth > maxPropagation {
 			tooDeep = true
+			return
+		}
+		if entry != nil && file == ctx.File {
+			if n, decl := entryParameter(ctx, name); decl != nil {
+				entry(n, decl)
+			}
 			return
 		}
 		if b == nil {
@@ -270,32 +286,44 @@ func choices(ctx *model.Context, step *model.Step, param string) (texts []locate
 	return texts, free, tooDeep
 }
 
+// entryParameter returns the declared spelling and declaration, or the key for a legacy mapping.
+func entryParameter(ctx *model.Context, name string) (string, *yaml.Node) {
+	params := firstOf(ctx.File.Root, "parameters")
+	if params != nil {
+		for i, decl := range params.Content {
+			var n string
+			if params.Kind == yaml.MappingNode {
+				if i%2 != 0 {
+					continue
+				}
+				n = decl.Value
+			} else {
+				n, _ = yamlx.Scalar(firstOf(decl, "name"))
+			}
+			if strings.EqualFold(n, name) {
+				return n, decl
+			}
+		}
+	}
+	return "", nil
+}
+
 // entryValues appends the values: of a runtime parameter of the entry file other than its
 // default; free is true when it has none (any text may be queued).
 func entryValues(ctx *model.Context, name string, def *yaml.Node, texts *[]located) (free bool) {
-	params, _ := yamlx.Get(ctx.File.Root, "parameters")
-	if params == nil {
+	n, decl := entryParameter(ctx, name)
+	values := firstOf(decl, "values")
+	if values == nil || values.Kind != yaml.SequenceNode {
 		return true
 	}
-	for _, decl := range params.Content {
-		n, _ := yamlx.Scalar(firstOf(decl, "name"))
-		if !strings.EqualFold(n, name) {
-			continue
+	defText, _ := yamlx.Scalar(def)
+	for j, v := range values.Content {
+		if s, ok := yamlx.Scalar(v); def != nil && ok && s == defText {
+			continue // the default, already read where it is written
 		}
-		values, _ := yamlx.Get(decl, "values")
-		if values == nil || values.Kind != yaml.SequenceNode {
-			return true
-		}
-		defText, _ := yamlx.Scalar(def)
-		for j, v := range values.Content {
-			if s, ok := yamlx.Scalar(v); def != nil && ok && s == defText {
-				continue // the default, already read where it is written
-			}
-			*texts = append(*texts, located{ctx.File, v, "parameters[" + n + "].values[" + strconv.Itoa(j) + "]"}) // declared spelling: one occurrence, one path
-		}
-		return false
+		*texts = append(*texts, located{ctx.File, v, "parameters[" + n + "].values[" + strconv.Itoa(j) + "]"}) // declared spelling: one occurrence, one path
 	}
-	return true
+	return false
 }
 
 // indirectNames classifies $(${{ parameters.x }}): the names the parameter may hold, exactly
