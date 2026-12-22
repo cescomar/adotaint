@@ -122,9 +122,9 @@ steps:
     scratch="$(mktemp -d "$(Agent.TempDirectory)/adotaint.XXXXXXXX")"
     trap 'rm -rf -- "$scratch"' EXIT
     cd "$scratch"
-    curl -sSfL -o adotaint.tar.gz https://github.com/cescomar/adotaint/releases/download/v0.11.0/adotaint_v0.11.0_linux_amd64.tar.gz
+    curl -sSfL -o adotaint.tar.gz https://github.com/cescomar/adotaint/releases/download/v0.12.0/adotaint_v0.12.0_linux_amd64.tar.gz
     echo "<sha256 from checksums.txt>  adotaint.tar.gz" | sha256sum -c -
-    tar -xzf adotaint.tar.gz --strip-components=1 adotaint_v0.11.0_linux_amd64/adotaint
+    tar -xzf adotaint.tar.gz --strip-components=1 adotaint_v0.12.0_linux_amd64/adotaint
     mkdir -p "$(Build.ArtifactStagingDirectory)/sarif"
     ./adotaint scan --root "$(Build.SourcesDirectory)" --config "$(Agent.TempDirectory)/adotaint.yml" \
       --sarif "$(Build.ArtifactStagingDirectory)/sarif/adotaint.sarif"
@@ -145,7 +145,7 @@ Each release ships `checksums.txt`, a CycloneDX SBOM and a build provenance atte
 
 ```sh
 sha256sum -c checksums.txt --ignore-missing   # macOS: shasum -a 256 -c checksums.txt --ignore-missing
-gh attestation verify adotaint_v0.11.0_linux_amd64.tar.gz --repo cescomar/adotaint
+gh attestation verify adotaint_v0.12.0_linux_amd64.tar.gz --repo cescomar/adotaint
 ```
 
 ## License

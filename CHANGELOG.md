@@ -5,6 +5,25 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-22
+
+YML003 is enabled by default. It can add Medium findings (exit 1 with `--fail-on Medium`)
+and coverage gaps (exit 2 at any `--fail-on`) where the parameter or sink cannot be decided.
+Templates that discovery scans on their own are reported too: name the real pipelines with
+`entryPoints` or `--entry-points` to avoid it. Baseline existing findings, or disable YML003
+in the config.
+
+### Added
+
+- YML003 (Medium): a free-form string parameter expanded into a script or shell-parsed
+  arguments, directly or through templates. Whoever queues the pipeline can replace even
+  a default. Arguments passed without a shell are Low.
+
+### Security
+
+- Built with Go 1.27.5, which fixes GO-2026-7038 (excessive memory use when decoding JSON).
+  adotaint decodes JSON only from files the operator names. CI now runs `govulncheck`.
+
 ## [0.11.0] - 2026-12-22
 
 YML011 is enabled by default. It can add Medium findings (exit 1 with `--fail-on Medium`) and

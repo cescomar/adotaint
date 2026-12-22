@@ -310,7 +310,7 @@ precision on agent-like text and nothing about recall, which rests on the golden
 `testdata/cases/YML010`. The detection changes after v0.10.0 and YML011 were not re-measured
 on this corpus.
 
-## YML003 (unreleased)
+## YML003 (0.12.0)
 
 77 of the 80 repositories at the same pinned commits (without dotnet/runtime and the Azure
 SDKs for Python and JS), YAML-only clones, discovery mode, run on 2026-12-22. `diffruns.py`
