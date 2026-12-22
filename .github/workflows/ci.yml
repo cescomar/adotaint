@@ -41,6 +41,10 @@ jobs:
           go-version-file: go.mod
       - name: Staticcheck (exact version)
         run: go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...
+      # Fails only on vulnerabilities the code can reach, standard library included: the
+      # toolchain in go.mod is the one release binaries are built with.
+      - name: Govulncheck (exact version, current database)
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
       - name: Race detector (all packages) and coverage gate (85% of internal/ statements)
         run: |
           go test -race ./...
