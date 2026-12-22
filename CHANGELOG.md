@@ -9,9 +9,9 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 YML011 is enabled by default. It can add Medium findings (exit 1 with `--fail-on Medium`) and
 coverage gaps (exit 2 at any `--fail-on`) when an AI agent step is followed by a step whose
-credentials cannot be read; YML010 can now add a coverage gap too (`LimitAgentCommands`, or a
-variable set at runtime whose name cannot be read before an agent step; exit 2 at any
-`--fail-on`). YML010 also reports command lines it used to miss (macros, quoted
+credentials cannot be read; YML010 can now add a coverage gap too (`LimitAgentCommands`, or
+the job token written at runtime to a variable whose name cannot be read, before an agent
+step; exit 2 at any `--fail-on`). YML010 also reports command lines it used to miss (macros, quoted
 command words, Cursor's `agent` through a package launcher, `codex review`, a token expanded
 into the step's own script, and variables set at runtime with `task.setvariable`), which can
 add High findings and exit 1 with the default gate. Baseline existing findings, or disable
@@ -74,9 +74,9 @@ some baselined findings may show as resolved.
 - YML010 and YML011 ignore steps with `enabled: false`, as the runtime-variable analysis does.
 - The words of a command line are read the same way for YML008 and YML010: an Azure
   Pipelines `$(macro)` and a command substitution `$(cmd …)` are one word, and `#` starts a
-  comment only at the beginning of a word. The only YML008 change is
-  `curl … | bash -o $(opt) -c …` (a `bash -c` that does not read the download from standard
-  input), which is no longer reported.
+  comment only at the beginning of a word. YML008 no longer reports
+  `curl … | bash -o $(opt) -c …`, and now reports a download piped to a shell whose option
+  value is a command substitution (`bash -o $(echo pipefail)`).
 - A management command never reads a prompt from standard input: `echo $K | copilot login`,
   `echo y | copilot --version` and `yes | gemini extensions install …` are no longer findings.
 - One finding per agent and command: `npx -p @anthropic-ai/claude-code claude -p x` is one

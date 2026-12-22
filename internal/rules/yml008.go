@@ -186,7 +186,7 @@ type shellWord struct {
 func shellWords(rest string) []shellWord {
 	var words []shellWord
 	var w strings.Builder
-	in, wasQuoted, quote := false, false, byte(0)
+	in, wasQuoted, unclosed, quote := false, false, false, byte(0)
 	flush := func() {
 		if in {
 			words = append(words, shellWord{w.String(), wasQuoted})
@@ -198,7 +198,13 @@ func shellWords(rest string) []shellWord {
 		c := rest[i]
 		expansion := 0
 		if c == '$' && quote == 0 {
-			expansion = shellExpansion(rest[i:])
+			if unclosed {
+				expansion = len(shellMacro.FindString(rest[i:]))
+			} else {
+				expansion = shellExpansion(rest[i:])
+				// Only the first unclosed $( reads to the end of the line, not every one.
+				unclosed = expansion == 0 && strings.HasPrefix(rest[i:], "$(")
+			}
 		}
 		switch {
 		case quote == '"' && c == '\\' && i+1 < len(rest):

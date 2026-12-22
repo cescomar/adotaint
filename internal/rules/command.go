@@ -56,6 +56,11 @@ func commandAt(text string) int {
 // argument as commands, so git -c "alias.x=!claude -p y" is one word.
 func nestedCommand(text string) bool {
 	rest := strings.TrimRight(text, " \t")
+	// The option is a short word: without a blank this close, there is no need to look for
+	// the start of a word that may be the whole line.
+	if n := len(rest) - len(`"-command"`) - 1; n >= 0 && !strings.ContainsAny(rest[n:], " \t") {
+		return false
+	}
 	// last removes and returns the last word of rest, quotes stripped: a quoted path can
 	// hold spaces ("C:\Program Files\PowerShell\7\pwsh.exe" -Command "…").
 	last := func() string {

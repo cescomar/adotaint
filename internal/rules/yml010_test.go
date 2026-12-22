@@ -163,6 +163,28 @@ func TestAgentRunOnManyNames(t *testing.T) {
 	}
 }
 
+// An unclosed substitution or a line of quoted words must not make the scan quadratic: a
+// hostile script can repeat either of them on one line.
+func TestScanOnUnclosedSubstitutions(t *testing.T) {
+	for _, tc := range []struct{ name, script string }{
+		{"substitutions after an unclosed one", "gemini " + strings.Repeat("$(a ", 250000)},
+		{"quoted words before a prompt", strings.Repeat(`a"b"`, 250000) + ` gemini "x y"`},
+	} {
+		start := time.Now()
+		agentsIn(tc.script, shellBash)
+		if took := time.Since(start); took > 30*time.Second {
+			t.Fatalf("%s: scanning %d bytes took %s", tc.name, len(tc.script), took)
+		}
+	}
+	// The same words are read for the options of a YML008 interpreter.
+	options := strings.Repeat("$(a ", 250000)
+	start := time.Now()
+	stdinCode("bash", options)
+	if took := time.Since(start); took > 30*time.Second {
+		t.Fatalf("reading %d bytes of interpreter options took %s", len(options), took)
+	}
+}
+
 // A quote that never closes must not make every name read the rest of the script: each
 // name's command line ends at its own newline.
 func TestAgentRunOnUnclosedQuotes(t *testing.T) {

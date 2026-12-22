@@ -747,8 +747,9 @@ up to three locations as `file:line (Reason)`, then a count.
   python `-W`/`-X`, shell `-O`; a shell's `+letters` unset options and the last of `-n`/`+n`
   wins; redirections are not operands; after `--` an operand is a script; quotes are removed
   before reading words, and an Azure Pipelines `$(macro)` or `$(substitution)` is part of a
-  word, not a separator (see YML010)); with a shell's `-s` the operands are its
-  arguments. Also
+  word, not a separator (see YML010), except that after a `$(` that does not close on the
+  line later substitutions on it are read as text, while macros are still one word); with a
+  shell's `-s` the operands are its arguments. Also
   `iwr`/`irm`/`curl`/`wget`/`Invoke-WebRequest`/`Invoke-RestMethod` piped into
   `iex`/`Invoke-Expression`; `iex` of `DownloadString` or of a web request;
   `sh -c "$(curl …)"` and `bash <(curl …)`.
@@ -823,7 +824,9 @@ up to three locations as `file:line (Reason)`, then a count.
   never ends the command line: the agent replaces it in the text before the shell runs, so
   its `)` is not a shell token (`claude --model $(m) -p x` is a run). A command substitution
   is not a macro: in `out=$(claude -p "x")` the `)` still ends the command line, and the
-  agent inside it is found on its own.
+  agent inside it is found on its own. A command substitution that closes on the line is
+  part of a word as well (`claude --model $(cat m) -p y`); after one that does not close,
+  later substitutions on that line are read as text, while macros are still one word.
 
   The command word itself can be quoted: a quote that opens the command word, in the command
   position above, and closes at its end is removed, and the path rule applies to the
@@ -891,7 +894,9 @@ up to three locations as `file:line (Reason)`, then a count.
   an image or argument of another command (`docker build -t aider -f Dockerfile .`) is
   reported when the step has a credential; suppress it.
 - When no credential is known to be in reach: `env:` given by an expression that cannot be
-  followed, or a value in it that is not literal text, an earlier undecidable
+  followed, or a value in it that is not literal text, the job token written by an earlier
+  step to a variable whose name cannot be read (`##vso[task.setvariable variable=$(x)]`),
+  an earlier undecidable
   `persistCredentials` of the job, and a task given an `azureSubscription` (or
   `connectedServiceNameARM`) under a name the model cannot resolve — by GUID
   (`UnknownTaskVersion`) or chosen by an expression (`DynamicValue`) — are reason codes
