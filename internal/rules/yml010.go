@@ -31,7 +31,7 @@ var agentCommand = regexp.MustCompile(`(?i)\b(aider|claude(?:-code)?|codex|copil
 
 // agentCLI is how an agent CLI runs without a terminal, from its documentation (December
 // 2026): one of words (a flag, as --flag=value too, or a subcommand) on its command line, a
-// prompt on stdin, or a quoted argument with a space (a positional prompt, headless
+// prompt on stdin, or a quoted first operand (a positional prompt, headless
 // without a TTY).
 type agentCLI struct {
 	name   string // the finding's key
@@ -48,7 +48,7 @@ var (
 		"aider":        {name: "aider", words: []string{"-m", "--message", "--msg", "-f", "--message-file"}},
 		"claude":       claudeCLI,
 		"claude-code":  claudeCLI,
-		"codex":        {name: "codex", words: []string{"exec", "e"}},
+		"codex":        {name: "codex", words: []string{"exec", "e", "review"}},
 		"copilot":      {name: "copilot", words: []string{"-p", "--prompt"}, stdin: true},
 		"agent":        cursorCLI,
 		"cursor-agent": cursorCLI,
@@ -73,30 +73,29 @@ const (
 )
 
 var (
-	agentPrefix = regexp.MustCompile(`(?i)^(?:\$[a-z_]\w*[ \t]*=[ \t]*|` +
-		`(?:if|then|else|elif|do|while|until|!|sudo|timeout)[ \t]+|` +
-		`(?:[a-z_]\w*=(?:"[^"]*"|'[^']*'|\S*)|env|exec|time|nohup|command|` + packageLauncher + `)` + launcherOptions + `)`)
+	agentPrefix = regexp.MustCompile(`(?i)^(?:\$[a-z_][\w:]*[ \t]*=[ \t]*|` +
+		`(?:if|then|else|elif|do|while|until|!|sudo|timeout|env)[ \t]+|` +
+		`(?:[a-z_]\w*=(?:"[^"]*"|'[^']*'|\S*)|exec|time|nohup|command|` + packageLauncher + `)` + launcherOptions + `)`)
 	sudoOperand    = regexp.MustCompile(`^(?:-[ugCDhpRrTU]|--(?:user|group|host|prompt|role|type|chdir|chroot|close-from|command-timeout))[ \t]+`)
+	envOperand     = regexp.MustCompile(`^(?:-u|--unset)[ \t]+`)
 	timeoutOperand = regexp.MustCompile(`^(?:-[ks]|--kill-after|--signal)[ \t]+`)
 	launcherWord   = regexp.MustCompile(`^(?:"[^"]*"|'[^']*'|\S+)[ \t]+`)
 	timeoutLength  = regexp.MustCompile(`(?i)^\d+(?:\.\d+)?[smhd]?[ \t]+`)
-	// A single pipe can itself continue the line, including before a package launcher.
-	agentPipe = regexp.MustCompile(`(?i)(?:^|[^|])\|[ \t]*(?:\n[ \t]*)?` +
-		`(?:(?:` + packageLauncher + `)` + launcherOptions + `)?(?:@[^\s/]+/)?$`)
-	// Greedily skip to the last stdin redirect, keeping quoted "<x>" and other fds out.
-	agentInput = regexp.MustCompile(`^(?:'[^']*'|"(?:[^"\\]|\\.)*"|\\.|[^'"\\;&|)#])*(?:^|[ \t])0?<`)
 )
 
 // agentPosition accepts only launchers (package launchers included) and a possible path
 // before the command. Consume mandatory operands before looking for another launcher:
 // in sudo -u agent, agent is the user, not the command.
 func agentPosition(before string) bool {
-	rest := strings.TrimLeft(before[strings.LastIndexAny(before, ";&|({`")+1:], " \t")
+	rest := before
 	for rest != "" {
 		prefix := agentPrefix.FindString(rest)
 		if prefix == "" {
 			// The command word can be quoted; the path rule applies to it unquoted.
 			word := strings.TrimLeft(rest, `"'`)
+			if q := rest[0]; (q == '"' || q == '\'') && strings.IndexByte(rest[1:], q) < 0 {
+				word = strings.NewReplacer(" ", "_").Replace(word) // spaces of a quoted path
+			}
 			return !strings.ContainsAny(word, " \t") &&
 				(word == "" || strings.HasSuffix(word, "/") || strings.HasSuffix(word, `\`))
 		}
@@ -107,6 +106,8 @@ func agentPosition(before string) bool {
 			operand = sudoOperand
 		case "timeout":
 			operand = timeoutOperand
+		case "env":
+			operand = envOperand
 		default:
 			continue
 		}
@@ -155,20 +156,6 @@ func quoteAt(text string) byte {
 	return quote
 }
 
-// A redirect overrides a pipe. Only a literal /dev/null target supplies no prompt.
-func agentStdin(before, line string) bool {
-	if redirect := agentInput.FindString(line); redirect != "" {
-		target := strings.TrimLeft(line[len(redirect):], " \t")
-		tail, null := strings.CutPrefix(target, "/dev/null")
-		return !null || tail != "" && strings.IndexByte(" \t;|&#)<>", tail[0]) < 0
-	}
-	from := strings.LastIndexByte(before, '\n') + 1
-	if from > 0 {
-		from = strings.LastIndexByte(before[:from-1], '\n') + 1
-	}
-	return agentPipe.MatchString(before[from:])
-}
-
 // Gemini options taking a value, not a positional prompt:
 // https://geminicli.com/docs/cli/cli-reference/#cli-options
 // https://github.com/google-gemini/gemini-cli/blob/main/docs/reference/configuration.md
@@ -178,54 +165,95 @@ func geminiValueFlag(word string) bool {
 	case "--model", "-m", "--prompt", "-p", "--prompt-interactive", "-i", "--worktree", "-w",
 		"--approval-mode", "--allowed-mcp-server-names", "--allowed-tools", "--extensions", "-e",
 		"--resume", "-r", "--delete-session", "--include-directories", "--output-format", "-o",
-		"--policy", "--admin-policy", "--session-file", "--session-id",
-		"--fake-responses", "--fake-responses-non-strict", "--record-responses":
+		"--policy", "--admin-policy", "--session-file", "--session-id", "--sandbox-image",
+		"--proxy", "--telemetry-target", "--telemetry-otlp-endpoint", "--telemetry-otlp-protocol",
+		"--telemetry-outfile", "--fake-responses", "--fake-responses-non-strict", "--record-responses":
 		return true
 	}
 	return false
 }
 
-// agentRun returns the canonical name of a headless run at text[start:end], or "".
+// agentRun returns the canonical name of a headless run at text[start:end] and where its
+// command starts in text, or "" and 0.
 // The name must stand alone (not ssh-agent or claude.md); the generic alias agent and
 // Gemini's positional prompt need command position, so that prose in a quoted argument
 // (… via Gemini CLI. Build: …) is not a run. After joining escaped lines, Copilot and
 // Gemini accept stdin from an unquoted redirect or a pipe, including a pipe on the previous
-// line or through a package launcher. Gemini also accepts a quoted prompt with spaces,
-// not an option's value. Quotes are removed only around the command word itself: the quote
+// line or through a package launcher. Gemini also accepts a quoted first operand as its
+// prompt, not an option's value. Quotes are removed only around the command word: the quote
 // opens it, in command position, and closes at its end, so a quoted argument is not a
 // command.
 // Flags and subcommands are case-sensitive.
-func agentRun(name, text string, start, end int) string {
+func agentRun(name, text string, start, end int) (string, int) {
 	if start > 0 && strings.IndexByte("-.", text[start-1]) >= 0 || end < len(text) && strings.IndexByte(`-./\`, text[end]) >= 0 {
-		return ""
+		return "", 0
 	}
-	before := text[strings.LastIndexByte(text[:start], '\n')+1 : start]
-	command := agentPosition(before)
+	line0 := strings.LastIndexByte(text[:start], '\n') + 1
+	if prev := strings.TrimRight(text[:line0], " \t\n"); strings.HasSuffix(prev, "|") {
+		line0 = strings.LastIndexByte(prev, '\n') + 1
+	}
+	before := text[line0:start]
+	from := commandAt(before)
+	cmd := line0 + from
+	command := agentPosition(strings.TrimLeft(before[from:], " \t\n"))
 	if name == "agent" && !command {
-		return ""
+		return "", 0
 	}
 	cli := agentCLIs[name]
 	rest := text[end:]
-	if q := quoteAt(before); q != 0 && command && strings.HasPrefix(rest, string(q)) && wordEnds(rest[1:]) {
-		rest = rest[1:] // the closing quote of the quoted command word
+	rest = rest[len(nameVersion.FindString(rest[:min(len(rest), 100)])):]
+	if q := quoteAt(before); q != 0 && command && strings.HasPrefix(rest, string(q)) {
+		// The closing quote of the quoted command word, or of the -c argument it ends.
+		rest = rest[1:]
 	}
-	line, _, _ := strings.Cut(rest, "\n")
-	if cli.stdin && agentStdin(text[:start], line) {
-		return cli.name
+	if !wordEnds(rest) || strings.HasPrefix(strings.TrimLeft(rest, " \t"), "=") {
+		return "", 0 // a quoted value, or an assignment: GEMINI=x and @{ Gemini = "…" }
 	}
+	line := commandLine(rest)
 	words := shellWords(line)
-	for i, w := range words {
-		if cli.quoted && command && strings.ContainsAny(w, " \t") && !(strings.HasPrefix(w, "--") && strings.Contains(w, "=")) &&
-			(i == 0 || !geminiValueFlag(words[i-1])) {
-			return cli.name
+	if cli.stdin && !managementCommand(words) && (command || quoteAt(before) == 0) {
+		if target, ok := lastInput(line); ok {
+			tail, null := strings.CutPrefix(strings.TrimLeft(target, " \t"), "/dev/null")
+			if !null || tail != "" && strings.IndexByte(" \t;|&#)<>", tail[0]) < 0 {
+				return cli.name, cmd
+			}
+		} else if command && piped(before[:from]) {
+			return cli.name, cmd
 		}
+	}
+	// In command position, Gemini's first operand is its prompt when it is quoted, whatever
+	// it holds; an unquoted first operand is a subcommand or a word of surrounding prose.
+	prompt, skip := cli.quoted && command, false
+	for i, w := range words {
+		redirect := redirection.MatchString(w.text)
+		if prompt && !skip && !redirect && !strings.HasPrefix(w.text, "-") &&
+			(i == 0 || !geminiValueFlag(words[i-1].text)) {
+			if w.quoted {
+				return cli.name, cmd
+			}
+			prompt = false
+		}
+		skip = redirect && (strings.HasSuffix(w.text, "<") || strings.HasSuffix(w.text, ">")) // its target
 		for _, f := range cli.words {
-			if w == f || strings.HasPrefix(f, "--") && strings.HasPrefix(w, f+"=") {
-				return cli.name
+			if w.text == f || strings.HasPrefix(f, "--") && strings.HasPrefix(w.text, f+"=") {
+				return cli.name, cmd
 			}
 		}
 	}
-	return ""
+	return "", 0
+}
+
+// managementCommand reports whether a command line manages the CLI itself instead of
+// running it on a prompt: those commands read no prompt from standard input.
+func managementCommand(words []shellWord) bool {
+	if len(words) == 0 {
+		return false
+	}
+	switch strings.ToLower(words[0].text) {
+	case "login", "logout", "--version", "extensions", "mcp", "config", "auth", "update", "install":
+		return true
+	}
+	return false
 }
 
 // agentHit is one agent run found in a step's scripts.
@@ -236,41 +264,76 @@ type agentHit struct {
 	ref  yamlx.Ref
 }
 
+// maxAgentsPerLine bounds the names read on one logical line: each one reads the whole line.
+const maxAgentsPerLine = 64
+
+// agentCandidate is the part of agentRun that needs no scan of the line: a name that
+// neither stands alone nor ends its word cannot be a command, whatever precedes it. Only
+// candidates count against maxAgentsPerLine, so a key repeated in minified JSON
+// ("agent":"x") is not a coverage gap.
+func agentCandidate(text string, start, end int) bool {
+	if start > 0 && strings.IndexByte("-.", text[start-1]) >= 0 || end < len(text) && strings.IndexByte(`-./\`, text[end]) >= 0 {
+		return false
+	}
+	rest := text[end:]
+	rest = rest[len(nameVersion.FindString(rest[:min(len(rest), 100)])):]
+	if rest != "" && (rest[0] == '"' || rest[0] == '\'') {
+		rest = rest[1:] // a quoted command word, or the -c argument it ends
+	}
+	return wordEnds(rest) && !strings.HasPrefix(strings.TrimLeft(rest, " \t"), "=")
+}
+
 // agentRuns returns every headless agent run in a step's scripts, and the reason codes of
 // the sinks and bound texts that cannot be read. YML010 and YML011 share this detection.
 func agentRuns(ctx *model.Context, step *model.Step) (hits []agentHit, gaps []model.Gap) {
-	sinks, unknowns := stepSinks(step)
-	gaps = gapsAt(step.File, step.Node, unknowns...)
-	for _, sk := range sinks {
-		if sk.argv || sk.kind != SinkInlineScript {
-			continue
+	if !stepRuns(step) {
+		return nil, nil
+	}
+	type run struct {
+		agent string
+		cmd   int
+	}
+	var capped []model.Gap // the names a line holds beyond the cap
+	gaps = inlineScripts(ctx, step, func(sk sink, t located, text string) {
+		matches := agentCommand.FindAllStringSubmatchIndex(text, -1)
+		if len(matches) == 0 {
+			return
 		}
-		texts, u := sinkTexts(ctx, step, sk)
-		gaps = append(gaps, gapsAt(sk.file, sk.node, u...)...)
-		for _, t := range texts {
-			text, _ := yamlx.Scalar(t.node)
-			matches := agentCommand.FindAllStringSubmatchIndex(text, -1)
-			if len(matches) == 0 {
-				continue
-			}
-			refs := t.file.Find(t.node, agentCommand)
-			text = agentContinuations[shellOf(step)].Replace(text)
-			for i, m := range matches {
-				name := strings.ToLower(text[m[2]:m[3]])
-				if agent := agentRun(name, text, m[0], m[1]); agent != "" {
-					hits = append(hits, agentHit{agent, sk, t, refs[i]})
+		refs := t.file.Find(t.node, agentCommand)
+		text = agentContinuations[shellOf(step)].Replace(text)
+		seen := map[run]bool{} // one finding per agent per command, not per name
+		lineEnd, onLine := -1, 0
+		for i, m := range matches {
+			if m[0] > lineEnd {
+				onLine, lineEnd = 0, len(text)
+				if at := strings.IndexByte(text[m[0]:], '\n'); at >= 0 {
+					lineEnd = m[0] + at
 				}
 			}
+			if !agentCandidate(text, m[0], m[1]) {
+				continue
+			}
+			if onLine++; onLine > maxAgentsPerLine {
+				if onLine == maxAgentsPerLine+1 {
+					capped = append(capped, gapsAt(t.file, t.node, "LimitAgentCommands")...)
+				}
+				continue
+			}
+			agent, cmd := agentRun(strings.ToLower(text[m[2]:m[3]]), text, m[0], m[1])
+			if agent != "" && !seen[run{agent, cmd}] {
+				seen[run{agent, cmd}] = true
+				hits = append(hits, agentHit{agent, sk, t, refs[i]})
+			}
 		}
-	}
-	return hits, gaps
+	})
+	return hits, append(gaps, capped...)
 }
 
 // persistsToken reads a checkout step's persistCredentials: the step's path when it leaves
 // the job's OAuth token in the Git configuration for the steps after it, and the gaps of
 // the values that cannot be read.
 func persistsToken(step *model.Step) (path string, gaps []model.Gap) {
-	if !ChecksOut(step) {
+	if !ChecksOut(step) || !stepRuns(step) {
 		return "", nil
 	}
 	for _, e := range step.All("persistCredentials") {
@@ -285,17 +348,49 @@ func persistsToken(step *model.Step) (path string, gaps []model.Gap) {
 	return path, gaps
 }
 
+// accessToken is the job's OAuth token as a taint source, the one YML009 follows.
+var accessToken = sources{names: map[string]string{"system.accesstoken": "System.AccessToken"}}
+
+// tokenInSinks returns the steps that expand the job's OAuth token into their own script
+// text or shell-parsed arguments, exactly as YML009 reports it: the agent the step starts
+// reads the token from that text. Values that cannot be followed are YML009's gaps.
+func tokenInSinks(run *model.Run) map[*model.Step]bool {
+	steps := map[*model.Step]bool{}
+	scanSources(run, func(*model.Context) sources { return accessToken }, func(h hit) { steps[h.step] = true })
+	return steps
+}
+
+// runtimeVars returns the variables the steps of a job have set with task.setvariable by
+// the time the given step runs, updated as the walk reaches each step: YML001 and YML009
+// follow those writes, and so do YML010 and YML011.
+func runtimeVars(step *model.Step, set map[*model.Job]map[string]*runtimeVar) map[string]*runtimeVar {
+	rt := set[step.Job]
+	if rt == nil {
+		rt = map[string]*runtimeVar{}
+		set[step.Job] = rt
+	}
+	return rt
+}
+
+// setsVariables records what a step writes with task.setvariable for the steps after it.
+func setsVariables(ctx *model.Context, step *model.Step, rt map[string]*runtimeVar) []model.Gap {
+	sinks, _ := stepSinks(step) // unreadable sinks are already a gap of the agent scan
+	return gapsAt(step.File, step.Node, setVariables(ctx, step, sinks, accessToken, rt)...)
+}
+
 func testYML010(run *model.Run, _ map[string]any) Output {
-	token := sources{names: map[string]string{"system.accesstoken": "System.AccessToken"}}
+	token, inSinks := accessToken, tokenInSinks(run)
 	var out Output
 	for _, ctx := range run.Contexts {
-		persisted := map[*model.Job]string{}      // path of an earlier checkout that persists the token
-		undecided := map[*model.Job][]model.Gap{} // persistCredentials values that cannot be read
+		persisted := map[*model.Job]string{}           // path of an earlier checkout that persists the token
+		undecided := map[*model.Job][]model.Gap{}      // persistCredentials values that cannot be read
+		set := map[*model.Job]map[string]*runtimeVar{} // variables written by the steps before this one
 		for _, step := range ctx.Steps {
+			rt := runtimeVars(step, set)
 			hits, gaps := agentRuns(ctx, step)
 			out.Unknowns = append(out.Unknowns, gaps...)
 			if len(hits) > 0 {
-				creds, unknowns := credentials(ctx, step, token, persisted[step.Job])
+				creds, unknowns := credentials(ctx, step, token, persisted[step.Job], inSinks[step], rt)
 				// Gaps only matter when nothing is known to be in reach: a finding already stands.
 				if len(creds) == 0 {
 					out.Unknowns = append(out.Unknowns, gapsAt(step.File, step.Node, unknowns...)...)
@@ -307,6 +402,9 @@ func testYML010(run *model.Run, _ map[string]any) Output {
 					}
 				}
 			}
+			// A value written at runtime that cannot be read matters only to a later agent
+			// step with no known credential, as an undecidable persistCredentials does.
+			undecided[step.Job] = append(undecided[step.Job], setsVariables(ctx, step, rt)...)
 			if persisted[step.Job] != "" {
 				continue
 			}
@@ -319,10 +417,15 @@ func testYML010(run *model.Run, _ map[string]any) Output {
 }
 
 // credentials lists what an agent started by the step can use: the job's token mapped
-// into its environment (directly or through variables), the token left in the Git
-// configuration by an earlier checkout of the job (persistedBy, "" when none), the sign-in
-// of an Azure service connection task. unknowns: env: values that cannot be followed.
-func credentials(ctx *model.Context, step *model.Step, token sources, persistedBy string) (creds, unknowns []string) {
+// into its environment (directly or through variables), the token expanded into the step's
+// own text (inSink, as YML009 reports it), the token left in the Git configuration by an
+// earlier checkout of the job (persistedBy, "" when none), the sign-in of an Azure service
+// connection task. unknowns: values that cannot be followed, and a task whose name is not
+// known that is given a service connection.
+func credentials(ctx *model.Context, step *model.Step, token sources, persistedBy string, inSink bool, rt map[string]*runtimeVar) (creds, unknowns []string) {
+	if !stepRuns(step) {
+		return nil, nil
+	}
 	mapped := false
 	mappings, dynamic := envMappings(ctx, step)
 	if dynamic {
@@ -340,7 +443,7 @@ func credentials(ctx *model.Context, step *model.Step, token sources, persistedB
 				continue
 			}
 			for _, m := range macroRef.FindAllStringSubmatch(text, -1) {
-				source, _, depth, dyn, _ := trace(m[1], step.Scope, token, nil)
+				source, _, depth, dyn, _ := trace(m[1], step.Scope, token, rt)
 				switch {
 				case source != "":
 					mapped = true
@@ -355,33 +458,35 @@ func credentials(ctx *model.Context, step *model.Step, token sources, persistedB
 	if mapped {
 		creds = append(creds, "the job's OAuth token mapped into its environment")
 	}
+	if inSink {
+		creds = append(creds, "the job's OAuth token expanded into its own text (YML009)")
+	}
 	if persistedBy != "" {
 		creds = append(creds, fmt.Sprintf("the job's OAuth token left in the Git configuration by step %s (persistCredentials: true)", persistedBy))
 	}
-	if name := taskName(step); step.Kind == "task" && (name == "azurecli" || name == "azurepowershell") {
+	switch name := taskName(step); {
+	case step.Kind != "task":
+	case name == "azurecli" || name == "azurepowershell":
 		creds = append(creds, "the Azure sign-in of the task's service connection")
+	case !serviceConnection(step):
+	// A task given a service connection, under a name the model cannot resolve, may be an
+	// Azure task signed in to it: never clean.
+	case yamlx.IsExpression(step.Task):
+		unknowns = append(unknowns, "DynamicValue")
+	case taskGUID.MatchString(name):
+		unknowns = append(unknowns, "UnknownTaskVersion")
 	}
 	return creds, unknowns
 }
 
-// agentFinding locates a finding at an agent run and notes the conditional block the step
-// or its sink is in. YML010 and YML011 add the detail.
+// serviceConnection reports whether a task step is given an Azure service connection.
+func serviceConnection(step *model.Step) bool {
+	return step.Input("azureSubscription") != nil || step.Input("connectedServiceNameARM") != nil
+}
+
+// agentFinding locates a finding at an agent run. YML010 and YML011 add the detail.
 func agentFinding(entry string, step *model.Step, h agentHit) Finding {
-	f := Finding{
-		EntryPoints:    []string{entry},
-		Location:       Location{File: h.t.file.Path, Line: h.ref.Line, Column: h.ref.Column},
-		SourceOffset:   h.ref.Offset,
-		StructuralPath: h.t.path,
-		Key:            h.sk.kind + ":" + h.name,
-	}
-	c := step.Conditional
-	if h.sk.cond != nil {
-		c = &model.Conditional{File: step.File.Path, Line: h.sk.cond.Line}
-	}
-	if c != nil {
-		f.Conditional = &Position{File: c.File, Line: c.Line}
-	}
-	return f
+	return scriptFinding(entry, step, h.sk, h.t, h.ref, h.sk.kind+":"+h.name)
 }
 
 func yml010Finding(entry string, step *model.Step, h agentHit, creds []string) Finding {

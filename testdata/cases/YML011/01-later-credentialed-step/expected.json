@@ -1,5 +1,5 @@
 {
-  "description": "An agent step with no credential of its own shares its job with a later step that has one: the job token mapped into a later push step, a later AzureCLI task, a later checkout that persists the token, and a later step inside a conditional block.",
+  "description": "An agent step with no credential of its own shares its job with a later step that has one: the job token mapped into a later push step, a later AzureCLI task, a later checkout that persists the token, a later step inside a conditional block, two agents in one step (one finding each) and a deployment hook, whose steps run as one job.",
   "entryPoints": [
     {
       "path": "azure-pipelines.yml",
@@ -89,6 +89,42 @@
       "line": 31,
       "column": 11,
       "structuralPath": "jobs[notes].steps[bash#0]",
+      "key": "InlineScript:gemini",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML011",
+      "severity": "Medium",
+      "file": "azure-pipelines.yml",
+      "line": 39,
+      "column": 7,
+      "structuralPath": "jobs[several].steps[bash#0]",
+      "key": "InlineScript:claude",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML011",
+      "severity": "Medium",
+      "file": "azure-pipelines.yml",
+      "line": 40,
+      "column": 7,
+      "structuralPath": "jobs[several].steps[bash#0]",
+      "key": "InlineScript:codex",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML011",
+      "severity": "Medium",
+      "file": "azure-pipelines.yml",
+      "line": 50,
+      "column": 17,
+      "structuralPath": "jobs[rollout].runOnce.deploy.steps[bash#0]",
       "key": "InlineScript:gemini",
       "entryPoints": [
         "azure-pipelines.yml"

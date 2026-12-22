@@ -71,3 +71,51 @@ jobs:
         "/opt/claude" --print x
         "$HOME/.local/bin/claude" --print x
         npx -y @google/gemini-cli "summarize the diff"
+- job: launchers
+  steps:
+  - bash: |
+      bunx @google/gemini-cli "a b"
+      pnpm dlx @google/gemini-cli "a b"
+      yarn dlx @google/gemini-cli "a b"
+      npx agent -p x
+      npx -p @anthropic-ai/claude-code claude -p x
+      codex review --uncommitted
+      bash -lc "cat p | gemini --yolo"
+      bash -c "cd x && gemini 'a b'"
+      bash -c "cat p | gemini"
+      cat p | timeout 600 gemini --yolo
+      cat p | sudo -E gemini --yolo
+      cat x |& gemini
+      gemini --yolo 2>&1 < p
+      env -u CI gemini "a b"
+      gemini "$PROMPT"
+      claude --model $(cat m) -p y
+      claude --append-system-prompt "a
+      b" -p x
+    env:
+      SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+  - pwsh: |
+      Get-Content p | & gemini --yolo
+      & "C:\tools\claude.cmd" -p x
+      $env:R = gemini "a b"
+    env:
+      SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+- job: pscore
+  steps:
+  - task: AzureCLI@2
+    inputs:
+      azureSubscription: production
+      scriptType: pscore
+      scriptLocation: inlineScript
+      inlineScript: |
+        claude `
+          -p "Review the changes"
+- job: intext
+  steps:
+  - bash: SYSTEM_ACCESSTOKEN=$(System.AccessToken) claude -p x
+- job: runtime
+  steps:
+  - bash: echo "##vso[task.setvariable variable=agentToken]$(System.AccessToken)"
+  - bash: claude -p "Review the changes"
+    env:
+      SYSTEM_ACCESSTOKEN: $(agentToken)

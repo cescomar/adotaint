@@ -285,7 +285,8 @@ and NotEvaluated in 27 (the 27 with no entry point).
 To check for missed agents, every YAML file in the clones was searched for an agent CLI
 package name (Claude Code, Codex, Copilot, Gemini CLI, Cursor agent, OpenCode) or a
 non-interactive run of `claude`, `codex`, `copilot`, `gemini`, `aider`, `opencode` or
-`grok`. 7 files in 4 repositories matched; all 7 were checked by hand:
+`grok`. The search did not cover the Aider or Grok package names, nor `agent -p` and
+`cursor-agent -p` runs. 7 files in 4 repositories matched; all 7 were checked by hand:
 
 | Kind | Files |
 |---|---|
@@ -301,5 +302,7 @@ On the same clones, v0.9.0 and v0.10.0 gave identical entry point statuses and i
 finding counts for every other rule.
 
 This is a convenience sample, with commits pinned on 2026-12-13. With no positive case in the
-corpus, the study measures false positives (none), not recall. Recall rests on the golden
-cases in `testdata/cases/YML010`.
+corpus, it shows no false positives on pipelines without agents; it says little about
+precision on agent-like text and nothing about recall, which rests on the golden cases in
+`testdata/cases/YML010`. The detection changes after v0.10.0 and YML011 were not re-measured
+on this corpus.

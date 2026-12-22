@@ -414,6 +414,16 @@ func scanSources(run *model.Run, sourcesOf func(*model.Context) sources, found f
 	return unknowns
 }
 
+// stepRuns reports whether a step can run: an unconditional enabled: false never does.
+func stepRuns(step *model.Step) bool {
+	for _, e := range step.All("enabled") {
+		if v, _ := yamlx.Scalar(e.Value); e.Cond == nil && strings.EqualFold(strings.TrimSpace(v), "false") {
+			return false
+		}
+	}
+	return true
+}
+
 // setVariables records variable writes from logging commands in the inline scripts of
 // a step for the later steps of its job. Every command is a possible write joined with what
 // was there: the script may branch, the step may not run, and nothing here proves the command
@@ -421,10 +431,8 @@ func scanSources(run *model.Run, sourcesOf func(*model.Context) sources, found f
 // Not followed: scripts in files, commands built at runtime, other jobs (their output
 // variables are DynamicValue).
 func setVariables(ctx *model.Context, step *model.Step, sinks []sink, src sources, rt map[string]*runtimeVar) (unknowns []string) {
-	for _, e := range step.All("enabled") {
-		if v, _ := yamlx.Scalar(e.Value); e.Cond == nil && strings.EqualFold(strings.TrimSpace(v), "false") {
-			return nil // never runs
-		}
+	if !stepRuns(step) {
+		return nil
 	}
 	type write struct {
 		key string
@@ -896,11 +904,20 @@ func shellOf(step *model.Step) shellKind {
 	case "bash":
 		return shellBash
 	}
-	switch strings.ToLower(step.Task) {
+	switch taskName(step) {
 	case "powershell", "azurepowershell", "powershellontargetmachines":
 		return shellPowerShell
 	case "bash", "ssh":
 		return shellBash
+	case "azurecli":
+		if in := step.Input("scriptType"); in != nil && len(in.Values) == 1 {
+			switch t, _ := yamlx.Scalar(in.Values[0].Value); strings.ToLower(strings.TrimSpace(t)) {
+			case "ps", "pscore":
+				return shellPowerShell
+			case "bash":
+				return shellBash
+			}
+		}
 	}
 	return shellUnknown
 }

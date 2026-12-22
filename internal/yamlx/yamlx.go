@@ -214,14 +214,22 @@ func (f *File) offset(line, column int) int {
 	return off
 }
 
-func (f *File) position(off int) Position {
-	line := 1
+func (f *File) position(off int) Position { return f.positionAfter(Position{}, off) }
+
+// positionAfter is position, counting from an earlier position of the file (zero: none).
+func (f *File) positionAfter(p Position, off int) Position {
+	line, col, from := p.Line, p.Column, p.Offset
+	if line == 0 {
+		line, col, from = 1, 1, f.lineStarts[0]
+	}
 	for line < len(f.lineStarts) && f.lineStarts[line] <= off {
+		from, col = f.lineStarts[line], 1
 		line++
 	}
-	col := 1
-	for _, r := range string(f.Data[f.lineStarts[line-1]:off]) {
-		col += len(utf16.Encode([]rune{r}))
+	for from < off {
+		r, size := utf8.DecodeRune(f.Data[from:off])
+		col += max(utf16.RuneLen(r), 1)
+		from += size
 	}
 	return Position{Line: line, Column: col, Offset: off}
 }
@@ -297,12 +305,14 @@ func (f *File) locate(n *yaml.Node, re *regexp.Regexp) []Ref {
 	}
 	refs := make([]Ref, 0, len(matches))
 	cursor := from
+	var last Position // the previous match: counting restarts there, not at the line's start
 	for _, m := range matches {
 		text := value[m[0]:m[1]]
 		ref := Ref{Name: value[m[2]:m[3]]}
 		if at := bytes.Index(f.Data[cursor:end], []byte(text)); exact && at >= 0 {
 			ref.Exact = true
-			ref.Position = f.position(cursor + at)
+			ref.Position = f.positionAfter(last, cursor+at)
+			last = ref.Position
 			cursor += at + len(text)
 		} else {
 			exact = false

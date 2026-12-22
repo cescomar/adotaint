@@ -34,3 +34,15 @@ jobs:
   - bash: git push origin HEAD
     env:
       SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+- deployment: hooks
+  environment: production
+  strategy:
+    runOnce:
+      preDeploy:
+        steps:
+        - bash: claude -p "Review the changes"
+      deploy:
+        steps:
+        - bash: git push origin HEAD
+          env:
+            SYSTEM_ACCESSTOKEN: $(System.AccessToken)

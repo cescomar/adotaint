@@ -1,5 +1,5 @@
 {
-  "description": "No finding when the credential is only in an earlier step of the job (that process has ended), only in another job (the remediation), or when the agent step itself is credentialed (YML010 reports it) or does not run the agent non-interactively.",
+  "description": "No finding when the credential is only in an earlier step of the job (that process has ended), only in another job (the remediation), only in another hook of the same deployment (each hook is a job of its own), or when the agent step itself is credentialed (YML010 reports it) or does not run the agent non-interactively.",
   "entryPoints": [
     {
       "path": "azure-pipelines.yml",

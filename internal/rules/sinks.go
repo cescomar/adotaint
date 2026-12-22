@@ -226,6 +226,26 @@ func stepSinks(s *model.Step) (sinks []sink, unknowns []string) {
 	return sinks, unknowns
 }
 
+// inlineScripts calls do for the text of every inline script a step runs (its own, and the
+// text bound to a sink that is one template parameter), and returns the reason codes of the
+// sinks and values it could not read. Rules that read script text share this walk.
+func inlineScripts(ctx *model.Context, step *model.Step, do func(sk sink, t located, text string)) []model.Gap {
+	sinks, unknowns := stepSinks(step)
+	gaps := gapsAt(step.File, step.Node, unknowns...)
+	for _, sk := range sinks {
+		if sk.argv || sk.kind != SinkInlineScript {
+			continue
+		}
+		texts, u := sinkTexts(ctx, step, sk)
+		gaps = append(gaps, gapsAt(sk.file, sk.node, u...)...)
+		for _, t := range texts {
+			text, _ := yamlx.Scalar(t.node)
+			do(sk, t, text)
+		}
+	}
+	return gaps
+}
+
 // taskName is a task step's name in lower case, without version or publisher prefix:
 // publisher.extension.contribution.TaskName@N is the same task as TaskName@N.
 func taskName(s *model.Step) string {

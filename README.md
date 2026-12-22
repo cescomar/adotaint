@@ -13,8 +13,8 @@ conditional branch, and reports:
 | [YML002](docs/rules.md#yml002) | Medium | A `checkout` with `persistCredentials: true`: the job token stays in `.git/config` for every later step |
 | [YML008](docs/rules.md#yml008) | Medium | A script downloaded and piped into an interpreter (`curl … \| bash`, `iwr … \| iex`) with no verification |
 | [YML009](docs/rules.md#yml009) | Medium | `$(System.AccessToken)` written into script text instead of mapped through `env:` |
-| [YML010](docs/rules.md#yml010) | High | An AI agent CLI (`claude -p`, `codex exec`, `copilot -p`, `gemini -p`, `agent -p`, `grok -p`, `aider -m`, `opencode run`) run without a terminal where it can use the job token (mapped through `env:` or persisted by the checkout) or an Azure service connection: whoever writes the text it reads can steer it |
-| [YML011](docs/rules.md#yml011) | Medium | The same agent CLI run without a credential of its own, but in a job where a later step uses one (token in its `env:`, a checkout with `persistCredentials: true`, an Azure service connection): same machine, same user, same workspace |
+| [YML010](docs/rules.md#yml010) | High | An AI agent CLI (`claude -p`, `codex exec`, `copilot -p`, `gemini -p`, `agent -p`, `grok -p`, `aider -m`, `opencode run`) run without a terminal where it can use the job token (mapped through `env:`, expanded into its script, or persisted by the checkout) or an `AzureCLI`/`AzurePowerShell` task's service connection: whoever writes the text it reads can steer it |
+| [YML011](docs/rules.md#yml011) | Medium | The same agent CLI run without a credential of its own, but in a job where a later step uses one (token in its `env:` or its script, a checkout with `persistCredentials: true`, an `AzureCLI`/`AzurePowerShell` task's service connection): same machine, same user, same workspace |
 
 What it cannot analyze (a template in another repository, a dynamic structure, an unknown task
 version) is reported as a coverage gap, never as clean. No network access, no execution, and
@@ -28,7 +28,7 @@ positives, most of them reached through templates or `setvariable`.
 | Document | What |
 |---|---|
 | [DESIGN.md](DESIGN.md) | Problem, goals and non-goals, architecture, key decisions and their trade-offs, limitations |
-| [docs/rules.md](docs/rules.md) | Every rule: sources, sinks, severity, remediation |
+| [docs/rules.md](docs/rules.md) | Every rule: severity, standards, why it matters, how to fix, parameters |
 | [SPEC.md](SPEC.md) | Full specification: trust boundary, pipeline model, sinks, facts contract, outputs |
 | [docs/schema](docs/schema) | JSON Schema of the report and of the facts file |
 | [bench/README.md](bench/README.md) | Comparison with other scanners and the real-world study |
@@ -115,9 +115,9 @@ steps:
     scratch="$(mktemp -d "$(Agent.TempDirectory)/adotaint.XXXXXXXX")"
     trap 'rm -rf -- "$scratch"' EXIT
     cd "$scratch"
-    curl -sSfL -o adotaint.tar.gz https://github.com/cescomar/adotaint/releases/download/v0.10.0/adotaint_v0.10.0_linux_amd64.tar.gz
+    curl -sSfL -o adotaint.tar.gz https://github.com/cescomar/adotaint/releases/download/v0.11.0/adotaint_v0.11.0_linux_amd64.tar.gz
     echo "<sha256 from checksums.txt>  adotaint.tar.gz" | sha256sum -c -
-    tar -xzf adotaint.tar.gz --strip-components=1 adotaint_v0.10.0_linux_amd64/adotaint
+    tar -xzf adotaint.tar.gz --strip-components=1 adotaint_v0.11.0_linux_amd64/adotaint
     mkdir -p "$(Build.ArtifactStagingDirectory)/sarif"
     ./adotaint scan --root "$(Build.SourcesDirectory)" --config "$(Agent.TempDirectory)/adotaint.yml" \
       --sarif "$(Build.ArtifactStagingDirectory)/sarif/adotaint.sarif"
@@ -138,7 +138,7 @@ Each release ships `checksums.txt`, a CycloneDX SBOM and a build provenance atte
 
 ```sh
 sha256sum -c checksums.txt --ignore-missing   # macOS: shasum -a 256 -c checksums.txt --ignore-missing
-gh attestation verify adotaint_v0.10.0_linux_amd64.tar.gz --repo cescomar/adotaint
+gh attestation verify adotaint_v0.11.0_linux_amd64.tar.gz --repo cescomar/adotaint
 ```
 
 ## License

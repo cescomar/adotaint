@@ -11,6 +11,7 @@ const (
 	ReasonDynamicStructure       = "DynamicStructure"
 	ReasonDynamicValue           = "DynamicValue"
 	ReasonExternalTemplate       = "ExternalTemplate"
+	ReasonLimitAgentCommands     = "LimitAgentCommands"
 	ReasonLimitDepth             = "LimitDepth"
 	ReasonLimitFileCount         = "LimitFileCount"
 	ReasonLimitFileSize          = "LimitFileSize"
@@ -35,7 +36,7 @@ var knownReasons = map[string]bool{}
 func init() {
 	for _, r := range []string{
 		ReasonAmbiguousBoolean, ReasonDiscoveryIncomplete, ReasonDuplicateKey, ReasonDynamicStructure, ReasonDynamicValue,
-		ReasonExternalTemplate, ReasonLimitDepth, ReasonLimitFileCount, ReasonLimitFileSize,
+		ReasonExternalTemplate, ReasonLimitAgentCommands, ReasonLimitDepth, ReasonLimitFileCount, ReasonLimitFileSize,
 		ReasonLimitInclusions, ReasonLimitNodes, ReasonLimitTotalBytes, ReasonLinkNotFollowed,
 		ReasonNoEntryPoints, ReasonPathOutsideRoot, ReasonPropagationDepth, ReasonTemplateCycle,
 		ReasonTemplateNotFound, ReasonUnknownTaskVersion, ReasonUnmodeledTask, ReasonUnreadable,

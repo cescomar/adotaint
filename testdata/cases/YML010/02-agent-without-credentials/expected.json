@@ -1,5 +1,5 @@
 {
-  "description": "An agent with only its own API key cannot use credentials persisted in another job. Even with the job token mapped, installs, management commands, unrelated arguments (including Docker's --name agent and launcher option values), uppercase -P, Gemini option values, quoted redirects, /dev/null input (including with flags or CRLF), a logical OR before Copilot, a quoted word that is an argument rather than the command, the Gemini CLI name in the prose of another command's quoted argument, and a name that is a directory of the path rather than its command are not headless agent runs. The first agent run of the review job, with no credential of its own, shares the job with a later step that maps the token: YML011, not YML010.",
+  "description": "An agent with only its own API key cannot use credentials persisted in another job. Even with the job token mapped, installs, management commands, unrelated arguments (including Docker's --name agent and launcher option values), uppercase -P, Gemini option values, quoted redirects, /dev/null input (including with flags or CRLF), a logical OR before Copilot, a quoted word that is an argument rather than the command, the Gemini CLI name in the prose of another command's quoted argument, a name that is a directory of the path rather than its command, an assignment or a key (GEMINI=x, CODEX=1 cmd, a JSON key, a PowerShell hashtable), a separator or redirection inside a quoted argument (grep -E, a Co-authored-by trailer, a Markdown table, HTML, a pull request title), a management command reading standard input (login, --version, extensions install) and a step with enabled: false are not headless agent runs. A variable written at runtime under a name that cannot be read is YML009's gap: with no agent step in that job, YML010 and YML011 stay Evaluated. The first agent run of the review job, with no credential of its own, shares the job with a later step that maps the token: YML011, not YML010.",
   "entryPoints": [
     {
       "path": "azure-pipelines.yml",
@@ -21,8 +21,18 @@
       "reasons": []
     },
     "YML009": {
-      "status": "Evaluated",
-      "reasons": []
+      "status": "Partial",
+      "reasons": [
+        "DynamicValue"
+      ],
+      "gaps": [
+        {
+          "reason": "DynamicValue",
+          "file": "azure-pipelines.yml",
+          "line": 75,
+          "column": 5
+        }
+      ]
     },
     "YML010": {
       "status": "Evaluated",
@@ -54,6 +64,19 @@
       "column": 11,
       "structuralPath": "jobs[review].steps[bash#0]",
       "key": "InlineScript:claude",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML009",
+      "severity": "Medium",
+      "file": "azure-pipelines.yml",
+      "line": 75,
+      "column": 55,
+      "structuralPath": "jobs[setvariable].steps[bash#0]",
+      "key": "InlineScript:System.AccessToken",
+      "source": "System.AccessToken",
       "entryPoints": [
         "azure-pipelines.yml"
       ]

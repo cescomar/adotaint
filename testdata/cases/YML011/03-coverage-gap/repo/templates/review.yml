@@ -2,6 +2,12 @@ parameters:
 - name: token
   type: string
   default: ''
+- name: persist
+  type: string
+  default: 'true'
+- name: task
+  type: string
+  default: AzureCLI@2
 
 jobs:
 - job: review
@@ -15,3 +21,25 @@ jobs:
   - bash: claude -p "Review the changes"
     env:
       SYSTEM_ACCESSTOKEN: ${{ parameters.token }}
+- job: undecided
+  steps:
+  - bash: claude -p "Review the changes"
+  - checkout: self
+    persistCredentials: ${{ parameters.persist }}
+- job: byguid
+  steps:
+  - bash: claude -p "Review the changes"
+  - task: 46e4be58-730b-4389-8a2f-ea10b3e5e815@1
+    inputs:
+      azureSubscription: production
+- job: bytaskname
+  steps:
+  - bash: claude -p "Review the changes"
+  - task: ${{ parameters.task }}
+    inputs:
+      azureSubscription: production
+- job: maybe
+  steps:
+  - bash: claude -p "Review the changes"
+  - checkout: self
+    persistCredentials: $(persistValue)

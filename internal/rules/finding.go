@@ -63,6 +63,26 @@ type Output struct {
 	Unknowns []model.Gap
 }
 
+// scriptFinding is a finding at a reference inside a step's script: its location, path and
+// key, and the conditional block the step or its sink is in. The rule adds the detail.
+func scriptFinding(entry string, step *model.Step, sk sink, t located, ref yamlx.Ref, key string) Finding {
+	f := Finding{
+		EntryPoints:    []string{entry},
+		Location:       Location{File: t.file.Path, Line: ref.Line, Column: ref.Column},
+		SourceOffset:   ref.Offset,
+		StructuralPath: t.path,
+		Key:            key,
+	}
+	c := step.Conditional
+	if sk.cond != nil {
+		c = &model.Conditional{File: step.File.Path, Line: sk.cond.Line}
+	}
+	if c != nil {
+		f.Conditional = &Position{File: c.File, Line: c.Line}
+	}
+	return f
+}
+
 // gapsAt locates every reason at node n of file f.
 func gapsAt(f *yamlx.File, n *yaml.Node, reasons ...string) []model.Gap {
 	out := make([]model.Gap, 0, len(reasons))

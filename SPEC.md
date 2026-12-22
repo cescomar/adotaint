@@ -200,6 +200,8 @@ versions of that page say 20 levels and 10 MB; the defaults take the larger valu
 | Template nesting depth | 100 | stop expanding, `LimitDepth` |
 | Total bytes read per run | 64 MiB | stop reading new files, `LimitTotalBytes` |
 | YAML nodes per file | 200,000 | file skipped, `LimitNodes` |
+| Agent command names per command line (YML010, YML011) | 64 | the rest of the line is not read, `LimitAgentCommands` |
+| Bytes a quoted argument may continue past a newline (YML010, YML011) | 4,096 | the quote is taken as unclosed and the command line ends at the newline |
 
 Limits are checked **before** the content is materialized where possible (size from `Lstat`,
 reads through a `LimitReader`). A cycle (`a.yml` → `b.yml` → `a.yml`) is detected with the
@@ -729,7 +731,8 @@ up to three locations as `file:line (Reason)`, then a count.
   the repository being built [INFERENCE from the documented behavior].
 - **Key:** `checkout:<repository alias or self>`.
 - **Remediation:** remove `persistCredentials: true`; if a later step must push or fetch,
-  pass `$(System.AccessToken)` to that step only, through `env:`.
+  pass `$(System.AccessToken)` to that step only, through `env:`. If the job also runs an AI
+  agent, do this in a separate job (YML011).
 
 #### YML008 — Downloaded script run without verification (Medium, CICD-SEC-3)
 
@@ -743,7 +746,8 @@ up to three locations as `file:line (Reason)`, then a count.
   that take a value end their letter group and take the rest or the next word: shell `-o`/`+o`,
   python `-W`/`-X`, shell `-O`; a shell's `+letters` unset options and the last of `-n`/`+n`
   wins; redirections are not operands; after `--` an operand is a script; quotes are removed
-  before reading words); with a shell's `-s` the operands are its
+  before reading words, and an Azure Pipelines `$(macro)` or `$(substitution)` is part of a
+  word, not a separator (see YML010)); with a shell's `-s` the operands are its
   arguments. Also
   `iwr`/`irm`/`curl`/`wget`/`Invoke-WebRequest`/`Invoke-RestMethod` piped into
   `iex`/`Invoke-Expression`; `iex` of `DownloadString` or of a web request;
@@ -775,7 +779,8 @@ up to three locations as `file:line (Reason)`, then a count.
 - A value set at runtime that cannot be classified is not a reason code here (YML009 follows
   only values that reach the token).
 - **Key:** `<sink kind>:<name as referenced>`; `source` is `System.AccessToken`.
-- **Remediation:** map the token through `env:` to the step that needs it.
+- **Remediation:** map the token through `env:` to the step that needs it. If the job also
+  runs an AI agent, do this in a separate job (YML011).
 
 #### YML010 — AI agent runs with pipeline credentials (High, CICD-SEC-4, CICD-SEC-6)
 
@@ -793,10 +798,10 @@ up to three locations as `file:line (Reason)`, then a count.
   |---|---|---|
   | Aider | `aider` | `-m`, `--message`, `--msg`, `-f`, `--message-file` |
   | Claude Code | `claude`, `claude-code` | `-p`, `--print` |
-  | Codex | `codex` | `exec`, `e` |
+  | Codex | `codex` | `exec`, `e`, `review` |
   | Copilot CLI | `copilot` | `-p`, `--prompt`; or a prompt on standard input |
   | Cursor CLI | `cursor-agent`, `agent` | `-p`, `--print` |
-  | Gemini CLI | `gemini`, `gemini-cli` | `-p`, `--prompt`; a prompt on standard input; in command position, a quoted positional argument containing a space (Gemini CLI is headless without a TTY) |
+  | Gemini CLI | `gemini`, `gemini-cli` | `-p`, `--prompt`; a prompt on standard input; in command position, a quoted first operand (Gemini CLI is headless without a TTY) |
   | Grok Build | `grok` | `-p`, `--single` |
   | OpenCode | `opencode` | `run` |
 
@@ -825,36 +830,74 @@ up to three locations as `file:line (Reason)`, then a count.
   unquoted word, so `"claude" --print x`, `"/opt/claude" --print x` and
   `"$HOME/.local/bin/claude" --print x` are runs. A quoted argument of another command is
   not (`git log --author "claude" -p`, `echo "use claude" -p x`), and neither is a quoted
-  word the name does not end (`"claude"x -p y`). A command line quoted as a whole
+  word the name does not end (`"claude"x -p y`), a word followed by `=` (`GEMINI=x`,
+  `@{ Gemini = "…" }`) or a name followed by `/` or `\`. A command line quoted as a whole
   (`echo "claude --print x"`) still matches: matching is textual.
+
+  Separators (`;`, `&`, `|`, `)`, and `#` at the start of a word) end a command line only
+  outside quotes, so the name inside another command's quoted argument is not a command
+  (`grep -E "claude|copilot"`, `--title "Claude & Gemini review"`). The quoted argument of
+  an option that takes a command line is read as commands, so `bash -lc "cat p | gemini"`
+  is a run: the option is `-c`, `-lc` or `-Command` and the command is a shell (`sh`,
+  `bash`, `zsh`, `dash`, `ksh`, `pwsh`, `powershell`, with any path or `.exe`) among the 32
+  words before the option, so `git -c "alias.r=!gemini 'a b'"` is not read as commands. A
+  command line ends at the first newline outside quotes, so a quoted argument may span
+  lines (§5.2).
 
   Before and after the name, a newline escaped by a backslash (bash), backtick
   (PowerShell), or either backslash or caret (unknown shell, including `script:` and
   CmdLine) continues the line. LF and CRLF behave alike. A trailing pipe also
   continues onto the next line.
-  Standard input means a single pipe (not `||`), directly or through `npx`, `bunx`,
-  `pnpm dlx` or `yarn dlx` with optional flags and package scope, or an unquoted
-  redirection starting a word with `<` or `0<` (including `<<` and `<<<`). The last
+  Standard input means the command is in command position (above) after a single pipe (not
+  `||`; `|&` and PowerShell's `| &` count), including a pipe on the previous line and
+  through `npx`, `bunx`, `pnpm dlx` or `yarn dlx` with optional flags, package scope and
+  `@version`, or an unquoted redirection starting a word with `<` or `0<` (including `<<`
+  and `<<<`), wherever it stands on the line. The last
   stdin redirection overrides earlier ones and any pipe. A literal `/dev/null`
   target supplies no prompt, regardless of preceding flags; explicit prompt flags
-  and positional prompts still count. For Gemini, `--option=value` and the
-  word after a [value-taking option](https://geminicli.com/docs/cli/cli-reference/#cli-options)
+  and positional prompts still count. A command line whose first word manages the CLI
+  (`login`, `logout`, `--version`, `extensions`, `mcp`, `config`, `auth`, `update`,
+  `install`) reads no prompt from standard input. For Gemini in command position, the first
+  operand is a prompt when it is quoted, whatever it holds (`gemini "$PROMPT"`); options,
+  their values and redirections are skipped while looking for it, so a boolean flag such as
+  `--yolo` can precede the prompt, while `--option=value` and the word after a
+  [value-taking option](https://geminicli.com/docs/cli/cli-reference/#cli-options)
   (including [policy and session options](https://github.com/google-gemini/gemini-cli/blob/main/packages/cli/src/config/config.ts))
-  are not positional prompts; a boolean flag such as `--yolo` can precede one.
+  are not prompts. An unquoted first operand is a subcommand or a word of surrounding prose,
+  so `gemini chat "a b"` is not a run.
+
+  More agent names on one command line than the limit of §5.2 are not read: that is a
+  `LimitAgentCommands` gap, never a clean result. Only one finding per agent and command,
+  so the package and the command of `npx -p @anthropic-ai/claude-code claude -p x` are one.
 
   It is a finding only when the step can use a credential:
   - `$(System.AccessToken)` in a value of its `env:` (every branch, a mapping bound to a
-    template parameter included), directly or through variables (as YML001, up to 16 hops);
+    template parameter included), directly, through variables defined in YAML (as YML001, up
+    to 16 hops) or through a variable an earlier step of the job set with `task.setvariable`
+    (as YML001 and YML009 follow it);
+  - `$(System.AccessToken)` expanded into one of the step's own sinks (§6.5), as YML009
+    reports it: the token is then in the script text or the arguments the agent can read;
   - an earlier checkout of the same job with `persistCredentials: true` (YML002);
   - the step is an `AzureCLI` or `AzurePowerShell` task (the service connection's sign-in).
 - An agent with only its own API key, a credential in another job, or the CLI without one of
-  the forms above (`--version`, an install, a management subcommand) is not a finding.
-  Matching remains textual: for names other than `agent`, even a commented or echoed
-  command line can be a finding (suppress it).
+  the forms above (`--version`, an install, a management subcommand) is not a finding, and
+  neither is a step with `enabled: false` (as the runtime-variable analysis).
+  Matching remains textual: except for the forms that need command position (`agent`,
+  Gemini's quoted prompt), even a commented or echoed command line can be a finding
+  (suppress it).
+- Not covered: other tasks that use a service connection or leave credentials behind (for
+  example `AzureKeyVault`, `Docker`, `npmAuthenticate`), and secret variables or personal
+  access tokens mapped into `env:`. Known textual false positive, accepted: a name used as
+  an image or argument of another command (`docker build -t aider -f Dockerfile .`) is
+  reported when the step has a credential; suppress it.
 - When no credential is known to be in reach: `env:` given by an expression that cannot be
-  followed, or a value in it that is not literal text, and an earlier undecidable
-  `persistCredentials` of the job, are reason codes (`DynamicValue`, `PropagationDepth`,
-  `AmbiguousBoolean`); so are sinks the rule cannot decide (§6.5).
+  followed, or a value in it that is not literal text, an earlier undecidable
+  `persistCredentials` of the job, and a task given an `azureSubscription` (or
+  `connectedServiceNameARM`) under a name the model cannot resolve — by GUID
+  (`UnknownTaskVersion`) or chosen by an expression (`DynamicValue`) — are reason codes
+  (`DynamicValue`, `PropagationDepth`, `AmbiguousBoolean`, `UnknownTaskVersion`); so are
+  sinks the rule cannot decide (§6.5) and `LimitAgentCommands`. A value in the step's own
+  text that cannot be followed is YML009's reason code, not repeated here.
 - **Rationale:** the agent follows instructions in what it reads (the change's files, diff
   and commit messages, branch names, pull request text), and some agents read their
   permissions from settings files in the checked-out repository, so its flags do not bound
@@ -870,19 +913,26 @@ up to three locations as `file:line (Reason)`, then a count.
 - **Finding:** a step S that runs an AI agent CLI without a terminal (exactly YML010's
   detection) and has no credential in reach of its own — otherwise YML010 reports it and
   YML011 does not — while a step T of the same job that runs after S (step order) can use
-  one, in the three forms of YML010 applied to T: `$(System.AccessToken)` in a value of T's
-  `env:` (directly or through variables, as YML010); T is a `checkout` with
-  `persistCredentials: true`; T is an `AzureCLI` or `AzurePowerShell` task. One finding per
-  agent run in S, not one per later step: the first such T is named in the detail.
-- A credential only in steps before S is not a finding (their process has ended), and neither
-  is a credential only in other jobs: that is the remediation. A conditional S or T is still
-  a finding, with the conditional block noted as YML010 does.
+  one, in the credential forms of YML010 applied to T: `$(System.AccessToken)` in a value of
+  T's `env:` (directly, through variables defined in YAML, or through a variable a step
+  before T set with `task.setvariable`, as YML010) or expanded into one of T's own sinks
+  (YML009); T is a `checkout` with `persistCredentials: true`; T is an `AzureCLI` or
+  `AzurePowerShell` task. One finding per agent run in S, not one per later step: the first
+  such T is named in the detail. If S's own credentials cannot be decided, YML011 still
+  reports (the detail says "without a known credential of its own") and YML010 is `Partial`.
+- A credential only in steps before S is not a finding (their process has ended), except a
+  checkout that persists the token, which stays in the Git configuration and is YML010's
+  finding on S; neither is a credential only in other jobs: that is the remediation. A step
+  with `enabled: false` is not a finding and is not a later credentialed step. A conditional
+  S or T is still a finding, with the conditional block noted as YML010 does; mutually
+  exclusive `${{ if }}`/`${{ else }}` branches are not distinguished, so an S and a T that
+  can never run together are still reported.
 - When no credential is known to be in reach, the reason codes of YML010
   (`DynamicValue`, `PropagationDepth`, `AmbiguousBoolean`) for every step after S whose
   credential cannot be decided; those of S itself, and an earlier undecidable
   `persistCredentials` of the job, count only when there is such a later step, that is when
-  the gap can change the outcome. The sinks the rule cannot decide (§6.5) are always
-  reported.
+  the gap can change the outcome. The sinks the rule cannot decide (§6.5) and
+  `LimitAgentCommands` (§5.2) are always reported.
 - **Rationale:** the steps of a job run on the same agent machine, as the same user, in the
   same workspace. The agent can change the files and the Git configuration that the later
   step uses (hooks, `core.hooksPath`, `core.fsmonitor`, the remote URL) before that step runs
@@ -893,10 +943,11 @@ up to three locations as `file:line (Reason)`, then a count.
 - **Key:** `<sink kind>:<agent>`, as YML010. **Position:** the start of the agent's command
   name. **Detail:** step S, step T and T's credential form.
 - **Remediation:** run the agent in a job of its own without credentials
-  (`persistCredentials: false`, no token, no `AzureCLI`), publish its output as an artifact,
-  and use the credential in a later job that validates that output as untrusted input;
-  restrict the agent step's logging commands (`target: commands: restricted`,
-  `settableVariables: none`).
+  (`persistCredentials: false`, no token in `env:` or in the script text, no `AzureCLI`),
+  publish its output as an artifact, and use the credential in a later job that validates
+  that output as untrusted input. If the agent must stay in the job,
+  `target: commands: restricted` with `settableVariables: none` limits its logging commands
+  only; it can still change files and the Git configuration, and this finding remains.
 
 ### 7.4 Backlog (not v1; each needs its own fixtures before it is written)
 
@@ -1374,8 +1425,8 @@ Stop after each phase for review.
    joint review of both tools; v0.3.0 (2026-12-10) adds code sinks and per-pool credential
    persistence to the facts; v0.4.0 (2026-12-10) fixes the counter-review of v0.3.0; v0.5.0
    (2026-12-12) fixes the fifth review and adds `yamlVariables` to the facts; v0.6.0 (2026-12-13)
-   adds YML008, YML009, runtime variables, derived sources and `undefinedVariablesInCodeSinks`
-   (CHANGELOG).
+   adds YML008, YML009, runtime variables, derived sources and `undefinedVariablesInCodeSinks`.
+   Later releases, up to the current version, are listed in the CHANGELOG.
 4. **Facts file + `--repository alias=DIR`** — done 2026-12-08: `--facts` (schema in
    `docs/schema/facts.schema.json`, golden facts in `_engine/41` and `YML001/01`), mapped
    checkouts (`_engine/42`); the adoscope side (§9) in the adoscope repository.

@@ -1,5 +1,5 @@
 {
-  "description": "The env: value of the step after the agent comes from a template parameter expression: the rule cannot tell whether the token reaches it, so it reports a DynamicValue gap at that step and no finding. An undecidable env: that no later step follows (the single-step job) is a gap for YML010 only: it cannot change what YML011 reports.",
+  "description": "What a later step's credential may be, but cannot be read, is a gap for YML011 and no finding: an env: value from a template parameter expression, a persistCredentials given by an expression or by a macro, and a task given a service connection under a name the model cannot resolve (by GUID, or chosen by an expression). An undecidable env: that no later step follows (the single-step job) is a gap for YML010 only: it cannot change what YML011 reports.",
   "entryPoints": [
     {
       "path": "azure-pipelines.yml",
@@ -13,8 +13,24 @@
       "reasons": []
     },
     "YML002": {
-      "status": "Evaluated",
-      "reasons": []
+      "status": "Partial",
+      "reasons": [
+        "DynamicValue"
+      ],
+      "gaps": [
+        {
+          "reason": "DynamicValue",
+          "file": "templates/review.yml",
+          "line": 28,
+          "column": 25
+        },
+        {
+          "reason": "DynamicValue",
+          "file": "templates/review.yml",
+          "line": 45,
+          "column": 25
+        }
+      ]
     },
     "YML008": {
       "status": "Evaluated",
@@ -33,7 +49,7 @@
         {
           "reason": "DynamicValue",
           "file": "templates/review.yml",
-          "line": 15,
+          "line": 21,
           "column": 5
         }
       ]
@@ -41,14 +57,39 @@
     "YML011": {
       "status": "Partial",
       "reasons": [
-        "DynamicValue"
+        "DynamicValue",
+        "UnknownTaskVersion"
       ],
       "gaps": [
         {
           "reason": "DynamicValue",
           "file": "templates/review.yml",
-          "line": 10,
+          "line": 16,
           "column": 5
+        },
+        {
+          "reason": "DynamicValue",
+          "file": "templates/review.yml",
+          "line": 28,
+          "column": 25
+        },
+        {
+          "reason": "UnknownTaskVersion",
+          "file": "templates/review.yml",
+          "line": 32,
+          "column": 5
+        },
+        {
+          "reason": "DynamicValue",
+          "file": "templates/review.yml",
+          "line": 38,
+          "column": 5
+        },
+        {
+          "reason": "DynamicValue",
+          "file": "templates/review.yml",
+          "line": 45,
+          "column": 25
         }
       ]
     }

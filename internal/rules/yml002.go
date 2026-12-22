@@ -19,8 +19,9 @@ var yml002 = Rule{
 	Standards: []string{"CICD-SEC-6"},
 	Rationale: "persistCredentials: true leaves the job's OAuth token in the Git configuration of the working copy after the fetch. " +
 		"Every later step of the job can read it, including build tools and scripts that come from the repository being built.",
-	Remediation: "Remove persistCredentials: true. If a later step must push or fetch, pass $(System.AccessToken) to that step only, through env:.",
-	Test:        testYML002,
+	Remediation: "Remove persistCredentials: true. If a later step must push or fetch, pass $(System.AccessToken) to that step only, through env:. " +
+		"If the job also runs an AI agent, do this in a separate job (YML011).",
+	Test: testYML002,
 }
 
 var checkoutTarget = regexp.MustCompile(`^[A-Za-z0-9_.-]+$`)

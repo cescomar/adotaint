@@ -1,0 +1,57 @@
+{
+  "description": "A command line with more agent names than the rule reads: the names after the limit are a LimitAgentCommands gap for YML010 and YML011, never a clean result. The step has no credential, so there is no finding.",
+  "entryPoints": [
+    {
+      "path": "azure-pipelines.yml",
+      "status": "Evaluated",
+      "reasons": []
+    }
+  ],
+  "rules": {
+    "YML001": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML002": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML008": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML009": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML010": {
+      "status": "Partial",
+      "reasons": [
+        "LimitAgentCommands"
+      ],
+      "gaps": [
+        {
+          "reason": "LimitAgentCommands",
+          "file": "azure-pipelines.yml",
+          "line": 6,
+          "column": 11
+        }
+      ]
+    },
+    "YML011": {
+      "status": "Partial",
+      "reasons": [
+        "LimitAgentCommands"
+      ],
+      "gaps": [
+        {
+          "reason": "LimitAgentCommands",
+          "file": "azure-pipelines.yml",
+          "line": 6,
+          "column": 11
+        }
+      ]
+    }
+  },
+  "findings": []
+}

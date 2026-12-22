@@ -46,8 +46,30 @@ jobs:
       az repos pr create --description "Automated by pipeline run $(Build.BuildId) using Gemini CLI. Requires human review." "" "$DESC"
       ~/claude/bin/x -p y
       "$(Agent.TempDirectory)/gemini-cli/node_modules/.bin/gemini" --version
+      GEMINI="some value"
+      CODEX=1 docker exec -it web sh -e e
+      echo '{ "gemini": { "command": "x y" } }' > mcp.json
+      grep -E "claude|copilot|gemini" f
+      git commit -m "Co-authored-by: Copilot <bot@example.com>"
+      echo "| Gemini | pass |"
+      echo "<h1>GitHub Copilot</h1>"
+      az repos pr create --title "Claude & Gemini review" --description "a b"
+      echo $K | copilot login --with-token
+      echo y | copilot --version
+      yes | gemini extensions install x
     env:
       SYSTEM_ACCESSTOKEN: $(System.AccessToken)
   - bash: "copilot < /dev/null\r\nexit 0"
     env:
       SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+  - pwsh: |
+      $m = @{ Gemini = "Google Gemini" }
+    env:
+      SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+  - bash: claude -p "Review the changes"
+    enabled: false
+    env:
+      SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+- job: setvariable
+  steps:
+  - bash: echo "##vso[task.setvariable variable=$(nm)]$(System.AccessToken)"

@@ -33,3 +33,21 @@ jobs:
     - bash: git push origin HEAD
       env:
         SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+- job: several
+  steps:
+  - bash: |
+      claude -p "Review the changes"
+      codex exec "Update the templates"
+  - bash: git push origin HEAD
+    env:
+      SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+- deployment: rollout
+  environment: production
+  strategy:
+    runOnce:
+      deploy:
+        steps:
+        - bash: gemini -p "Check the manifests"
+        - bash: git push origin HEAD
+          env:
+            SYSTEM_ACCESSTOKEN: $(System.AccessToken)

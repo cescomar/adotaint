@@ -92,7 +92,7 @@ func stdinCode(interpreter, rest string) bool {
 	words := shellWords(rest)
 	stdin, noexec := false, false // -s seen; -n in force (the last of -n and +n wins)
 	for i := 0; i < len(words); i++ {
-		w := words[i]
+		w := words[i].text
 		switch {
 		case redirection.MatchString(w):
 			if strings.HasSuffix(w, ">") || strings.HasSuffix(w, "<") {
@@ -137,27 +137,68 @@ func stdinCode(interpreter, rest string) bool {
 
 // shellMacro matches an Azure Pipelines macro $(name) at the start of the text. The agent
 // replaces it before the shell runs, so the macro is part of a word and its ) is not a
-// separator; a command substitution ($(cmd arg)) does not match and keeps its separator.
+// separator.
 var shellMacro = regexp.MustCompile(`^\$\([A-Za-z0-9_.-]+\)`)
 
+// shellExpansion returns the length of a macro or command substitution $(…) at the start of
+// the text, or 0: both are one word of the command line, and the text inside them does not
+// end it. The inner command is read on its own, from its own match.
+func shellExpansion(text string) int {
+	if !strings.HasPrefix(text, "$(") {
+		return 0
+	}
+	depth, quote := 0, byte(0)
+	for i := 1; i < len(text); i++ {
+		switch c := text[i]; {
+		case quote == '\'':
+			if c == '\'' {
+				quote = 0
+			}
+		case c == '\\' && i+1 < len(text):
+			i++
+		case quote != 0:
+			if c == quote {
+				quote = 0
+			}
+		case c == '"' || c == '\'':
+			quote = c
+		case c == '(':
+			depth++
+		case c == ')':
+			if depth--; depth == 0 {
+				return i + 1
+			}
+		case c == '\n':
+			return 0
+		}
+	}
+	return 0
+}
+
+// shellWord is one word of a command line, after quote removal.
+type shellWord struct {
+	text   string
+	quoted bool // any part of it was inside quotes
+}
+
 // shellWords splits the rest of a command line into words, quotes removed, up to the first
-// unquoted separator (; & | ) #) outside a macro.
-func shellWords(rest string) []string {
-	var words []string
+// unquoted separator (; & | ) or a # that starts a word) outside an expansion.
+func shellWords(rest string) []shellWord {
+	var words []shellWord
 	var w strings.Builder
-	in, quote := false, byte(0)
+	in, wasQuoted, quote := false, false, byte(0)
 	flush := func() {
 		if in {
-			words = append(words, w.String())
+			words = append(words, shellWord{w.String(), wasQuoted})
 			w.Reset()
-			in = false
+			in, wasQuoted = false, false
 		}
 	}
 	for i := 0; i < len(rest); i++ {
 		c := rest[i]
-		macro := ""
+		expansion := 0
 		if c == '$' && quote == 0 {
-			macro = shellMacro.FindString(rest[i:])
+			expansion = shellExpansion(rest[i:])
 		}
 		switch {
 		case quote == '"' && c == '\\' && i+1 < len(rest):
@@ -168,14 +209,16 @@ func shellWords(rest string) []string {
 		case quote != 0:
 			w.WriteByte(c)
 		case c == '"' || c == '\'':
-			quote, in = c, true
+			quote, in, wasQuoted = c, true, true
 		case c == ' ' || c == '\t':
 			flush()
-		case macro != "":
-			w.WriteString(macro)
-			i += len(macro) - 1
+		case expansion > 0:
+			w.WriteString(rest[i : i+expansion])
+			i += expansion - 1
 			in = true
-		case strings.IndexByte(";&|)#", c) >= 0:
+		case c == '#' && !in:
+			return words // a comment starts a word
+		case strings.IndexByte(";&|)", c) >= 0:
 			flush()
 			return words
 		case c == '\\' && i+1 < len(rest):
@@ -195,33 +238,23 @@ func testYML008(run *model.Run, _ map[string]any) Output {
 	var out Output
 	for _, ctx := range run.Contexts {
 		for _, step := range ctx.Steps {
-			sinks, unknowns := stepSinks(step)
-			out.Unknowns = append(out.Unknowns, gapsAt(step.File, step.Node, unknowns...)...)
-			for _, sk := range sinks {
-				if sk.argv || sk.kind != SinkInlineScript {
-					continue
-				}
-				texts, u := sinkTexts(ctx, step, sk)
-				out.Unknowns = append(out.Unknowns, gapsAt(sk.file, sk.node, u...)...)
-				for _, t := range texts {
-					text, _ := yamlx.Scalar(t.node)
-					for _, d := range downloadRun {
-						refs := t.file.Find(t.node, d.re)
-						for i, m := range d.re.FindAllStringSubmatchIndex(text, -1) {
-							if d.stdin {
-								rest, _, _ := strings.Cut(text[m[1]:], "\n")
-								if !stdinCode(text[m[2]:m[3]], rest) || nullInput.MatchString(rest) {
-									continue
-								}
-								if dest := curlToFile.FindStringSubmatch(text[m[0]:m[2]]); dest != nil && fileDestination(dest[1]) {
-									continue
-								}
+			out.Unknowns = append(out.Unknowns, inlineScripts(ctx, step, func(sk sink, t located, text string) {
+				for _, d := range downloadRun {
+					refs := t.file.Find(t.node, d.re)
+					for i, m := range d.re.FindAllStringSubmatchIndex(text, -1) {
+						if d.stdin {
+							rest, _, _ := strings.Cut(text[m[1]:], "\n")
+							if !stdinCode(text[m[2]:m[3]], rest) || nullInput.MatchString(rest) {
+								continue
 							}
-							out.Findings = append(out.Findings, yml008Finding(ctx.Entry, step, sk, t, refs[i]))
+							if dest := curlToFile.FindStringSubmatch(text[m[0]:m[2]]); dest != nil && fileDestination(dest[1]) {
+								continue
+							}
 						}
+						out.Findings = append(out.Findings, yml008Finding(ctx.Entry, step, sk, t, refs[i]))
 					}
 				}
-			}
+			})...)
 		}
 	}
 	return out
@@ -229,24 +262,13 @@ func testYML008(run *model.Run, _ map[string]any) Output {
 
 func yml008Finding(entry string, step *model.Step, sk sink, t located, ref yamlx.Ref) Finding {
 	interpreter := strings.ToLower(ref.Name)
-	f := Finding{
-		EntryPoints:    []string{entry},
-		Location:       Location{File: t.file.Path, Line: ref.Line, Column: ref.Column},
-		SourceOffset:   ref.Offset,
-		StructuralPath: t.path,
-		Key:            sk.kind + ":" + interpreter,
-		Detail:         fmt.Sprintf("Step %s downloads a script and runs it with %s without verifying it.", step.Path, interpreter),
-	}
+	f := scriptFinding(entry, step, sk, t, ref, sk.kind+":"+interpreter)
+	f.Detail = fmt.Sprintf("Step %s downloads a script and runs it with %s without verifying it.", step.Path, interpreter)
 	if t.path != step.Path {
 		f.Detail = fmt.Sprintf("A template parameter passed into step %s (%s) downloads a script and runs it with %s without verifying it.", step.Path, step.File.Path, interpreter)
 	}
-	c := step.Conditional
-	if sk.cond != nil {
-		c = &model.Conditional{File: step.File.Path, Line: sk.cond.Line}
-	}
-	if c != nil {
-		f.Conditional = &Position{File: c.File, Line: c.Line}
-		f.Detail += fmt.Sprintf(" The step is inside a conditional block at %s:%d.", c.File, c.Line)
+	if f.Conditional != nil {
+		f.Detail += fmt.Sprintf(" The step is inside a conditional block at %s:%d.", f.Conditional.File, f.Conditional.Line)
 	}
 	return f
 }

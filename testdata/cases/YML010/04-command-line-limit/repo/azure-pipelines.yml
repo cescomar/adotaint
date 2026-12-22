@@ -1,0 +1,6 @@
+trigger: none
+
+jobs:
+- job: review
+  steps:
+  - bash: gemini "a b"; gemini "a b"; gemini "a b"; gemini "a b"; gemini "a b"; gemini "a b"; gemini "a b"; gemini "a b"; gemini "a b"; gemini "a b"; gemini "a b"; gemini "a b"; gemini "a b"; gemini "a b"; gemini "a b"; gemini "a b"; gemini "a b"; gemini "a b"; gemini "a b"; gemini "a b"; gemini "a b"; gemini "a b"; gemini "a b"; gemini "a b"; gemini "a b"; gemini "a b"; gemini "a b"; gemini "a b"; gemini "a b"; gemini "a b"; gemini "a b"; gemini "a b"; gemini "a b"; gemini "a b"; gemini "a b"; gemini "a b"; gemini "a b"; gemini "a b"; gemini "a b"; gemini "a b"; gemini "a b"; gemini "a b"; gemini "a b"; gemini "a b"; gemini "a b"; gemini "a b"; gemini "a b"; gemini "a b"; gemini "a b"; gemini "a b"; gemini "a b"; gemini "a b"; gemini "a b"; gemini "a b"; gemini "a b"; gemini "a b"; gemini "a b"; gemini "a b"; gemini "a b"; gemini "a b"; gemini "a b"; gemini "a b"; gemini "a b"; gemini "a b"; gemini "a b"

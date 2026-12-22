@@ -5,45 +5,96 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-YML011 is enabled by default and can add Medium findings, so a gate using `--fail-on Medium`
-may now exit 1; baseline existing findings or disable YML011 in the config. YML010 also
-reports command lines it used to miss (macros and quoted command words), which can add High
-findings.
+## [0.11.0] - 2026-12-22
+
+YML011 is enabled by default. It can add Medium findings (exit 1 with `--fail-on Medium`) and
+coverage gaps (exit 2 at any `--fail-on`) when an AI agent step is followed by a step whose
+credentials cannot be read; YML010 can now add a coverage gap too (`LimitAgentCommands`, or a
+variable set at runtime whose name cannot be read before an agent step; exit 2 at any
+`--fail-on`). YML010 also reports command lines it used to miss (macros, quoted
+command words, Cursor's `agent` through a package launcher, `codex review`, a token expanded
+into the step's own script, and variables set at runtime with `task.setvariable`), which can
+add High findings and exit 1 with the default gate. Baseline existing findings, or disable
+YML010/YML011 in the config. YML010 and YML008 no longer report some false positives, so
+some baselined findings may show as resolved.
 
 ### Added
 
 - YML011 (Medium): an inline script runs an AI agent CLI without a terminal and without a
   credential of its own, while a later step of the same job uses one (`$(System.AccessToken)`
-  in its `env:`, a `checkout` with `persistCredentials: true`, or an `AzureCLI` or
-  `AzurePowerShell` task). The steps of a job share the machine, the user and the workspace,
-  so giving the credential only to the later step does not isolate it from the agent.
+  in its `env:` or expanded into its script, a `checkout` with `persistCredentials: true`, or
+  an `AzureCLI` or `AzurePowerShell` task). The steps of a job share the machine, the user and
+  the workspace, so giving the credential only to the later step does not isolate it from the
+  agent.
+- YML010 and YML011 count two more credentials in reach of an agent step: the job token
+  expanded into the step's own script or arguments (what YML009 reports), and the token
+  reaching its `env:` through a variable an earlier step set with `##vso[task.setvariable]`,
+  as YML001 and YML009 already follow it.
+- YML010 and YML011 report a coverage gap instead of a clean result when a step is given an
+  Azure service connection under a task name the model cannot resolve: by GUID
+  (`UnknownTaskVersion`) or chosen by an expression (`DynamicValue`).
+- `codex review` is a non-interactive Codex run.
+- A new reason code, `LimitAgentCommands`: at most 64 agent command names are read per
+  command line (a hostile script can otherwise make the scan quadratic); the rest of the
+  line is a coverage gap.
 
 ### Fixed
 
 - YML010 reads a whole command line when it contains an Azure Pipelines macro: the agent
   replaces `$(name)` before the shell runs, so the macro's `)` no longer ends the scan
-  (`aider --model $(m) --message "…"` is now a finding).
+  (`aider --model $(m) --message "…"` is now a finding). A command substitution
+  (`claude --model $(cat m) -p y`) and a `#` inside a word no longer end it either.
 - YML010 recognizes a quoted command word: `"claude" --print x`,
   `"/opt/claude" --print x` and `"$HOME/.local/bin/claude" --print x` are now findings.
-- YML010 counts Gemini CLI's quoted positional prompt only when `gemini` is in command
-  position, so the product name in the prose of another command's quoted argument
-  (`az repos pr create --description "… using Gemini CLI. Requires human review."`) is no
-  longer reported. Its `-p`/`--prompt` and standard input forms are unchanged. Command
-  position now also accepts a package launcher (`npx -y @google/gemini-cli "…"`,
-  `bunx`, `pnpm dlx`, `yarn dlx`), which runs the command from the package.
+- YML010 counts Gemini CLI's positional prompt only when `gemini` is in command position
+  and the prompt is its first operand, quoted: the product name in the prose of another
+  command's quoted argument (`az repos pr create --description "… using Gemini CLI."`) is
+  no longer reported, and `gemini "$PROMPT"` now is. A quoted prompt after an unquoted
+  operand (`gemini chat "a b"`), or after a value-taking option missing from the list, is
+  no longer a finding. Its `-p`/`--prompt` and standard input forms are unchanged.
+- YML010 recognizes Cursor CLI's `agent` alias after a package launcher (`npx agent -p …`,
+  `bunx`, `pnpm dlx`, `yarn dlx`).
 - YML010 no longer takes a directory for the command: a name followed by `/` or `\`
-  (`~/claude/bin/x -p y`, `…/gemini-cli/node_modules/.bin/gemini --version`) is a path
-  component, not the agent.
-- YML008 reads an Azure Pipelines `$(macro)` as one word too, so the interpreter's options
-  after it are still read: `curl … | bash -o $(opt) -c …` (a `bash -c` that does not read
-  the download from standard input) is no longer reported.
+  (`~/claude/bin/x -p y`, `cat p | …/gemini-cli/node_modules/.bin/gemini --version`) is a
+  path component, not the agent. A name that does not end its word, or that is followed by
+  `=`, is not a command either (`GEMINI="x"`, `CODEX=1 docker exec …`, `"claude"x -p y`,
+  `@{ Gemini = "Google Gemini" }`).
+- YML010 no longer reads a separator, pipe or redirection inside a quoted argument as the
+  end of a command, so prose and patterns are not runs (`grep -E "claude|copilot"`,
+  `git commit -m "Co-authored-by: Copilot <…>"`, `echo "| Gemini | pass |"`). The quoted
+  argument of `-c`, `-lc` or `-Command` is still read as a command line when the command is
+  a shell, so `bash -lc "cat p | gemini"` remains a finding while the argument of
+  `git -c`, `python -c` or `cmd /c` is not read as commands.
+- YML010 finds more real runs: a pipe through a launcher with options, a path or a quoted
+  path (`cat p | timeout 600 gemini --yolo`, `Get-Content p | & gemini --yolo`, `cat x |& gemini`),
+  a redirection after other arguments, `env -u NAME`, a PowerShell assignment of a scoped
+  variable (`$env:R = gemini "a b"`), a package with `@version`, a quoted argument written
+  across lines, and the backtick continuation of an `AzureCLI` PowerShell script
+  (`scriptType: ps`/`pscore`) or of a publisher-prefixed `PowerShell@2` task.
+- YML010 and YML011 ignore steps with `enabled: false`, as the runtime-variable analysis does.
+- The words of a command line are read the same way for YML008 and YML010: an Azure
+  Pipelines `$(macro)` and a command substitution `$(cmd …)` are one word, and `#` starts a
+  comment only at the beginning of a word. The only YML008 change is
+  `curl … | bash -o $(opt) -c …` (a `bash -c` that does not read the download from standard
+  input), which is no longer reported.
+- A management command never reads a prompt from standard input: `echo $K | copilot login`,
+  `echo y | copilot --version` and `yes | gemini extensions install …` are no longer findings.
+- One finding per agent and command: `npx -p @anthropic-ai/claude-code claude -p x` is one
+  finding, not two.
+- The YML011 remediation no longer suggests `target: commands: restricted` as a fix: it
+  limits the agent's logging commands only, and the finding remains. The YML002 and YML009
+  remediations point at YML011 when the job also runs an agent.
+- Scanning is faster on long script lines: positions are counted from the previous match
+  instead of the start of the line, which also sped up YML001 and YML009 on scripts with
+  many macros.
 
 ## [0.10.0] - 2026-12-21
 
 YML010 is enabled by default and can add High findings, so a gate using the default
 `--fail-on High` may now exit 1. To avoid this, baseline existing findings or disable
 YML010 in the config. `--root ""`, `entryPoints: []`, colliding output paths and
-malformed baselines now fail with exit 3.
+malformed baselines now fail with exit 3. Fixes to YML001 can also add High findings, and
+body-less explicit entry points or unrecognized task versions now exit 2.
 
 ### Added
 

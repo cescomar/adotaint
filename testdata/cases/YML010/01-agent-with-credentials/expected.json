@@ -1,5 +1,5 @@
 {
-  "description": "Headless agents can use a mapped job token, credentials persisted in the same job or an Azure CLI sign-in. Runs include flags and subcommands, stdin redirection and pipes through package launchers, positional Gemini prompts, the Cursor alias after launchers, shell keywords or PowerShell assignments, and commands continued across lines; a /dev/null redirect does not negate an explicit prompt or a later input redirect. A $(macro) in a command line does not end it, and a quoted command word, with or without a path, is still the command. A package launcher (npx, bunx, pnpm dlx, yarn dlx) keeps the command position, so a positional Gemini prompt after it is a run.",
+  "description": "Headless agents can use a mapped job token, credentials persisted in the same job or an Azure CLI sign-in. Runs include flags and subcommands, stdin redirection and pipes through package launchers, positional Gemini prompts, the Cursor alias after launchers, shell keywords or PowerShell assignments, and commands continued across lines; a /dev/null redirect does not negate an explicit prompt or a later input redirect. A $(macro) in a command line does not end it, and a quoted command word, with or without a path, is still the command. A package launcher (npx, bunx, pnpm dlx, yarn dlx) keeps the command position, so a positional Gemini prompt or the Cursor alias after it is a run. Also runs: codex review, a command line inside bash -lc or -c, with or without a flag after the name, a pipe through a launcher with options or a path, |&, a redirect after other arguments, env -u, a PowerShell assignment of a scoped variable, a substitution in an argument, a quoted argument across lines, the backtick continuation of an AzureCLI pscore script, and a token expanded into the step's own text (YML009). A variable set at runtime with task.setvariable from the token is followed into a later step's env:, as YML001 and YML009 follow it. One finding per agent per command, so the package name and the command in npx -p @anthropic-ai/claude-code claude -p x are one.",
   "entryPoints": [
     {
       "path": "azure-pipelines.yml",
@@ -462,6 +462,308 @@
       "column": 24,
       "structuralPath": "jobs[deploy].steps[task#0]",
       "key": "InlineScript:gemini",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML010",
+      "severity": "High",
+      "file": "azure-pipelines.yml",
+      "line": 77,
+      "column": 20,
+      "structuralPath": "jobs[launchers].steps[bash#0]",
+      "key": "InlineScript:gemini",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML010",
+      "severity": "High",
+      "file": "azure-pipelines.yml",
+      "line": 78,
+      "column": 24,
+      "structuralPath": "jobs[launchers].steps[bash#0]",
+      "key": "InlineScript:gemini",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML010",
+      "severity": "High",
+      "file": "azure-pipelines.yml",
+      "line": 79,
+      "column": 24,
+      "structuralPath": "jobs[launchers].steps[bash#0]",
+      "key": "InlineScript:gemini",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML010",
+      "severity": "High",
+      "file": "azure-pipelines.yml",
+      "line": 80,
+      "column": 11,
+      "structuralPath": "jobs[launchers].steps[bash#0]",
+      "key": "InlineScript:cursor-agent",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML010",
+      "severity": "High",
+      "file": "azure-pipelines.yml",
+      "line": 81,
+      "column": 28,
+      "structuralPath": "jobs[launchers].steps[bash#0]",
+      "key": "InlineScript:claude",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML010",
+      "severity": "High",
+      "file": "azure-pipelines.yml",
+      "line": 82,
+      "column": 7,
+      "structuralPath": "jobs[launchers].steps[bash#0]",
+      "key": "InlineScript:codex",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML010",
+      "severity": "High",
+      "file": "azure-pipelines.yml",
+      "line": 83,
+      "column": 25,
+      "structuralPath": "jobs[launchers].steps[bash#0]",
+      "key": "InlineScript:gemini",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML010",
+      "severity": "High",
+      "file": "azure-pipelines.yml",
+      "line": 84,
+      "column": 24,
+      "structuralPath": "jobs[launchers].steps[bash#0]",
+      "key": "InlineScript:gemini",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML010",
+      "severity": "High",
+      "file": "azure-pipelines.yml",
+      "line": 85,
+      "column": 24,
+      "structuralPath": "jobs[launchers].steps[bash#0]",
+      "key": "InlineScript:gemini",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML010",
+      "severity": "High",
+      "file": "azure-pipelines.yml",
+      "line": 86,
+      "column": 27,
+      "structuralPath": "jobs[launchers].steps[bash#0]",
+      "key": "InlineScript:gemini",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML010",
+      "severity": "High",
+      "file": "azure-pipelines.yml",
+      "line": 87,
+      "column": 23,
+      "structuralPath": "jobs[launchers].steps[bash#0]",
+      "key": "InlineScript:gemini",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML010",
+      "severity": "High",
+      "file": "azure-pipelines.yml",
+      "line": 88,
+      "column": 16,
+      "structuralPath": "jobs[launchers].steps[bash#0]",
+      "key": "InlineScript:gemini",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML010",
+      "severity": "High",
+      "file": "azure-pipelines.yml",
+      "line": 89,
+      "column": 7,
+      "structuralPath": "jobs[launchers].steps[bash#0]",
+      "key": "InlineScript:gemini",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML010",
+      "severity": "High",
+      "file": "azure-pipelines.yml",
+      "line": 90,
+      "column": 17,
+      "structuralPath": "jobs[launchers].steps[bash#0]",
+      "key": "InlineScript:gemini",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML010",
+      "severity": "High",
+      "file": "azure-pipelines.yml",
+      "line": 91,
+      "column": 7,
+      "structuralPath": "jobs[launchers].steps[bash#0]",
+      "key": "InlineScript:gemini",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML010",
+      "severity": "High",
+      "file": "azure-pipelines.yml",
+      "line": 92,
+      "column": 7,
+      "structuralPath": "jobs[launchers].steps[bash#0]",
+      "key": "InlineScript:claude",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML010",
+      "severity": "High",
+      "file": "azure-pipelines.yml",
+      "line": 93,
+      "column": 7,
+      "structuralPath": "jobs[launchers].steps[bash#0]",
+      "key": "InlineScript:claude",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML010",
+      "severity": "High",
+      "file": "azure-pipelines.yml",
+      "line": 98,
+      "column": 25,
+      "structuralPath": "jobs[launchers].steps[pwsh#0]",
+      "key": "InlineScript:gemini",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML010",
+      "severity": "High",
+      "file": "azure-pipelines.yml",
+      "line": 99,
+      "column": 19,
+      "structuralPath": "jobs[launchers].steps[pwsh#0]",
+      "key": "InlineScript:claude",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML010",
+      "severity": "High",
+      "file": "azure-pipelines.yml",
+      "line": 100,
+      "column": 16,
+      "structuralPath": "jobs[launchers].steps[pwsh#0]",
+      "key": "InlineScript:gemini",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML010",
+      "severity": "High",
+      "file": "azure-pipelines.yml",
+      "line": 111,
+      "column": 9,
+      "structuralPath": "jobs[pscore].steps[task#0]",
+      "key": "InlineScript:claude",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML009",
+      "severity": "Medium",
+      "file": "azure-pipelines.yml",
+      "line": 115,
+      "column": 30,
+      "structuralPath": "jobs[intext].steps[bash#0]",
+      "key": "InlineScript:System.AccessToken",
+      "source": "System.AccessToken",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML010",
+      "severity": "High",
+      "file": "azure-pipelines.yml",
+      "line": 115,
+      "column": 52,
+      "structuralPath": "jobs[intext].steps[bash#0]",
+      "key": "InlineScript:claude",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML009",
+      "severity": "Medium",
+      "file": "azure-pipelines.yml",
+      "line": 118,
+      "column": 60,
+      "structuralPath": "jobs[runtime].steps[bash#0]",
+      "key": "InlineScript:System.AccessToken",
+      "source": "System.AccessToken",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML010",
+      "severity": "High",
+      "file": "azure-pipelines.yml",
+      "line": 119,
+      "column": 11,
+      "structuralPath": "jobs[runtime].steps[bash#1]",
+      "key": "InlineScript:claude",
       "entryPoints": [
         "azure-pipelines.yml"
       ]

@@ -19,7 +19,7 @@ branches, `extends` chains, or a variable set at runtime by an earlier step. And
 itself runs on pull requests, so every file it reads may be written by an attacker.
 
 On adotaint's golden cases, poutine and pipeline-check report 14 and 22 of 57 injection
-cases; most of the misses cross a variable, a template or a conditional
+cases (measured on the v0.6.0 corpus); most of the misses cross a variable, a template or a conditional
 ([bench/README.md](bench/README.md)). That corpus is adotaint's own specification, so it
 shows what they miss, not adotaint's accuracy.
 
@@ -96,9 +96,9 @@ from another repository.
 
 ## Verification
 
-- **Golden cases**: 121 input trees with `expected.json` (findings, statuses, reasons).
+- **Golden cases**: 122 input trees with `expected.json` (findings, statuses, reasons).
   YML001 has compliant, non-compliant, safe-remediation, template, conditional, parameter
-  and unsupported cases; YML010 and YML011 have three each, the other three rules two each,
+  and unsupported cases; YML010 has four and YML011 three, the other three rules two each,
   with their template and conditional coverage in YML001 and engine cases. The report and
   facts produced for every case are validated against their JSON Schemas.
 - **Secrecy canaries**: unique markers in script text, values, conditions, expressions,

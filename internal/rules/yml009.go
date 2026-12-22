@@ -16,7 +16,8 @@ var yml009 = Rule{
 		"or into the arguments of the process, where other processes on the agent, crash dumps and command tracing (set -x) can read it. " +
 		"Secret masking only covers the log, and only the exact value.",
 	Remediation: "Map the token to the step that needs it, through env: (SYSTEM_ACCESSTOKEN: $(System.AccessToken)), and read it from the environment; " +
-		"for Git, prefer the checkout step over a header built in the script.",
+		"for Git, prefer the checkout step over a header built in the script. " +
+		"If the job also runs an AI agent, do this in a separate job (YML011).",
 	Test: testYML009,
 }
 
