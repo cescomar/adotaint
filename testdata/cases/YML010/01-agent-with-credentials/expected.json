@@ -1,5 +1,5 @@
 {
-  "description": "Headless agents can use a mapped job token, credentials persisted in the same job or an Azure CLI sign-in. Runs include flags and subcommands, stdin redirection and pipes through package launchers, positional Gemini prompts, the Cursor alias after launchers, shell keywords or PowerShell assignments, and commands continued across lines; a /dev/null redirect does not negate an explicit prompt or a later input redirect. A $(macro) in a command line does not end it, and a quoted command word, with or without a path, is still the command.",
+  "description": "Headless agents can use a mapped job token, credentials persisted in the same job or an Azure CLI sign-in. Runs include flags and subcommands, stdin redirection and pipes through package launchers, positional Gemini prompts, the Cursor alias after launchers, shell keywords or PowerShell assignments, and commands continued across lines; a /dev/null redirect does not negate an explicit prompt or a later input redirect. A $(macro) in a command line does not end it, and a quoted command word, with or without a path, is still the command. A package launcher (npx, bunx, pnpm dlx, yarn dlx) keeps the command position, so a positional Gemini prompt after it is a run.",
   "entryPoints": [
     {
       "path": "azure-pipelines.yml",
@@ -450,6 +450,18 @@
       "column": 27,
       "structuralPath": "jobs[deploy].steps[task#0]",
       "key": "InlineScript:claude",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML010",
+      "severity": "High",
+      "file": "azure-pipelines.yml",
+      "line": 73,
+      "column": 24,
+      "structuralPath": "jobs[deploy].steps[task#0]",
+      "key": "InlineScript:gemini",
       "entryPoints": [
         "azure-pipelines.yml"
       ]

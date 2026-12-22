@@ -42,6 +42,10 @@ jobs:
       timeout --signal 10 agent -p x
       echo "use claude" -p x
       git log --author "claude" -p
+      jq -n --arg d "Automated dependency update via Gemini CLI. Build: $(Build.BuildId)." '{d:$d}'
+      az repos pr create --description "Automated by pipeline run $(Build.BuildId) using Gemini CLI. Requires human review." "" "$DESC"
+      ~/claude/bin/x -p y
+      "$(Agent.TempDirectory)/gemini-cli/node_modules/.bin/gemini" --version
     env:
       SYSTEM_ACCESSTOKEN: $(System.AccessToken)
   - bash: "copilot < /dev/null\r\nexit 0"

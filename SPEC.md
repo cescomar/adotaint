@@ -782,7 +782,8 @@ up to three locations as `file:line (Reason)`, then a count.
 - **Finding:** in an `InlineScript` sink (never argv), or the bound text when the whole sink
   is one `${{ parameters.x }}` (as YML008), an AI agent CLI started without a terminal. The
   command name (any case, optional `.exe`/`.cmd`, also after an npm scope such as
-  `@openai/codex`; not preceded or followed by `-` or `.`, so not `ssh-agent` or `CLAUDE.md`)
+  `@openai/codex`; not preceded or followed by `-` or `.`, and not followed by `/` or `\`,
+  so not `ssh-agent`, `CLAUDE.md` or the directory of `…/gemini-cli/node_modules/.bin/gemini`)
   followed on its command line (words as YML008, quotes removed, up to an unquoted `;`, `&`,
   `|`, `)` or `#` outside a macro; see macros, quoting and continuations below) by one of
   these words, compared case-sensitively
@@ -795,19 +796,23 @@ up to three locations as `file:line (Reason)`, then a count.
   | Codex | `codex` | `exec`, `e` |
   | Copilot CLI | `copilot` | `-p`, `--prompt`; or a prompt on standard input |
   | Cursor CLI | `cursor-agent`, `agent` | `-p`, `--print` |
-  | Gemini CLI | `gemini`, `gemini-cli` | `-p`, `--prompt`; a prompt on standard input; a quoted positional argument containing a space (Gemini CLI is headless without a TTY) |
+  | Gemini CLI | `gemini`, `gemini-cli` | `-p`, `--prompt`; a prompt on standard input; in command position, a quoted positional argument containing a space (Gemini CLI is headless without a TTY) |
   | Grok Build | `grok` | `-p`, `--single` |
   | OpenCode | `opencode` | `run` |
 
-  Only the generic Cursor alias `agent` must be in command position: at the start of
-  a logical line or after `;`, `&` (including `&&` and PowerShell's call operator),
-  `|`, `(` (including `$(`), `{` or a backtick. Spaces, tabs, a path in the same word
-  and repeated `NAME=value`, `sudo`, `env`, `exec`, `time`, `nohup`, `command` or
-  `timeout <duration>` prefixes with option words are allowed, including options with
-  operands such as `sudo -u root` and `timeout -k 5 10`. An option operand is not a
-  command (`sudo -u agent` names a user). A PowerShell assignment
+  The generic Cursor alias `agent`, and Gemini's quoted positional prompt, must be in
+  command position: at the start of a logical line or after `;`, `&` (including `&&` and
+  PowerShell's call operator), `|`, `(` (including `$(`), `{` or a backtick. Spaces,
+  tabs, a path in the same word and repeated `NAME=value`, `sudo`, `env`, `exec`, `time`,
+  `nohup`, `command`, a package launcher (`npx`, `bunx`, `pnpm dlx`, `yarn dlx`, with an
+  npm scope such as `@google/`) or `timeout <duration>` prefixes with option words are
+  allowed, including options with operands such as `sudo -u root` and `timeout -k 5 10`.
+  An option operand is not a command (`sudo -u agent` names a user). A PowerShell assignment
   (`$x = agent …`) or shell keyword (`if`, `then`, `else`, `elif`, `do`, `while`,
-  `until`, `!`) can also introduce a command.
+  `until`, `!`) can also introduce a command. Gemini's flag and standard input forms stay
+  textual in any position, so the name in prose inside another command's quoted argument
+  (`az repos pr create --description "… using Gemini CLI. Requires human review."`) is not
+  a run, while `gemini "summarize this diff"` and `sudo gemini "a b"` are.
 
   An Azure Pipelines macro `$(name)` (`[A-Za-z0-9_.-]+`, no spaces) is part of a word and
   never ends the command line: the agent replaces it in the text before the shell runs, so

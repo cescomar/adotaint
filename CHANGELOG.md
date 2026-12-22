@@ -25,6 +25,15 @@ findings.
   (`aider --model $(m) --message "…"` is now a finding).
 - YML010 recognizes a quoted command word: `"claude" --print x`,
   `"/opt/claude" --print x` and `"$HOME/.local/bin/claude" --print x` are now findings.
+- YML010 counts Gemini CLI's quoted positional prompt only when `gemini` is in command
+  position, so the product name in the prose of another command's quoted argument
+  (`az repos pr create --description "… using Gemini CLI. Requires human review."`) is no
+  longer reported. Its `-p`/`--prompt` and standard input forms are unchanged. Command
+  position now also accepts a package launcher (`npx -y @google/gemini-cli "…"`,
+  `bunx`, `pnpm dlx`, `yarn dlx`), which runs the command from the package.
+- YML010 no longer takes a directory for the command: a name followed by `/` or `\`
+  (`~/claude/bin/x -p y`, `…/gemini-cli/node_modules/.bin/gemini --version`) is a path
+  component, not the agent.
 - YML008 reads an Azure Pipelines `$(macro)` as one word too, so the interpreter's options
   after it are still read: `curl … | bash -o $(opt) -c …` (a `bash -c` that does not read
   the download from standard input) is no longer reported.

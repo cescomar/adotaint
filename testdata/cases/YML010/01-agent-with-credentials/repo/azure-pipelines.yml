@@ -70,3 +70,4 @@ jobs:
         "claude" --print x
         "/opt/claude" --print x
         "$HOME/.local/bin/claude" --print x
+        npx -y @google/gemini-cli "summarize the diff"

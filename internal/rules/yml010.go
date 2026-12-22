@@ -66,26 +66,30 @@ var agentContinuations = [...]*strings.Replacer{
 	shellPowerShell: strings.NewReplacer("`\r\n", "   ", "`\n", "  ", "\r\n", " \n"),
 }
 
-const launcherOptions = `[ \t]+(?:-[^\s;&|]*[ \t]+)*`
+const (
+	launcherOptions = `[ \t]+(?:-[^\s;&|]*[ \t]+)*`
+	// packageLauncher runs a command straight from a package: npx, bunx, pnpm dlx, yarn dlx.
+	packageLauncher = `npx|bunx|(?:pnpm|yarn)` + launcherOptions + `dlx`
+)
 
 var (
 	agentPrefix = regexp.MustCompile(`(?i)^(?:\$[a-z_]\w*[ \t]*=[ \t]*|` +
 		`(?:if|then|else|elif|do|while|until|!|sudo|timeout)[ \t]+|` +
-		`(?:[a-z_]\w*=(?:"[^"]*"|'[^']*'|\S*)|env|exec|time|nohup|command)` + launcherOptions + `)`)
+		`(?:[a-z_]\w*=(?:"[^"]*"|'[^']*'|\S*)|env|exec|time|nohup|command|` + packageLauncher + `)` + launcherOptions + `)`)
 	sudoOperand    = regexp.MustCompile(`^(?:-[ugCDhpRrTU]|--(?:user|group|host|prompt|role|type|chdir|chroot|close-from|command-timeout))[ \t]+`)
 	timeoutOperand = regexp.MustCompile(`^(?:-[ks]|--kill-after|--signal)[ \t]+`)
 	launcherWord   = regexp.MustCompile(`^(?:"[^"]*"|'[^']*'|\S+)[ \t]+`)
 	timeoutLength  = regexp.MustCompile(`(?i)^\d+(?:\.\d+)?[smhd]?[ \t]+`)
 	// A single pipe can itself continue the line, including before a package launcher.
 	agentPipe = regexp.MustCompile(`(?i)(?:^|[^|])\|[ \t]*(?:\n[ \t]*)?` +
-		`(?:(?:npx|bunx|(?:pnpm|yarn)` + launcherOptions + `dlx)` + launcherOptions + `)?(?:@[^\s/]+/)?$`)
+		`(?:(?:` + packageLauncher + `)` + launcherOptions + `)?(?:@[^\s/]+/)?$`)
 	// Greedily skip to the last stdin redirect, keeping quoted "<x>" and other fds out.
 	agentInput = regexp.MustCompile(`^(?:'[^']*'|"(?:[^"\\]|\\.)*"|\\.|[^'"\\;&|)#])*(?:^|[ \t])0?<`)
 )
 
-// agentPosition accepts only launchers and a possible path before the Cursor alias.
-// Consume mandatory operands before looking for another launcher: in sudo -u agent,
-// agent is the user, not the command.
+// agentPosition accepts only launchers (package launchers included) and a possible path
+// before the command. Consume mandatory operands before looking for another launcher:
+// in sudo -u agent, agent is the user, not the command.
 func agentPosition(before string) bool {
 	rest := strings.TrimLeft(before[strings.LastIndexAny(before, ";&|({`")+1:], " \t")
 	for rest != "" {
@@ -182,15 +186,17 @@ func geminiValueFlag(word string) bool {
 }
 
 // agentRun returns the canonical name of a headless run at text[start:end], or "".
-// The name must stand alone (not ssh-agent or claude.md); only the generic alias agent
-// needs command position. After joining escaped lines, Copilot and Gemini accept stdin
-// from an unquoted redirect or a pipe, including a pipe on the previous line or through
-// a package launcher. Gemini also accepts a quoted prompt with spaces, not an option's
-// value. Quotes are removed only around the command word itself: the quote opens it, in
-// command position, and closes at its end, so a quoted argument is not a command.
+// The name must stand alone (not ssh-agent or claude.md); the generic alias agent and
+// Gemini's positional prompt need command position, so that prose in a quoted argument
+// (… via Gemini CLI. Build: …) is not a run. After joining escaped lines, Copilot and
+// Gemini accept stdin from an unquoted redirect or a pipe, including a pipe on the previous
+// line or through a package launcher. Gemini also accepts a quoted prompt with spaces,
+// not an option's value. Quotes are removed only around the command word itself: the quote
+// opens it, in command position, and closes at its end, so a quoted argument is not a
+// command.
 // Flags and subcommands are case-sensitive.
 func agentRun(name, text string, start, end int) string {
-	if start > 0 && strings.IndexByte("-.", text[start-1]) >= 0 || end < len(text) && strings.IndexByte("-.", text[end]) >= 0 {
+	if start > 0 && strings.IndexByte("-.", text[start-1]) >= 0 || end < len(text) && strings.IndexByte(`-./\`, text[end]) >= 0 {
 		return ""
 	}
 	before := text[strings.LastIndexByte(text[:start], '\n')+1 : start]
@@ -209,7 +215,7 @@ func agentRun(name, text string, start, end int) string {
 	}
 	words := shellWords(line)
 	for i, w := range words {
-		if cli.quoted && strings.ContainsAny(w, " \t") && !(strings.HasPrefix(w, "--") && strings.Contains(w, "=")) &&
+		if cli.quoted && command && strings.ContainsAny(w, " \t") && !(strings.HasPrefix(w, "--") && strings.Contains(w, "=")) &&
 			(i == 0 || !geminiValueFlag(words[i-1])) {
 			return cli.name
 		}
