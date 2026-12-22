@@ -783,8 +783,9 @@ up to three locations as `file:line (Reason)`, then a count.
   is one `${{ parameters.x }}` (as YML008), an AI agent CLI started without a terminal. The
   command name (any case, optional `.exe`/`.cmd`, also after an npm scope such as
   `@openai/codex`; not preceded or followed by `-` or `.`, so not `ssh-agent` or `CLAUDE.md`)
-  followed on its command line (words as YML008, up to an unquoted `;`, `&`, `|`, `)` or `#`;
-  see continuations below) by one of these words, compared case-sensitively
+  followed on its command line (words as YML008, quotes removed, up to an unquoted `;`, `&`,
+  `|`, `)` or `#` outside a macro; see macros, quoting and continuations below) by one of
+  these words, compared case-sensitively
   (`--flag=value` also counts), per each CLI's documentation as of December 2026:
 
   | CLI | Command | Runs without a terminal with |
@@ -807,6 +808,20 @@ up to three locations as `file:line (Reason)`, then a count.
   command (`sudo -u agent` names a user). A PowerShell assignment
   (`$x = agent …`) or shell keyword (`if`, `then`, `else`, `elif`, `do`, `while`,
   `until`, `!`) can also introduce a command.
+
+  An Azure Pipelines macro `$(name)` (`[A-Za-z0-9_.-]+`, no spaces) is part of a word and
+  never ends the command line: the agent replaces it in the text before the shell runs, so
+  its `)` is not a shell token (`claude --model $(m) -p x` is a run). A command substitution
+  is not a macro: in `out=$(claude -p "x")` the `)` still ends the command line, and the
+  agent inside it is found on its own.
+
+  The command word itself can be quoted: a quote that opens the command word, in the command
+  position above, and closes at its end is removed, and the path rule applies to the
+  unquoted word, so `"claude" --print x`, `"/opt/claude" --print x` and
+  `"$HOME/.local/bin/claude" --print x` are runs. A quoted argument of another command is
+  not (`git log --author "claude" -p`, `echo "use claude" -p x`), and neither is a quoted
+  word the name does not end (`"claude"x -p y`). A command line quoted as a whole
+  (`echo "claude --print x"`) still matches: matching is textual.
 
   Before and after the name, a newline escaped by a backslash (bash), backtick
   (PowerShell), or either backslash or caret (unknown shell, including `script:` and
@@ -844,6 +859,39 @@ up to three locations as `file:line (Reason)`, then a count.
 - **Remediation:** run the agent in a job without credentials and publish its result from a
   later job that does not run it; if the agent must write, limit the job authorization scope
   and the build identity's permissions.
+
+#### YML011 — AI agent shares a job with a later credentialed step (Medium, CICD-SEC-4, CICD-SEC-6)
+
+- **Finding:** a step S that runs an AI agent CLI without a terminal (exactly YML010's
+  detection) and has no credential in reach of its own — otherwise YML010 reports it and
+  YML011 does not — while a step T of the same job that runs after S (step order) can use
+  one, in the three forms of YML010 applied to T: `$(System.AccessToken)` in a value of T's
+  `env:` (directly or through variables, as YML010); T is a `checkout` with
+  `persistCredentials: true`; T is an `AzureCLI` or `AzurePowerShell` task. One finding per
+  agent run in S, not one per later step: the first such T is named in the detail.
+- A credential only in steps before S is not a finding (their process has ended), and neither
+  is a credential only in other jobs: that is the remediation. A conditional S or T is still
+  a finding, with the conditional block noted as YML010 does.
+- When no credential is known to be in reach, the reason codes of YML010
+  (`DynamicValue`, `PropagationDepth`, `AmbiguousBoolean`) for every step after S whose
+  credential cannot be decided; those of S itself, and an earlier undecidable
+  `persistCredentials` of the job, count only when there is such a later step, that is when
+  the gap can change the outcome. The sinks the rule cannot decide (§6.5) are always
+  reported.
+- **Rationale:** the steps of a job run on the same agent machine, as the same user, in the
+  same workspace. The agent can change the files and the Git configuration that the later
+  step uses (hooks, `core.hooksPath`, `core.fsmonitor`, the remote URL) before that step runs
+  with the credential, and it can print logging commands that change later steps
+  (`##vso[task.prependpath]`, `##vso[task.setvariable]`); processes it starts may outlive its
+  step [INFERENCE]. Giving the credential only to the later step therefore does not isolate
+  it from the agent.
+- **Key:** `<sink kind>:<agent>`, as YML010. **Position:** the start of the agent's command
+  name. **Detail:** step S, step T and T's credential form.
+- **Remediation:** run the agent in a job of its own without credentials
+  (`persistCredentials: false`, no token, no `AzureCLI`), publish its output as an artifact,
+  and use the credential in a later job that validates that output as untrusted input;
+  restrict the agent step's logging commands (`target: commands: restricted`,
+  `settableVariables: none`).
 
 ### 7.4 Backlog (not v1; each needs its own fixtures before it is written)
 

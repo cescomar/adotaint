@@ -92,6 +92,20 @@
           "column": 3
         }
       ]
+    },
+    "YML011": {
+      "status": "Partial",
+      "reasons": [
+        "DynamicStructure"
+      ],
+      "gaps": [
+        {
+          "reason": "DynamicStructure",
+          "file": "p.yml",
+          "line": 11,
+          "column": 3
+        }
+      ]
     }
   },
   "findings": [

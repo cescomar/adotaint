@@ -31,6 +31,10 @@
     "YML010": {
       "status": "Evaluated",
       "reasons": []
+    },
+    "YML011": {
+      "status": "Evaluated",
+      "reasons": []
     }
   },
   "findings": [

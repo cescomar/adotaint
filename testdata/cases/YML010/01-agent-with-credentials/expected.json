@@ -1,5 +1,5 @@
 {
-  "description": "Headless agents can use a mapped job token, credentials persisted in the same job or an Azure CLI sign-in. Runs include flags and subcommands, stdin redirection and pipes through package launchers, positional Gemini prompts, the Cursor alias after launchers, shell keywords or PowerShell assignments, and commands continued across lines; a /dev/null redirect does not negate an explicit prompt or a later input redirect.",
+  "description": "Headless agents can use a mapped job token, credentials persisted in the same job or an Azure CLI sign-in. Runs include flags and subcommands, stdin redirection and pipes through package launchers, positional Gemini prompts, the Cursor alias after launchers, shell keywords or PowerShell assignments, and commands continued across lines; a /dev/null redirect does not negate an explicit prompt or a later input redirect. A $(macro) in a command line does not end it, and a quoted command word, with or without a path, is still the command.",
   "entryPoints": [
     {
       "path": "azure-pipelines.yml",
@@ -25,6 +25,10 @@
       "reasons": []
     },
     "YML010": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML011": {
       "status": "Evaluated",
       "reasons": []
     }
@@ -384,6 +388,66 @@
       "file": "azure-pipelines.yml",
       "line": 63,
       "column": 9,
+      "structuralPath": "jobs[deploy].steps[task#0]",
+      "key": "InlineScript:claude",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML010",
+      "severity": "High",
+      "file": "azure-pipelines.yml",
+      "line": 65,
+      "column": 9,
+      "structuralPath": "jobs[deploy].steps[task#0]",
+      "key": "InlineScript:aider",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML010",
+      "severity": "High",
+      "file": "azure-pipelines.yml",
+      "line": 69,
+      "column": 9,
+      "structuralPath": "jobs[deploy].steps[task#0]",
+      "key": "InlineScript:claude",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML010",
+      "severity": "High",
+      "file": "azure-pipelines.yml",
+      "line": 70,
+      "column": 10,
+      "structuralPath": "jobs[deploy].steps[task#0]",
+      "key": "InlineScript:claude",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML010",
+      "severity": "High",
+      "file": "azure-pipelines.yml",
+      "line": 71,
+      "column": 15,
+      "structuralPath": "jobs[deploy].steps[task#0]",
+      "key": "InlineScript:claude",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML010",
+      "severity": "High",
+      "file": "azure-pipelines.yml",
+      "line": 72,
+      "column": 27,
       "structuralPath": "jobs[deploy].steps[task#0]",
       "key": "InlineScript:claude",
       "entryPoints": [

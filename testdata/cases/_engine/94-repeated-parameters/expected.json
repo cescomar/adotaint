@@ -138,6 +138,26 @@
           "column": 3
         }
       ]
+    },
+    "YML011": {
+      "status": "Partial",
+      "reasons": [
+        "DuplicateKey"
+      ],
+      "gaps": [
+        {
+          "reason": "DuplicateKey",
+          "file": "expression.yml",
+          "line": 8,
+          "column": 3
+        },
+        {
+          "reason": "DuplicateKey",
+          "file": "superseded.yml",
+          "line": 4,
+          "column": 3
+        }
+      ]
     }
   },
   "findings": [

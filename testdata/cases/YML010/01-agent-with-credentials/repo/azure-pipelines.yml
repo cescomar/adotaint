@@ -62,3 +62,11 @@ jobs:
       inlineScript: |
         claude \
           --print "Check the resource group"
+        aider --no-auto-commits \
+          --model $(aiderModel) \
+          "$file" \
+          --message "Write tests"
+        claude --model $(m) -p x
+        "claude" --print x
+        "/opt/claude" --print x
+        "$HOME/.local/bin/claude" --print x

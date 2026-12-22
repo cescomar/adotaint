@@ -135,8 +135,13 @@ func stdinCode(interpreter, rest string) bool {
 	return !noexec
 }
 
+// shellMacro matches an Azure Pipelines macro $(name) at the start of the text. The agent
+// replaces it before the shell runs, so the macro is part of a word and its ) is not a
+// separator; a command substitution ($(cmd arg)) does not match and keeps its separator.
+var shellMacro = regexp.MustCompile(`^\$\([A-Za-z0-9_.-]+\)`)
+
 // shellWords splits the rest of a command line into words, quotes removed, up to the first
-// unquoted separator (; & | ) #).
+// unquoted separator (; & | ) #) outside a macro.
 func shellWords(rest string) []string {
 	var words []string
 	var w strings.Builder
@@ -149,7 +154,12 @@ func shellWords(rest string) []string {
 		}
 	}
 	for i := 0; i < len(rest); i++ {
-		switch c := rest[i]; {
+		c := rest[i]
+		macro := ""
+		if c == '$' && quote == 0 {
+			macro = shellMacro.FindString(rest[i:])
+		}
+		switch {
 		case quote == '"' && c == '\\' && i+1 < len(rest):
 			i++
 			w.WriteByte(rest[i])
@@ -161,6 +171,10 @@ func shellWords(rest string) []string {
 			quote, in = c, true
 		case c == ' ' || c == '\t':
 			flush()
+		case macro != "":
+			w.WriteString(macro)
+			i += len(macro) - 1
+			in = true
 		case strings.IndexByte(";&|)#", c) >= 0:
 			flush()
 			return words

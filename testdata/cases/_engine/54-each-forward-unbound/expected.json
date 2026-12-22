@@ -53,6 +53,20 @@
           "column": 9
         }
       ]
+    },
+    "YML011": {
+      "status": "Partial",
+      "reasons": [
+        "DynamicValue"
+      ],
+      "gaps": [
+        {
+          "reason": "DynamicValue",
+          "file": "templates/inner.yml",
+          "line": 7,
+          "column": 9
+        }
+      ]
     }
   },
   "findings": []

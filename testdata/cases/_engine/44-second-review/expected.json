@@ -178,6 +178,12 @@
         "DuplicateKey"
       ],
       "status": "Partial"
+    },
+    "YML011": {
+      "reasons": [
+        "DuplicateKey"
+      ],
+      "status": "Partial"
     }
   }
 }

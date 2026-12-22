@@ -1,0 +1,57 @@
+{
+  "description": "The env: value of the step after the agent comes from a template parameter expression: the rule cannot tell whether the token reaches it, so it reports a DynamicValue gap at that step and no finding. An undecidable env: that no later step follows (the single-step job) is a gap for YML010 only: it cannot change what YML011 reports.",
+  "entryPoints": [
+    {
+      "path": "azure-pipelines.yml",
+      "status": "Evaluated",
+      "reasons": []
+    }
+  ],
+  "rules": {
+    "YML001": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML002": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML008": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML009": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML010": {
+      "status": "Partial",
+      "reasons": [
+        "DynamicValue"
+      ],
+      "gaps": [
+        {
+          "reason": "DynamicValue",
+          "file": "templates/review.yml",
+          "line": 15,
+          "column": 5
+        }
+      ]
+    },
+    "YML011": {
+      "status": "Partial",
+      "reasons": [
+        "DynamicValue"
+      ],
+      "gaps": [
+        {
+          "reason": "DynamicValue",
+          "file": "templates/review.yml",
+          "line": 10,
+          "column": 5
+        }
+      ]
+    }
+  },
+  "findings": []
+}

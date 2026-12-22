@@ -165,6 +165,32 @@
           "column": 7
         }
       ]
+    },
+    "YML011": {
+      "status": "Partial",
+      "reasons": [
+        "DynamicStructure"
+      ],
+      "gaps": [
+        {
+          "reason": "DynamicStructure",
+          "file": "templates/outer.yml",
+          "line": 8,
+          "column": 5
+        },
+        {
+          "reason": "DynamicStructure",
+          "file": "templates/outer.yml",
+          "line": 15,
+          "column": 9
+        },
+        {
+          "reason": "DynamicStructure",
+          "file": "templates/outer.yml",
+          "line": 19,
+          "column": 7
+        }
+      ]
     }
   },
   "findings": []

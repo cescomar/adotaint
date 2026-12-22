@@ -1,0 +1,35 @@
+parameters:
+- name: publish
+  type: boolean
+  default: false
+
+trigger: none
+
+jobs:
+- job: review
+  steps:
+  - bash: claude -p "Review the changes" > review.json
+  - bash: git push origin HEAD:refs/heads/review
+    env:
+      SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+- job: deploy
+  steps:
+  - bash: codex exec "Update the deployment templates"
+  - task: AzureCLI@2
+    inputs:
+      azureSubscription: production
+      scriptType: bash
+      scriptLocation: inlineScript
+      inlineScript: az deployment group create --template-file main.bicep
+- job: fix
+  steps:
+  - bash: copilot -p "Fix the failing tests"
+  - checkout: self
+    persistCredentials: true
+- job: notes
+  steps:
+  - bash: gemini -p "Write the release notes"
+  - ${{ if eq(parameters.publish, true) }}:
+    - bash: git push origin HEAD
+      env:
+        SYSTEM_ACCESSTOKEN: $(System.AccessToken)

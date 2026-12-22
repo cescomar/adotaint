@@ -6,7 +6,8 @@
     "YML002": { "status": "Partial", "reasons": [ "PathOutsideRoot" ] },
     "YML008": { "status": "Partial", "reasons": [ "PathOutsideRoot" ] },
     "YML009": { "status": "Partial", "reasons": [ "PathOutsideRoot" ] },
-    "YML010": { "status": "Partial", "reasons": [ "PathOutsideRoot" ] }
+    "YML010": { "status": "Partial", "reasons": [ "PathOutsideRoot" ] },
+    "YML011": { "status": "Partial", "reasons": [ "PathOutsideRoot" ] }
   },
   "findings": [
     {

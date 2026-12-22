@@ -40,6 +40,8 @@ jobs:
       sudo -u agent -p x
       sudo --user agent -p x
       timeout --signal 10 agent -p x
+      echo "use claude" -p x
+      git log --author "claude" -p
     env:
       SYSTEM_ACCESSTOKEN: $(System.AccessToken)
   - bash: "copilot < /dev/null\r\nexit 0"

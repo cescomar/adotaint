@@ -150,6 +150,26 @@
           "column": 3
         }
       ]
+    },
+    "YML011": {
+      "status": "Partial",
+      "reasons": [
+        "DynamicStructure"
+      ],
+      "gaps": [
+        {
+          "reason": "DynamicStructure",
+          "file": "expression.yml",
+          "line": 8,
+          "column": 3
+        },
+        {
+          "reason": "DynamicStructure",
+          "file": "written.yml",
+          "line": 4,
+          "column": 3
+        }
+      ]
     }
   },
   "findings": [

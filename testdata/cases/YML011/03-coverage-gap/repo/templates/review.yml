@@ -1,0 +1,17 @@
+parameters:
+- name: token
+  type: string
+  default: ''
+
+jobs:
+- job: review
+  steps:
+  - bash: claude -p "Review the changes"
+  - bash: git push origin HEAD
+    env:
+      SYSTEM_ACCESSTOKEN: ${{ parameters.token }}
+- job: alone
+  steps:
+  - bash: claude -p "Review the changes"
+    env:
+      SYSTEM_ACCESSTOKEN: ${{ parameters.token }}

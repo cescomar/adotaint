@@ -7,7 +7,8 @@
     "YML002": { "status": "Partial", "reasons": [ "DuplicateKey" ] },
     "YML008": { "status": "Partial", "reasons": [ "DuplicateKey" ] },
     "YML009": { "status": "Partial", "reasons": [ "DuplicateKey" ] },
-    "YML010": { "status": "Partial", "reasons": [ "DuplicateKey" ] }
+    "YML010": { "status": "Partial", "reasons": [ "DuplicateKey" ] },
+    "YML011": { "status": "Partial", "reasons": [ "DuplicateKey" ] }
   },
   "findings": [
     {

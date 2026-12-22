@@ -37,6 +37,20 @@
           "column": 3
         }
       ]
+    },
+    "YML011": {
+      "status": "Partial",
+      "reasons": [
+        "DynamicValue"
+      ],
+      "gaps": [
+        {
+          "reason": "DynamicValue",
+          "file": "azure-pipelines.yml",
+          "line": 12,
+          "column": 3
+        }
+      ]
     }
   },
   "findings": [

@@ -85,6 +85,21 @@
             "column": 11
           }
         ]
+      },
+      {
+        "id": "YML011",
+        "status": "Partial",
+        "reasons": [
+          "PropagationDepth"
+        ],
+        "gaps": [
+          {
+            "reason": "PropagationDepth",
+            "file": "templates/l19.yml",
+            "line": 7,
+            "column": 11
+          }
+        ]
       }
     ],
     "findings": [

@@ -1,0 +1,98 @@
+{
+  "description": "An agent step with no credential of its own shares its job with a later step that has one: the job token mapped into a later push step, a later AzureCLI task, a later checkout that persists the token, and a later step inside a conditional block.",
+  "entryPoints": [
+    {
+      "path": "azure-pipelines.yml",
+      "status": "Evaluated",
+      "reasons": []
+    }
+  ],
+  "rules": {
+    "YML001": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML002": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML008": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML009": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML010": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML011": {
+      "status": "Evaluated",
+      "reasons": []
+    }
+  },
+  "findings": [
+    {
+      "ruleId": "YML011",
+      "severity": "Medium",
+      "file": "azure-pipelines.yml",
+      "line": 11,
+      "column": 11,
+      "structuralPath": "jobs[review].steps[bash#0]",
+      "key": "InlineScript:claude",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML011",
+      "severity": "Medium",
+      "file": "azure-pipelines.yml",
+      "line": 17,
+      "column": 11,
+      "structuralPath": "jobs[deploy].steps[bash#0]",
+      "key": "InlineScript:codex",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML011",
+      "severity": "Medium",
+      "file": "azure-pipelines.yml",
+      "line": 26,
+      "column": 11,
+      "structuralPath": "jobs[fix].steps[bash#0]",
+      "key": "InlineScript:copilot",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML002",
+      "severity": "Medium",
+      "file": "azure-pipelines.yml",
+      "line": 28,
+      "column": 5,
+      "structuralPath": "jobs[fix].steps[checkout#0]",
+      "key": "checkout:self",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML011",
+      "severity": "Medium",
+      "file": "azure-pipelines.yml",
+      "line": 31,
+      "column": 11,
+      "structuralPath": "jobs[notes].steps[bash#0]",
+      "key": "InlineScript:gemini",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    }
+  ]
+}

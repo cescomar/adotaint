@@ -6,7 +6,8 @@
     "YML002": { "status": "Partial", "reasons": [ "DynamicValue" ], "gaps": [ { "reason": "DynamicValue", "file": "azure-pipelines.yml", "line": 8, "column": 23 } ] },
     "YML008": { "status": "Evaluated", "reasons": [] },
     "YML009": { "status": "Evaluated", "reasons": [] },
-    "YML010": { "status": "Evaluated", "reasons": [] }
+    "YML010": { "status": "Evaluated", "reasons": [] },
+    "YML011": { "status": "Evaluated", "reasons": [] }
   },
   "findings": []
 }

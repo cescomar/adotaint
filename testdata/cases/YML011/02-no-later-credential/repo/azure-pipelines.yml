@@ -1,0 +1,36 @@
+trigger: none
+
+jobs:
+- job: earlier
+  steps:
+  - bash: git fetch --prune origin
+    env:
+      SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+  - bash: claude -p "Review the changes" > review.json
+- job: isolated
+  steps:
+  - bash: codex exec "Update the deployment templates"
+  - publish: review.json
+    artifact: review
+- job: publish
+  dependsOn: isolated
+  steps:
+  - download: current
+    artifact: review
+  - bash: git push origin HEAD
+    env:
+      SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+- job: credentialed
+  steps:
+  - bash: copilot -p "Fix the failing tests"
+    env:
+      SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+  - bash: git push origin HEAD
+    env:
+      SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+- job: interactive
+  steps:
+  - bash: claude --version
+  - bash: git push origin HEAD
+    env:
+      SYSTEM_ACCESSTOKEN: $(System.AccessToken)

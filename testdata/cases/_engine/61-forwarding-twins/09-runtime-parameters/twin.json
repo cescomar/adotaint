@@ -60,6 +60,21 @@
             "column": 11
           }
         ]
+      },
+      {
+        "id": "YML011",
+        "status": "Partial",
+        "reasons": [
+          "DynamicValue"
+        ],
+        "gaps": [
+          {
+            "reason": "DynamicValue",
+            "file": "templates/use.yml",
+            "line": 20,
+            "column": 11
+          }
+        ]
       }
     ],
     "findings": [

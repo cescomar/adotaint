@@ -12,7 +12,8 @@
     "YML002": { "status": "Evaluated", "reasons": [] },
     "YML008": { "status": "Evaluated", "reasons": [] },
     "YML009": { "status": "Partial", "reasons": [ "PropagationDepth" ] },
-    "YML010": { "status": "Evaluated", "reasons": [] }
+    "YML010": { "status": "Evaluated", "reasons": [] },
+    "YML011": { "status": "Evaluated", "reasons": [] }
   },
   "findings": [
     {

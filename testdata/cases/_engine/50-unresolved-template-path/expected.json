@@ -10,7 +10,8 @@
     "YML002": { "status": "Partial", "reasons": [ "UnresolvedTemplatePath" ] },
     "YML008": { "status": "Partial", "reasons": [ "UnresolvedTemplatePath" ] },
     "YML009": { "status": "Partial", "reasons": [ "UnresolvedTemplatePath" ] },
-    "YML010": { "status": "Partial", "reasons": [ "UnresolvedTemplatePath" ] }
+    "YML010": { "status": "Partial", "reasons": [ "UnresolvedTemplatePath" ] },
+    "YML011": { "status": "Partial", "reasons": [ "UnresolvedTemplatePath" ] }
   },
   "findings": []
 }

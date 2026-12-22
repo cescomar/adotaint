@@ -7,7 +7,8 @@
     "YML002": { "status": "Evaluated", "reasons": [] },
     "YML008": { "status": "Partial", "reasons": [ "UnknownTaskVersion" ] },
     "YML009": { "status": "Partial", "reasons": [ "UnknownTaskVersion" ] },
-    "YML010": { "status": "Partial", "reasons": [ "UnknownTaskVersion" ] }
+    "YML010": { "status": "Partial", "reasons": [ "UnknownTaskVersion" ] },
+    "YML011": { "status": "Partial", "reasons": [ "UnknownTaskVersion" ] }
   },
   "findings": []
 }

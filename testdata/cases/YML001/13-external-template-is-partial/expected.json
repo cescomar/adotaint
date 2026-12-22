@@ -7,7 +7,8 @@
     "YML002": { "status": "Partial", "reasons": [ "ExternalTemplate" ] },
     "YML008": { "status": "Partial", "reasons": [ "ExternalTemplate" ] },
     "YML009": { "status": "Partial", "reasons": [ "ExternalTemplate" ] },
-    "YML010": { "status": "Partial", "reasons": [ "ExternalTemplate" ] }
+    "YML010": { "status": "Partial", "reasons": [ "ExternalTemplate" ] },
+    "YML011": { "status": "Partial", "reasons": [ "ExternalTemplate" ] }
   },
   "findings": [
     {

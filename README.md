@@ -14,6 +14,7 @@ conditional branch, and reports:
 | [YML008](docs/rules.md#yml008) | Medium | A script downloaded and piped into an interpreter (`curl … \| bash`, `iwr … \| iex`) with no verification |
 | [YML009](docs/rules.md#yml009) | Medium | `$(System.AccessToken)` written into script text instead of mapped through `env:` |
 | [YML010](docs/rules.md#yml010) | High | An AI agent CLI (`claude -p`, `codex exec`, `copilot -p`, `gemini -p`, `agent -p`, `grok -p`, `aider -m`, `opencode run`) run without a terminal where it can use the job token (mapped through `env:` or persisted by the checkout) or an Azure service connection: whoever writes the text it reads can steer it |
+| [YML011](docs/rules.md#yml011) | Medium | The same agent CLI run without a credential of its own, but in a job where a later step uses one (token in its `env:`, a checkout with `persistCredentials: true`, an Azure service connection): same machine, same user, same workspace |
 
 What it cannot analyze (a template in another repository, a dynamic structure, an unknown task
 version) is reported as a coverage gap, never as clean. No network access, no execution, and

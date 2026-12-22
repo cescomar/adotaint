@@ -1,5 +1,5 @@
 {
-  "description": "An agent with only its own API key cannot use credentials persisted in another job. Even with the job token mapped, installs, management commands, unrelated arguments (including Docker's --name agent and launcher option values), uppercase -P, Gemini option values, quoted redirects, /dev/null input (including with flags or CRLF) and a logical OR before Copilot are not headless agent runs.",
+  "description": "An agent with only its own API key cannot use credentials persisted in another job. Even with the job token mapped, installs, management commands, unrelated arguments (including Docker's --name agent and launcher option values), uppercase -P, Gemini option values, quoted redirects, /dev/null input (including with flags or CRLF), a logical OR before Copilot and a quoted word that is an argument, not the command, are not headless agent runs. The first agent run of the review job, with no credential of its own, shares the job with a later step that maps the token: YML011, not YML010.",
   "entryPoints": [
     {
       "path": "azure-pipelines.yml",
@@ -27,6 +27,10 @@
     "YML010": {
       "status": "Evaluated",
       "reasons": []
+    },
+    "YML011": {
+      "status": "Evaluated",
+      "reasons": []
     }
   },
   "findings": [
@@ -38,6 +42,18 @@
       "column": 5,
       "structuralPath": "jobs[publish].steps[checkout#0]",
       "key": "checkout:self",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML011",
+      "severity": "Medium",
+      "file": "azure-pipelines.yml",
+      "line": 10,
+      "column": 11,
+      "structuralPath": "jobs[review].steps[bash#0]",
+      "key": "InlineScript:claude",
       "entryPoints": [
         "azure-pipelines.yml"
       ]

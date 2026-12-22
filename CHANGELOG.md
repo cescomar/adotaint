@@ -5,6 +5,30 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+YML011 is enabled by default and can add Medium findings, so a gate using `--fail-on Medium`
+may now exit 1; baseline existing findings or disable YML011 in the config. YML010 also
+reports command lines it used to miss (macros and quoted command words), which can add High
+findings.
+
+### Added
+
+- YML011 (Medium): an inline script runs an AI agent CLI without a terminal and without a
+  credential of its own, while a later step of the same job uses one (`$(System.AccessToken)`
+  in its `env:`, a `checkout` with `persistCredentials: true`, or an `AzureCLI` or
+  `AzurePowerShell` task). The steps of a job share the machine, the user and the workspace,
+  so giving the credential only to the later step does not isolate it from the agent.
+
+### Fixed
+
+- YML010 reads a whole command line when it contains an Azure Pipelines macro: the agent
+  replaces `$(name)` before the shell runs, so the macro's `)` no longer ends the scan
+  (`aider --model $(m) --message "…"` is now a finding).
+- YML010 recognizes a quoted command word: `"claude" --print x`,
+  `"/opt/claude" --print x` and `"$HOME/.local/bin/claude" --print x` are now findings.
+- YML008 reads an Azure Pipelines `$(macro)` as one word too, so the interpreter's options
+  after it are still read: `curl … | bash -o $(opt) -c …` (a `bash -c` that does not read
+  the download from standard input) is no longer reported.
+
 ## [0.10.0] - 2026-12-21
 
 YML010 is enabled by default and can add High findings, so a gate using the default

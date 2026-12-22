@@ -91,7 +91,10 @@ func agentPosition(before string) bool {
 	for rest != "" {
 		prefix := agentPrefix.FindString(rest)
 		if prefix == "" {
-			return !strings.ContainsAny(rest, " \t") && (strings.HasSuffix(rest, "/") || strings.HasSuffix(rest, `\`))
+			// The command word can be quoted; the path rule applies to it unquoted.
+			word := strings.TrimLeft(rest, `"'`)
+			return !strings.ContainsAny(word, " \t") &&
+				(word == "" || strings.HasSuffix(word, "/") || strings.HasSuffix(word, `\`))
 		}
 		rest = rest[len(prefix):]
 		var operand *regexp.Regexp
@@ -120,6 +123,32 @@ func agentPosition(before string) bool {
 		}
 	}
 	return true
+}
+
+// wordEnds reports whether a word ends before text: nothing follows it on the command line,
+// or a character that cannot continue the word.
+func wordEnds(text string) bool {
+	return text == "" || strings.IndexByte(" \t\r\n;&|()#<>", text[0]) >= 0
+}
+
+// quoteAt returns the quote character still open at the end of text, or 0.
+func quoteAt(text string) byte {
+	quote := byte(0)
+	for i := 0; i < len(text); i++ {
+		switch c := text[i]; {
+		case quote == '"' && c == '\\' && i+1 < len(text):
+			i++
+		case quote != 0:
+			if c == quote {
+				quote = 0
+			}
+		case c == '"' || c == '\'':
+			quote = c
+		case c == '\\' && i+1 < len(text):
+			i++
+		}
+	}
+	return quote
 }
 
 // A redirect overrides a pipe. Only a literal /dev/null target supplies no prompt.
@@ -157,16 +186,24 @@ func geminiValueFlag(word string) bool {
 // needs command position. After joining escaped lines, Copilot and Gemini accept stdin
 // from an unquoted redirect or a pipe, including a pipe on the previous line or through
 // a package launcher. Gemini also accepts a quoted prompt with spaces, not an option's
-// value. Flags and subcommands are case-sensitive.
+// value. Quotes are removed only around the command word itself: the quote opens it, in
+// command position, and closes at its end, so a quoted argument is not a command.
+// Flags and subcommands are case-sensitive.
 func agentRun(name, text string, start, end int) string {
 	if start > 0 && strings.IndexByte("-.", text[start-1]) >= 0 || end < len(text) && strings.IndexByte("-.", text[end]) >= 0 {
 		return ""
 	}
-	if name == "agent" && !agentPosition(text[strings.LastIndexByte(text[:start], '\n')+1:start]) {
+	before := text[strings.LastIndexByte(text[:start], '\n')+1 : start]
+	command := agentPosition(before)
+	if name == "agent" && !command {
 		return ""
 	}
 	cli := agentCLIs[name]
-	line, _, _ := strings.Cut(text[end:], "\n")
+	rest := text[end:]
+	if q := quoteAt(before); q != 0 && command && strings.HasPrefix(rest, string(q)) && wordEnds(rest[1:]) {
+		rest = rest[1:] // the closing quote of the quoted command word
+	}
+	line, _, _ := strings.Cut(rest, "\n")
 	if cli.stdin && agentStdin(text[:start], line) {
 		return cli.name
 	}
@@ -193,6 +230,55 @@ type agentHit struct {
 	ref  yamlx.Ref
 }
 
+// agentRuns returns every headless agent run in a step's scripts, and the reason codes of
+// the sinks and bound texts that cannot be read. YML010 and YML011 share this detection.
+func agentRuns(ctx *model.Context, step *model.Step) (hits []agentHit, gaps []model.Gap) {
+	sinks, unknowns := stepSinks(step)
+	gaps = gapsAt(step.File, step.Node, unknowns...)
+	for _, sk := range sinks {
+		if sk.argv || sk.kind != SinkInlineScript {
+			continue
+		}
+		texts, u := sinkTexts(ctx, step, sk)
+		gaps = append(gaps, gapsAt(sk.file, sk.node, u...)...)
+		for _, t := range texts {
+			text, _ := yamlx.Scalar(t.node)
+			matches := agentCommand.FindAllStringSubmatchIndex(text, -1)
+			if len(matches) == 0 {
+				continue
+			}
+			refs := t.file.Find(t.node, agentCommand)
+			text = agentContinuations[shellOf(step)].Replace(text)
+			for i, m := range matches {
+				name := strings.ToLower(text[m[2]:m[3]])
+				if agent := agentRun(name, text, m[0], m[1]); agent != "" {
+					hits = append(hits, agentHit{agent, sk, t, refs[i]})
+				}
+			}
+		}
+	}
+	return hits, gaps
+}
+
+// persistsToken reads a checkout step's persistCredentials: the step's path when it leaves
+// the job's OAuth token in the Git configuration for the steps after it, and the gaps of
+// the values that cannot be read.
+func persistsToken(step *model.Step) (path string, gaps []model.Gap) {
+	if !ChecksOut(step) {
+		return "", nil
+	}
+	for _, e := range step.All("persistCredentials") {
+		switch persist, unknown := PersistValue(e.Value); {
+		case persist:
+			path = step.Path
+		case unknown != "":
+			file, _ := step.At(e)
+			gaps = append(gaps, model.GapAt(file, e.Value, unknown))
+		}
+	}
+	return path, gaps
+}
+
 func testYML010(run *model.Run, _ map[string]any) Output {
 	token := sources{names: map[string]string{"system.accesstoken": "System.AccessToken"}}
 	var out Output
@@ -200,31 +286,8 @@ func testYML010(run *model.Run, _ map[string]any) Output {
 		persisted := map[*model.Job]string{}      // path of an earlier checkout that persists the token
 		undecided := map[*model.Job][]model.Gap{} // persistCredentials values that cannot be read
 		for _, step := range ctx.Steps {
-			sinks, unknowns := stepSinks(step)
-			out.Unknowns = append(out.Unknowns, gapsAt(step.File, step.Node, unknowns...)...)
-			var hits []agentHit
-			for _, sk := range sinks {
-				if sk.argv || sk.kind != SinkInlineScript {
-					continue
-				}
-				texts, u := sinkTexts(ctx, step, sk)
-				out.Unknowns = append(out.Unknowns, gapsAt(sk.file, sk.node, u...)...)
-				for _, t := range texts {
-					text, _ := yamlx.Scalar(t.node)
-					matches := agentCommand.FindAllStringSubmatchIndex(text, -1)
-					if len(matches) == 0 {
-						continue
-					}
-					refs := t.file.Find(t.node, agentCommand)
-					text = agentContinuations[shellOf(step)].Replace(text)
-					for i, m := range matches {
-						name := strings.ToLower(text[m[2]:m[3]])
-						if agent := agentRun(name, text, m[0], m[1]); agent != "" {
-							hits = append(hits, agentHit{agent, sk, t, refs[i]})
-						}
-					}
-				}
-			}
+			hits, gaps := agentRuns(ctx, step)
+			out.Unknowns = append(out.Unknowns, gaps...)
 			if len(hits) > 0 {
 				creds, unknowns := credentials(ctx, step, token, persisted[step.Job])
 				// Gaps only matter when nothing is known to be in reach: a finding already stands.
@@ -238,18 +301,12 @@ func testYML010(run *model.Run, _ map[string]any) Output {
 					}
 				}
 			}
-			if !ChecksOut(step) || persisted[step.Job] != "" {
+			if persisted[step.Job] != "" {
 				continue
 			}
-			for _, e := range step.All("persistCredentials") {
-				switch persist, unknown := PersistValue(e.Value); {
-				case persist:
-					persisted[step.Job] = step.Path
-				case unknown != "":
-					file, _ := step.At(e)
-					undecided[step.Job] = append(undecided[step.Job], model.GapAt(file, e.Value, unknown))
-				}
-			}
+			path, gaps := persistsToken(step)
+			persisted[step.Job] = path
+			undecided[step.Job] = append(undecided[step.Job], gaps...)
 		}
 	}
 	return out
@@ -301,17 +358,15 @@ func credentials(ctx *model.Context, step *model.Step, token sources, persistedB
 	return creds, unknowns
 }
 
-func yml010Finding(entry string, step *model.Step, h agentHit, creds []string) Finding {
+// agentFinding locates a finding at an agent run and notes the conditional block the step
+// or its sink is in. YML010 and YML011 add the detail.
+func agentFinding(entry string, step *model.Step, h agentHit) Finding {
 	f := Finding{
 		EntryPoints:    []string{entry},
 		Location:       Location{File: h.t.file.Path, Line: h.ref.Line, Column: h.ref.Column},
 		SourceOffset:   h.ref.Offset,
 		StructuralPath: h.t.path,
 		Key:            h.sk.kind + ":" + h.name,
-		Detail:         fmt.Sprintf("Step %s runs the AI agent %s non-interactively with %s.", step.Path, h.name, strings.Join(creds, " and ")),
-	}
-	if h.t.path != step.Path {
-		f.Detail = fmt.Sprintf("A template parameter passed into step %s (%s) runs the AI agent %s non-interactively with %s.", step.Path, step.File.Path, h.name, strings.Join(creds, " and "))
 	}
 	c := step.Conditional
 	if h.sk.cond != nil {
@@ -319,7 +374,18 @@ func yml010Finding(entry string, step *model.Step, h agentHit, creds []string) F
 	}
 	if c != nil {
 		f.Conditional = &Position{File: c.File, Line: c.Line}
-		f.Detail += fmt.Sprintf(" The step is inside a conditional block at %s:%d.", c.File, c.Line)
+	}
+	return f
+}
+
+func yml010Finding(entry string, step *model.Step, h agentHit, creds []string) Finding {
+	f := agentFinding(entry, step, h)
+	f.Detail = fmt.Sprintf("Step %s runs the AI agent %s non-interactively with %s.", step.Path, h.name, strings.Join(creds, " and "))
+	if h.t.path != step.Path {
+		f.Detail = fmt.Sprintf("A template parameter passed into step %s (%s) runs the AI agent %s non-interactively with %s.", step.Path, step.File.Path, h.name, strings.Join(creds, " and "))
+	}
+	if f.Conditional != nil {
+		f.Detail += fmt.Sprintf(" The step is inside a conditional block at %s:%d.", f.Conditional.File, f.Conditional.Line)
 	}
 	return f
 }

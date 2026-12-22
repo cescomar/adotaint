@@ -1,0 +1,6 @@
+trigger: none
+
+jobs:
+- template: templates/review.yml
+  parameters:
+    token: $(System.AccessToken)

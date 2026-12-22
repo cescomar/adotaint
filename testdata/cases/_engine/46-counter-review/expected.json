@@ -127,6 +127,13 @@
         "DynamicValue"
       ],
       "status": "Partial"
+    },
+    "YML011": {
+      "reasons": [
+        "DynamicStructure",
+        "DynamicValue"
+      ],
+      "status": "Partial"
     }
   }
 }
