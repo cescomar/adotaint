@@ -320,5 +320,30 @@ gained.
 YML003 reported 407 findings in 13 repositories, one per occurrence: 146 are in azure-cli.
 152 reach an entry file with a top-level key such as `trigger`, `pr`, `schedules`,
 `resources`, `extends`, `pool` or `name`. The other 255 are only in entry files without one,
-mostly templates scanned on their own, where the caller chooses the text. The findings were
-not adjudicated by hand, so this measures volume, not precision.
+mostly templates scanned on their own, where the caller chooses the text. This measures
+volume, not precision; the next section has both.
+
+## YML003 (0.13.0)
+
+All 80 repositories at the same pinned commits, YAML-only clones, discovery mode.
+
+**Precision.** The 587 findings of v0.12.0 (one per use, 243 parameters) were classified by
+following every caller in the repository, then again by a second reviewer that did not see
+the first verdicts. Both reviews were AI-assisted. They agreed on 86% of the parameters, and
+never disagreed between "chosen" and "fixed"; the rest was settled by reading the files.
+
+| Who chooses the text | Uses | Share |
+|---|---|---|
+| Whoever queues the pipeline | 214 | 36% |
+| Nobody: every caller in the repository passes fixed text | 230 | 39% |
+| Unknown: a template without callers in the repository | 102 | 17% |
+| Not decidable | 41 | 7% |
+
+The fixed ones come from templates that discovery scans on their own because adotaint cannot
+follow a caller. Naming the real pipelines as entry points avoids them.
+
+**Volume.** v0.13.0 scans the stages, jobs and steps passed to templates that are not read
+(8 more uses) and reports one finding per parameter and file: the 595 uses are 274 findings,
+none lost. The other rules gained 21 findings that v0.12.0 hid behind `ExternalTemplate`: 16
+YML001, 4 YML009 and 1 YML002, in roslyn and NuGet.Client. No finding was lost and no entry
+point changed status.

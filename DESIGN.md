@@ -96,7 +96,7 @@ from another repository.
 
 ## Verification
 
-- **Golden cases**: 138 input trees with `expected.json` (findings, statuses, reasons).
+- **Golden cases**: 139 input trees with `expected.json` (findings, statuses, reasons).
   YML001 and YML003 cover direct and forwarded values, conditional alternatives, safe
   remediations and cases the rules cannot decide. The report and
   facts produced for every case are validated against their JSON Schemas.
@@ -121,7 +121,10 @@ from another repository.
 - YML003 reports free-form string parameters spliced into scripts or arguments, including
   through templates. Exploitation takes permission to queue the pipeline, not just to push.
   In a template that discovery scans on its own the caller chooses the text; these were most
-  of the findings on real repositories ([bench/README.md](bench/README.md#yml003-0120)).
+  of the findings on real repositories, and in about four of ten uses every caller in the
+  repository passes fixed text ([bench/README.md](bench/README.md#yml003-0130)).
+- YML003 has one finding per parameter and file. A new use of a parameter whose finding is
+  already accepted in the baseline does not fail the gate, unless it is more severe.
 - A `$(name)` without a YAML definition is not by itself a finding or gap. It may come from
   the pipeline UI, a variable group or queue time. In known scopes the facts file exports
   `undefinedVariablesInCodeSinks` for adoscope's PIP009 to check which are settable.

@@ -20,19 +20,18 @@
       "file": "azure-pipelines.yml",
       "line": 8,
       "column": 22,
-      "structuralPath": "steps[task#0]",
-      "key": "Arguments:parameters.flag",
-      "entryPoints": [ "azure-pipelines.yml" ]
-    },
-    {
-      "ruleId": "YML003",
-      "severity": "Low",
-      "file": "azure-pipelines.yml",
-      "line": 12,
-      "column": 22,
-      "structuralPath": "steps[task#1]",
-      "key": "Arguments:parameters.flag",
-      "entryPoints": [ "azure-pipelines.yml" ]
+      "relatedLocations": [
+        {
+          "file": "azure-pipelines.yml",
+          "line": 12,
+          "column": 22
+        }
+      ],
+      "structuralPath": "parameters[flag]",
+      "key": "parameters.flag",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
     }
   ]
 }

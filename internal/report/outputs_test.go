@@ -136,6 +136,46 @@ func TestApplyBaselineProvesResolvedOnlyWhereItCouldBeSeen(t *testing.T) {
 	}
 }
 
+// v0.12.0 baselines have one YML003 finding per use: they must keep accepting the parameter,
+// at the worst severity they recorded, and prove it resolved only through every entry point.
+func TestApplyBaselineReadsYML003PerUse(t *testing.T) {
+	report := func(sev rules.Severity) Report {
+		r := sample()
+		r.Rules = append(r.Rules, RuleEntry{ID: "YML003", Severity: rules.Medium, Status: engine.StatusEvaluated})
+		raw := rules.Finding{EntryPoints: []string{"a.yml"}, Location: rules.Location{File: "t.yml", Line: 3, Column: 7}, StructuralPath: "parameters[msg]", Key: "parameters.msg", Severity: sev}
+		rule, _ := rules.Lookup("YML003")
+		r.Findings = engine.Complete(rule, rules.Medium, []rules.Finding{raw})
+		return r
+	}
+	base := NewBaseline(report(rules.Medium))
+	use := func(key, fp string, sev rules.Severity, entry string, suppressed bool) BaselineFinding {
+		return BaselineFinding{RuleID: "YML003", File: "t.yml", Key: key, Fingerprint: strings.Repeat(fp, 64), EntryPoints: []string{entry}, Severity: sev, Suppressed: suppressed}
+	}
+	medium, low := use("InlineScript:parameters.msg", "a", rules.Medium, "a.yml", false), use("Arguments:parameters.msg", "b", rules.Low, "b.yml", false)
+	for name, c := range map[string]struct {
+		findings []BaselineFinding
+		existing int
+	}{
+		"both uses":           {[]BaselineFinding{medium, low}, 1},
+		"other order":         {[]BaselineFinding{low, medium}, 1},
+		"only the weaker use": {[]BaselineFinding{low}, 0},
+		"suppressed":          {[]BaselineFinding{use(medium.Key, "a", rules.Medium, "a.yml", true)}, 0},
+		"other parameter":     {[]BaselineFinding{use("InlineScript:parameters.other", "a", rules.Medium, "b.yml", false)}, 0},
+	} {
+		base.Findings = c.findings
+		r := report(rules.Medium)
+		if s, err := ApplyBaseline(&r, base, nil, date("2027-01-01")); err != nil || s.Existing != c.existing || s.New != 1-c.existing || s.Resolved != 0 {
+			t.Errorf("%s: %+v %v", name, s, err)
+		}
+	}
+	base.Findings = []BaselineFinding{medium, low}
+	r := report(rules.Medium)
+	r.Findings = nil // b.yml, which reached the weaker use, was not scanned
+	if s, _ := ApplyBaseline(&r, base, nil, date("2027-01-01")); s.Resolved != 0 || s.Unverified != 1 {
+		t.Errorf("gone: %+v, want one unverified", s)
+	}
+}
+
 func TestReadBaselineRejectsWhatItCannotTrust(t *testing.T) {
 	for name, data := range map[string]string{
 		"not json":       `{`,
@@ -222,6 +262,32 @@ func TestWriteSARIF(t *testing.T) {
 		t.Errorf("suppression/baseline: %+v", res)
 	case !run.Invocations[0].ExecutionSuccessful, len(run.Invocations[0].Notifications) != 1, !strings.Contains(run.Invocations[0].Notifications[0].Message.Text, "b c.yml is Partial: ExternalTemplate"):
 		t.Errorf("invocation: %+v", run.Invocations)
+	}
+}
+
+func TestRelatedLocationsInOutputs(t *testing.T) {
+	r := sample()
+	f := &r.Findings[0]
+	for _, line := range []int{3, 5, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15} {
+		f.RelatedLocations = append(f.RelatedLocations, rules.Location{File: "t.yml", Line: line, Column: 9})
+	}
+	var sarif, console bytes.Buffer
+	if err := WriteSARIF(&sarif, r); err != nil {
+		t.Fatal(err)
+	}
+	var log sarifLog
+	if err := json.Unmarshal(sarif.Bytes(), &log); err != nil {
+		t.Fatal(err)
+	}
+	related := log.Runs[0].Results[0].RelatedLocations
+	if len(related) != 13 || related[1].PhysicalLocation.Region != (sarifRegion{StartLine: 5, StartColumn: 9}) || related[1].PhysicalLocation.ArtifactLocation.URI != "t.yml" {
+		t.Errorf("related locations: %+v", related)
+	}
+	if err := WriteConsole(&console, r, ConsoleOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if want := " Also at line(s) 5, 6, 7, 8, 9, 10, 11, 12, 13, 14 and 1 more."; !strings.Contains(console.String(), want) {
+		t.Errorf("missing %q in:\n%s", want, console.String())
 	}
 }
 

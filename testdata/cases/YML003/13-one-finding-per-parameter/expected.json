@@ -1,0 +1,89 @@
+{
+  "description": "One parameter used in several places of a file is one finding, at the first of its worst uses (line 8 is Low, argv without a shell); the others are related locations. A use in another file is another finding. conditional is null: not every use is in the block.",
+  "exitCode": 0,
+  "entryPoints": [
+    {
+      "path": "azure-pipelines.yml",
+      "status": "Evaluated",
+      "reasons": []
+    }
+  ],
+  "rules": {
+    "YML001": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML002": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML003": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML008": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML009": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML010": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML011": {
+      "status": "Evaluated",
+      "reasons": []
+    }
+  },
+  "findings": [
+    {
+      "ruleId": "YML003",
+      "severity": "Medium",
+      "file": "azure-pipelines.yml",
+      "line": 10,
+      "column": 28,
+      "relatedLocations": [
+        {
+          "file": "azure-pipelines.yml",
+          "line": 8,
+          "column": 22
+        },
+        {
+          "file": "azure-pipelines.yml",
+          "line": 12,
+          "column": 18
+        },
+        {
+          "file": "azure-pipelines.yml",
+          "line": 13,
+          "column": 14
+        },
+        {
+          "file": "azure-pipelines.yml",
+          "line": 13,
+          "column": 36
+        }
+      ],
+      "structuralPath": "parameters[ref]",
+      "key": "parameters.ref",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML003",
+      "severity": "Medium",
+      "file": "build.yml",
+      "line": 5,
+      "column": 20,
+      "structuralPath": "parameters[ref]",
+      "key": "parameters.ref",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    }
+  ]
+}

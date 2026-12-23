@@ -34,6 +34,7 @@ type goldenCase struct {
 		File           string          `json:"file"`
 		Line           int             `json:"line"`
 		Column         int             `json:"column"`
+		Related        []rules.Location `json:"relatedLocations"`
 		StructuralPath string          `json:"structuralPath"`
 		Key            string          `json:"key"`
 		Source         string          `json:"source"`

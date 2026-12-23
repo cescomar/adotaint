@@ -80,6 +80,7 @@ type sarifResult struct {
 	Level               string             `json:"level"`
 	Message             sarifText          `json:"message"`
 	Locations           []sarifLocation    `json:"locations"`
+	RelatedLocations    []sarifLocation    `json:"relatedLocations,omitempty"`
 	PartialFingerprints map[string]string  `json:"partialFingerprints"`
 	Properties          map[string]string  `json:"properties"`
 	Suppressions        []sarifSuppression `json:"suppressions,omitempty"`
@@ -171,15 +172,21 @@ func WriteSARIF(w io.Writer, r Report) error {
 		}
 	}
 	run := sarifRun{Tool: sarifTool{driver}, Invocations: []sarifInvocation{inv}, ColumnKind: "utf16CodeUnits", Results: []sarifResult{}}
+	place := func(l rules.Location) sarifLocation {
+		return sarifLocation{sarifPhysical{
+			ArtifactLocation: artifact(l.File, norm.Scope.Repositories),
+			Region:           sarifRegion{StartLine: l.Line, StartColumn: l.Column},
+		}}
+	}
 	for _, f := range norm.Findings {
 		res := sarifResult{
-			RuleID: f.RuleID, RuleIndex: index[f.RuleID], Level: level(f.Severity), Message: sarifText{f.Detail},
-			Locations: []sarifLocation{{sarifPhysical{
-				ArtifactLocation: artifact(f.Location.File, norm.Scope.Repositories),
-				Region:           sarifRegion{StartLine: f.Location.Line, StartColumn: f.Location.Column},
-			}}},
+			RuleID: f.RuleID, RuleIndex: index[f.RuleID], Level: level(f.Severity), Message: sarifText{message(f)},
+			Locations:           []sarifLocation{place(f.Location)},
 			PartialFingerprints: map[string]string{"adotaint/v1": f.Fingerprint},
 			Properties:          map[string]string{"security-severity": score(f.Severity)},
+		}
+		for _, l := range f.RelatedLocations {
+			res.RelatedLocations = append(res.RelatedLocations, place(l))
 		}
 		if f.Suppressed && f.SuppressionReason != nil {
 			res.Suppressions = []sarifSuppression{{Kind: "external", Status: "accepted", Justification: *f.SuppressionReason}}

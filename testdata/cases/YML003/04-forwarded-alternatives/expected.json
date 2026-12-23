@@ -27,8 +27,8 @@
       "file": "inner.yml",
       "line": 5,
       "column": 14,
-      "structuralPath": "steps[bash#0]",
-      "key": "InlineScript:parameters.Message",
+      "structuralPath": "parameters[Message]",
+      "key": "parameters.Message",
       "entryPoints": [
         "a.yml",
         "b.yml"
@@ -40,9 +40,11 @@
       "file": "inner.yml",
       "line": 5,
       "column": 14,
-      "structuralPath": "steps[bash#0]",
-      "key": "InlineScript:parameters.other",
-      "entryPoints": [ "a.yml" ]
+      "structuralPath": "parameters[other]",
+      "key": "parameters.other",
+      "entryPoints": [
+        "a.yml"
+      ]
     }
   ]
 }

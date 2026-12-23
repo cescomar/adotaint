@@ -785,9 +785,14 @@ up to three locations as `file:line (Reason)`, then a count.
   parsing, so quoting in the script does not help. Exploitation takes permission to queue
   the pipeline, not just to push a branch. Low for argv without a shell: the value can
   change arguments, not run shell commands.
-- **Location and key:** the `$` of `${{` in the sink, with `<sink kind>:parameters.<name>`
-  in the entry declaration's spelling. Two entry parameters reaching one expression are two
-  findings. Callers with the same key merge (§10.2). `source` and `via` are `null`.
+- **Location and key:** one finding per parameter and file that uses it, however many uses:
+  there is one parameter to map or restrict. The key is `parameters.<name>` in the entry
+  declaration's spelling, the structural path `parameters[<name>]`. `location` is the `$` of
+  `${{` of the first use with the worst severity, `relatedLocations` the positions of the
+  other uses, each once (§10.1: in some quoted scalars all have the scalar's). Two entry
+  parameters reaching one expression are two findings. Callers with the same key merge
+  (§10.2). `source` and `via` are `null`. Consequence: another use of a parameter already in
+  the baseline, in the same file and not more severe, is not a new finding.
 - **Remediation:** map the parameter through `env:` and read it quoted (`"$MSG"` in bash),
   or restrict it to a list of safe values with `values:`.
 
@@ -1255,6 +1260,7 @@ adotaint lacks them, and a reader then uses the pipeline-wide fields as before.
   "standards": ["CICD-SEC-4"],
   "entryPoints": ["azure-pipelines.yml", "pipelines/pr.yml"],
   "location": { "file": "templates/build.yml", "line": 18, "column": 7 },
+  "relatedLocations": [],
   "structuralPath": "jobs[compile].steps[Build]",
   "source": "Build.SourceBranchName",
   "via": null,
@@ -1272,7 +1278,9 @@ adotaint lacks them, and a reader then uses the pipeline-wide fields as before.
 ```
 
 One finding is one thing to fix: a template used by several pipelines yields **one**
-finding at the template location, listing the entry points that reach it.
+finding at the template location, listing the entry points that reach it. `relatedLocations`
+are the other places of the same file that one finding covers, in source order: only YML003
+has them (§8).
 
 `location` points at the `$` of the macro or expression for YML001 and YML009 (inside
 literal block scalars too), at the `${{` in the sink for YML003 and at the offending key or
@@ -1324,7 +1332,8 @@ array is serialized as compact UTF-8 JSON without HTML escaping (Go:
   position — reached through several inclusion contexts is **one** finding: entry points
   united, the worst context's severity and detail, and `source`, `via`, `conditional` kept
   only when every context agrees (one unconditional caller makes the finding unconditional).
-  The result never depends on input order. Then findings with equal `(ruleId, file,
+  The result   never depends on input order. YML003 merges every use of a parameter in a file in the same
+  way. Then findings with equal `(ruleId, file,
   structuralPath, key)` are numbered 0, 1, ... in source order.
 - Line, column, revision and any text from the file other than names are never part of it:
   moving code does not create a new finding.

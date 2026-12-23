@@ -66,8 +66,8 @@
       "file": "use.yml",
       "line": 7,
       "column": 9,
-      "structuralPath": "steps[bash#0]",
-      "key": "InlineScript:parameters.body",
+      "structuralPath": "parameters[body]",
+      "key": "parameters.body",
       "entryPoints": [
         "use.yml"
       ]

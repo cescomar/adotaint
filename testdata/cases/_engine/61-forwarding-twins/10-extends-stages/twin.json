@@ -84,9 +84,9 @@
           "line": 20,
           "column": 15
         },
-        "structuralPath": "stages[stage#0].jobs[run].steps[script#0]",
-        "key": "InlineScript:parameters.preCommands",
-        "fingerprint": "2d87aaa04f77a06f67d161f7486ba2c249c9e3eeac84a31f3768539680b65e49",
+        "structuralPath": "parameters[preCommands]",
+        "key": "parameters.preCommands",
+        "fingerprint": "27c5ff82c0b688adc455d40e13e89c795bbf765d8315c17f7bbd335cebe35508",
         "occurrence": 0,
         "source": null,
         "via": null,

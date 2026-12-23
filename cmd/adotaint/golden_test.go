@@ -45,6 +45,7 @@ type expectedFinding struct {
 	File           string    `json:"file"`
 	Line           int       `json:"line"`
 	Column         int       `json:"column"`
+	Related        []related `json:"relatedLocations"`
 	StructuralPath string    `json:"structuralPath"`
 	Key            string    `json:"key"`
 	Source         *string   `json:"source"`
@@ -52,6 +53,12 @@ type expectedFinding struct {
 	Conditional    *position `json:"conditional"`
 	Occurrence     *int      `json:"occurrence"`
 	EntryPoints    []string  `json:"entryPoints"`
+}
+
+type related struct {
+	File   string `json:"file"`
+	Line   int    `json:"line"`
+	Column int    `json:"column"`
 }
 
 type position struct {
@@ -81,6 +88,7 @@ type reportProjection struct {
 			Line   int    `json:"line"`
 			Column int    `json:"column"`
 		} `json:"location"`
+		Related        []related `json:"relatedLocations"`
 		StructuralPath string    `json:"structuralPath"`
 		Key            string    `json:"key"`
 		Source         *string   `json:"source"`
@@ -169,6 +177,9 @@ func TestGoldenCases(t *testing.T) {
 				ef := expectedFinding{
 					RuleID: f.RuleID, Severity: f.Severity, File: f.Location.File, Line: f.Location.Line, Column: f.Location.Column,
 					StructuralPath: f.StructuralPath, Key: f.Key, Source: f.Source, Via: f.Via, Conditional: f.Conditional, EntryPoints: f.EntryPoints,
+				}
+				if len(f.Related) > 0 {
+					ef.Related = f.Related
 				}
 				if i < len(want.Findings) && want.Findings[i].Occurrence != nil {
 					ef.Occurrence = &got.Findings[i].Occurrence

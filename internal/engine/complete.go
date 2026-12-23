@@ -16,7 +16,9 @@ import (
 //     inclusion contexts becomes one finding: entry points are united, the severity is the
 //     worst context's, and source, via and conditional are kept only when every context
 //     agrees (a caller that reaches the step unconditionally makes it unconditional); the
-//     detail is the worst context's, ties broken by entry point, so input order never matters;
+//     location and detail are the worst context's, ties broken by position, then entry point,
+//     so input order never matters. A rule that reports several places as one finding gives
+//     them one offset, path and key: the places other than the first are RelatedLocations;
 //   - severity: the finding's own when weaker than the rule's effective severity, else the
 //     rule's (a config that lowers a rule lowers its weaker findings too);
 //   - occurrence numbers findings with equal (file, path, key) in source order;
@@ -60,17 +62,24 @@ func Complete(r rules.Rule, effective rules.Severity, raw []rules.Finding) []rul
 	return merged
 }
 
-// mergeContexts folds the findings of one physical occurrence, independently of their order.
+func compareLocations(a, b rules.Location) int {
+	return cmp.Or(cmp.Compare(a.File, b.File), cmp.Compare(a.Line, b.Line), cmp.Compare(a.Column, b.Column))
+}
+
+// mergeContexts folds the findings of one group, independently of their order.
 func mergeContexts(fs []rules.Finding) rules.Finding {
 	if len(fs) == 1 {
 		return fs[0]
 	}
 	slices.SortStableFunc(fs, func(a, b rules.Finding) int {
-		return cmp.Or(cmp.Compare(b.Severity, a.Severity), slices.Compare(a.EntryPoints, b.EntryPoints), cmp.Compare(a.Detail, b.Detail))
+		return cmp.Or(cmp.Compare(b.Severity, a.Severity), compareLocations(a.Location, b.Location), slices.Compare(a.EntryPoints, b.EntryPoints), cmp.Compare(a.Detail, b.Detail))
 	})
 	out := fs[0]
 	var entries, code []string
 	for _, f := range fs {
+		if f.Location != out.Location {
+			out.RelatedLocations = append(out.RelatedLocations, f.Location)
+		}
 		entries = append(entries, f.EntryPoints...)
 		code = append(code, f.CodeEntryPoints...)
 		if !equalPtr(out.Source, f.Source) {
@@ -83,6 +92,8 @@ func mergeContexts(fs []rules.Finding) rules.Finding {
 			out.Conditional = nil
 		}
 	}
+	slices.SortFunc(out.RelatedLocations, compareLocations)
+	out.RelatedLocations = slices.Compact(out.RelatedLocations)
 	out.EntryPoints = distinctSorted(entries)
 	slices.Sort(code)
 	out.CodeEntryPoints = slices.Compact(code)
@@ -98,9 +109,7 @@ func equalPtr[T comparable](a, b *T) bool {
 func SortFindings(fs []rules.Finding) {
 	slices.SortStableFunc(fs, func(a, b rules.Finding) int {
 		return cmp.Or(
-			cmp.Compare(a.Location.File, b.Location.File),
-			cmp.Compare(a.Location.Line, b.Location.Line),
-			cmp.Compare(a.Location.Column, b.Location.Column),
+			compareLocations(a.Location, b.Location),
 			cmp.Compare(a.SourceOffset, b.SourceOffset),
 			cmp.Compare(a.RuleID, b.RuleID),
 			cmp.Compare(a.Key, b.Key),

@@ -1,0 +1,16 @@
+parameters:
+- name: ref
+  type: string
+steps:
+- task: PythonScript@0
+  inputs:
+    scriptPath: run.py
+    arguments: --ref ${{ parameters.ref }}
+- ${{ if eq(variables['Build.Reason'], 'Manual') }}:
+  - bash: git fetch origin ${{ parameters.ref }}
+- bash: |
+    git checkout ${{ parameters.ref }}
+    git diff ${{ parameters.ref }} ${{ parameters.REF }}
+- template: build.yml
+  parameters:
+    branch: ${{ parameters.ref }}

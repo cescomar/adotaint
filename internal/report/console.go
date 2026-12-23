@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/cescomar/adotaint/internal/engine"
@@ -76,7 +77,7 @@ func WriteConsole(w io.Writer, r Report, o ConsoleOptions) error {
 				if f.InBaseline {
 					known = " (baseline)"
 				}
-				line("", "    %s:%d:%d%s: %s", f.Location.File, f.Location.Line, f.Location.Column, known, f.Detail)
+				line("", "    %s:%d:%d%s: %s", f.Location.File, f.Location.Line, f.Location.Column, known, message(f))
 			}
 			line("", "    Fix: %s", first.Remediation)
 			start = end
@@ -144,6 +145,28 @@ func WriteConsole(w io.Writer, r Report, o ConsoleOptions) error {
 	line(exitColor(o.Exit), "Exit %d: %s", o.Exit, exitReason(o))
 	_, err := io.WriteString(w, b.String())
 	return err
+}
+
+// message is the detail of a finding and up to ten of the other lines it covers. Related
+// locations are in the file of the finding.
+func message(f rules.Finding) string {
+	var lines []string
+	last := 0
+	for _, l := range f.RelatedLocations {
+		if l.Line != f.Location.Line && l.Line != last {
+			lines = append(lines, strconv.Itoa(l.Line))
+			last = l.Line
+		}
+	}
+	if len(lines) == 0 {
+		return f.Detail
+	}
+	more := ""
+	if len(lines) > 10 {
+		more = fmt.Sprintf(" and %d more", len(lines)-10)
+		lines = lines[:10]
+	}
+	return fmt.Sprintf("%s Also at line(s) %s%s.", f.Detail, strings.Join(lines, ", "), more)
 }
 
 func exitReason(o ConsoleOptions) string {

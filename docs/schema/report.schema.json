@@ -118,9 +118,19 @@
       "additionalProperties": false,
       "properties": { "file": { "type": "string" }, "line": { "type": "integer" } }
     },
+    "location": {
+      "type": "object",
+      "required": ["file", "line", "column"],
+      "additionalProperties": false,
+      "properties": {
+        "file": { "type": "string" },
+        "line": { "type": "integer" },
+        "column": { "type": "integer", "description": "1-based, in UTF-16 code units." }
+      }
+    },
     "finding": {
       "type": "object",
-      "required": ["ruleId", "title", "category", "severity", "standards", "entryPoints", "location", "structuralPath", "source", "via", "conditional", "key", "occurrence", "detail", "rationale", "remediation", "fingerprint", "suppressed", "suppressionReason", "inBaseline"],
+      "required": ["ruleId", "title", "category", "severity", "standards", "entryPoints", "location", "relatedLocations", "structuralPath", "source", "via", "conditional", "key", "occurrence", "detail", "rationale", "remediation", "fingerprint", "suppressed", "suppressionReason", "inBaseline"],
       "additionalProperties": false,
       "properties": {
         "ruleId": { "type": "string" },
@@ -129,15 +139,11 @@
         "severity": { "$ref": "#/$defs/severity" },
         "standards": { "$ref": "#/$defs/strings" },
         "entryPoints": { "$ref": "#/$defs/strings" },
-        "location": {
-          "type": "object",
-          "required": ["file", "line", "column"],
-          "additionalProperties": false,
-          "properties": {
-            "file": { "type": "string" },
-            "line": { "type": "integer" },
-            "column": { "type": "integer", "description": "1-based, in UTF-16 code units." }
-          }
+        "location": { "$ref": "#/$defs/location" },
+        "relatedLocations": {
+          "description": "The other places the finding covers, in source order (YML003: every other use of the parameter in the file).",
+          "type": "array",
+          "items": { "$ref": "#/$defs/location" }
         },
         "structuralPath": { "type": "string" },
         "source": { "type": ["string", "null"] },

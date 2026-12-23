@@ -1,0 +1,5 @@
+parameters:
+- name: branch
+  type: string
+steps:
+- bash: ./build.sh ${{ parameters.branch }}

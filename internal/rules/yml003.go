@@ -61,9 +61,12 @@ func testYML003(run *model.Run, _ map[string]any) Output {
 	return out
 }
 
+// yml003Finding is one use of a parameter. Every use in a file has the same path, key and
+// offset, so the engine merges them into one finding: there is one parameter to fix.
 func yml003Finding(ctx *model.Context, step *model.Step, sk sink, ref yamlx.Ref, name string) Finding {
-	here := located{sk.file, sk.node, sk.path}
-	f := scriptFinding(ctx.Entry, step, sk, here, ref, sk.kind+":parameters."+name)
+	here := located{sk.file, sk.node, "parameters[" + name + "]"}
+	f := scriptFinding(ctx.Entry, step, sk, here, ref, "parameters."+name)
+	f.SourceOffset = 0
 	if sk.argv {
 		f.Severity = Low
 	}

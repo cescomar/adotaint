@@ -91,6 +91,7 @@ func normalized(r Report) Report {
 	for i := range r.Findings {
 		r.Findings[i].Standards = nonNil(r.Findings[i].Standards)
 		r.Findings[i].EntryPoints = sortedSet(r.Findings[i].EntryPoints)
+		r.Findings[i].RelatedLocations = nonNil(r.Findings[i].RelatedLocations)
 	}
 	engine.SortFindings(r.Findings)
 	r.EntryPoints, r.Rules, r.Findings, r.Suppressions = nonNil(r.EntryPoints), nonNil(r.Rules), nonNil(r.Findings), nonNil(r.Suppressions)

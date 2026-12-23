@@ -154,9 +154,19 @@ func ApplyBaseline(r *Report, b Baseline, expires *time.Time, today time.Time) (
 	}
 	known := map[string]BaselineFinding{}
 	for _, f := range b.Findings {
-		if !f.Suppressed {
-			known[f.Fingerprint] = f
+		if f.Suppressed {
+			continue
 		}
+		// v0.12.0 wrote one YML003 finding per use, with the kind of sink before the parameter:
+		// read them as the one finding per parameter and file they are now.
+		if _, key, ok := strings.Cut(f.Key, ":"); ok && f.RuleID == "YML003" {
+			f.Key, f.Fingerprint = key, engine.Fingerprint(f.RuleID, f.File, "parameters["+strings.TrimPrefix(key, "parameters.")+"]", key, 0)
+			if old, ok := known[f.Fingerprint]; ok {
+				f.EntryPoints = append(slices.Clone(f.EntryPoints), old.EntryPoints...)
+				f.Severity = max(f.Severity, old.Severity)
+			}
+		}
+		known[f.Fingerprint] = f
 	}
 	current := map[string]bool{}
 	for i := range r.Findings {

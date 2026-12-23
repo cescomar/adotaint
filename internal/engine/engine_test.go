@@ -2,6 +2,7 @@ package engine
 
 import (
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -136,6 +137,25 @@ func TestCompleteKeepsTwoReferencesAtOneDisplayedPosition(t *testing.T) {
 		if !reflect.DeepEqual(f.EntryPoints, []string{"ci.yml", "pr.yml"}) {
 			t.Fatalf("entry points = %v", f.EntryPoints)
 		}
+	}
+}
+
+func TestCompleteMergesSeveralPlaces(t *testing.T) {
+	r, _ := rules.Lookup("YML003")
+	at := func(line int, sev rules.Severity, entry string) rules.Finding {
+		f := finding("", "t.yml", line, 5, "parameters.x", entry)
+		f.SourceOffset, f.Severity = 0, sev
+		return f
+	}
+	fs := []rules.Finding{at(3, rules.Low, "a.yml"), at(9, rules.Medium, "a.yml"), at(7, rules.Medium, "b.yml"), at(9, rules.Medium, "b.yml")}
+	got := Complete(r, r.Severity, fs)
+	slices.Reverse(fs)
+	if again := Complete(r, r.Severity, fs); !reflect.DeepEqual(got, again) {
+		t.Fatalf("merge depends on input order:\n%+v\n%+v", got, again)
+	}
+	want := []rules.Location{{File: "t.yml", Line: 3, Column: 5}, {File: "t.yml", Line: 9, Column: 5}}
+	if len(got) != 1 || got[0].Location.Line != 7 || got[0].Severity != rules.Medium || !reflect.DeepEqual(got[0].RelatedLocations, want) || !reflect.DeepEqual(got[0].EntryPoints, []string{"a.yml", "b.yml"}) {
+		t.Fatalf("want one finding at the first of the worst places: %+v", got)
 	}
 }
 

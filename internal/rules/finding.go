@@ -32,7 +32,10 @@ type Finding struct {
 	Standards      []string  `json:"standards"`
 	EntryPoints    []string  `json:"entryPoints"`
 	Location       Location  `json:"location"`
-	StructuralPath string    `json:"structuralPath"`
+	// RelatedLocations are the other places one finding covers, in source order (YML003: every
+	// other use of the parameter in the file). Set by the engine, never hashed.
+	RelatedLocations []Location `json:"relatedLocations"`
+	StructuralPath   string     `json:"structuralPath"`
 	Source         *string   `json:"source"`
 	Via            *string   `json:"via"`
 	Conditional    *Position `json:"conditional"` // innermost ${{ if/elseif/else/each }} in this inclusion context
