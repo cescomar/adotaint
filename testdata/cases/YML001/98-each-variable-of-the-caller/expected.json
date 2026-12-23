@@ -1,0 +1,60 @@
+{
+  "description": "An argument reads the each variable of the template that writes it, not one of the same name in the template that receives it.",
+  "entryPoints": [
+    {
+      "path": "azure-pipelines.yml",
+      "status": "Evaluated",
+      "reasons": [],
+      "gaps": []
+    }
+  ],
+  "rules": {
+    "YML001": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML002": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML003": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML008": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML009": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML010": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML011": {
+      "status": "Evaluated",
+      "reasons": []
+    }
+  },
+  "findings": [
+    {
+      "ruleId": "YML001",
+      "severity": "High",
+      "file": "azure-pipelines.yml",
+      "line": 8,
+      "column": 16,
+      "structuralPath": "parameters[outer].default.steps[tainted]",
+      "key": "InlineScript:Build.SourceBranchName",
+      "source": "Build.SourceBranchName",
+      "conditional": {
+        "file": "build.yml",
+        "line": 2
+      },
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    }
+  ]
+}

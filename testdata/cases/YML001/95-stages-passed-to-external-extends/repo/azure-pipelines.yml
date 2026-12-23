@@ -1,0 +1,21 @@
+trigger:
+- main
+
+resources:
+  repositories:
+  - repository: shared
+    type: git
+    name: platform/pipeline-templates
+    ref: refs/tags/v1.2.0
+
+extends:
+  template: eng/official.yml
+  parameters:
+    stages:
+    - stage: build
+      jobs:
+      - job: compile
+        steps:
+        - bash: echo $(Build.SourceBranchName)
+          name: tainted
+        - template: eng/steps.yml

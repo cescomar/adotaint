@@ -118,6 +118,7 @@ type Binding struct {
 	Node   *yaml.Node
 	Path   string // structural path of the value in File
 	Params map[string]*Binding
+	Loops  map[string]*Binding // `${{ each }}` variables visible where it was written
 	// Alts are other values a caller passes in conditional branches (`${{ if }}` keys among the
 	// template arguments); the binding itself is the unconditional one, the default, or the
 	// first conditional one when every execution passes the name (SPEC §6.3).
@@ -152,17 +153,30 @@ func Resolve(b *Binding) (resolved *Binding, tooDeep bool) {
 }
 
 // ResolveAll is Resolve over every value a binding may have, the conditional alternatives a
-// caller passes (Alts) included at each forward. tooDeep as Resolve.
+// caller passes (Alts) included at each forward, each distinct value once. tooDeep as Resolve.
 func ResolveAll(b *Binding) (out []*Binding, tooDeep bool) {
+	out, tooDeep, _ = resolveAll(b)
+	return out, tooDeep
+}
+
+// resolveAll is ResolveAll; unbound reports that some alternative ends in a parameter nothing
+// binds (b nil included): out is then not every value.
+func resolveAll(b *Binding) (out []*Binding, tooDeep, unbound bool) {
+	seen := map[*Binding]bool{} // alternatives forwarding one parameter would multiply at each level
 	var walk func(b *Binding, depth int)
 	walk = func(b *Binding, depth int) {
 		if b == nil {
+			unbound = true
+			return
+		}
+		if seen[b] {
 			return
 		}
 		if depth > maxForwarding {
 			tooDeep = true
 			return
 		}
+		seen[b] = true
 		for _, a := range b.Alts {
 			walk(a, depth)
 		}
@@ -174,7 +188,7 @@ func ResolveAll(b *Binding) (out []*Binding, tooDeep bool) {
 		out = append(out, b)
 	}
 	walk(b, 0)
-	return out, tooDeep
+	return out, tooDeep, unbound
 }
 
 // Input is a task input: every value it can take (one per conditional branch).

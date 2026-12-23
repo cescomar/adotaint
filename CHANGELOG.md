@@ -5,6 +5,24 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+More of a `Partial` pipeline is scanned, so existing pipelines can get new findings, High ones
+included (exit 1 at the default `--fail-on`).
+
+### Fixed
+
+- Stages, jobs and steps passed as arguments to a template that is not read (another
+  repository, a computed path) are now scanned. Before, an injection written in the pipeline
+  itself was hidden behind `ExternalTemplate`. The entry point stays `Partial`.
+- `stages: ${{ parameters.stages }}` (also `jobs:` and `steps:`) expands the list passed by the
+  caller instead of being a `DynamicStructure` gap.
+- A list built from an `${{ each }}` variable was read with a variable of the same name in the
+  template that receives it: steps could be missed and the pipeline still be `Evaluated`.
+- A list parameter with a value that cannot be resolved in one conditional branch is now a
+  `DynamicStructure` gap. Before, the other branches were enough for `Evaluated`.
+- Templates that forward a list several times at every level could make a scan run for minutes
+  or more. Lists expanded from parameters now count against `inclusionsPerEntryPoint`, apart
+  from inclusions.
+
 ## [0.12.0] - 2026-12-22
 
 YML003 is enabled by default. It can add Medium findings (exit 1 with `--fail-on Medium`)

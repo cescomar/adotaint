@@ -1,0 +1,18 @@
+trigger:
+- main
+
+parameters:
+- name: outer
+  type: stepList
+  default:
+  - bash: echo $(Build.SourceBranchName)
+    name: tainted
+
+jobs:
+- ${{ each s in parameters.outer }}:
+  - template: build.yml
+    parameters:
+      inner:
+      - bash: echo ok
+      steps:
+      - ${{ s }}

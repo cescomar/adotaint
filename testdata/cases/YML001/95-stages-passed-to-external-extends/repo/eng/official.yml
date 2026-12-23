@@ -1,0 +1,10 @@
+parameters:
+- name: stages
+  type: stageList
+
+extends:
+  template: official.yml@shared
+  parameters:
+    pool:
+      name: build-pool
+    stages: ${{ parameters.stages }}

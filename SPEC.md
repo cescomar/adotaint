@@ -196,7 +196,7 @@ versions of that page say 20 levels and 10 MB; the defaults take the larger valu
 |---|---|---|
 | Bytes per file | 1 MiB | file skipped, `LimitFileSize` |
 | Files per entry point (incl. templates) | 100 | stop expanding, `LimitFileCount` |
-| Template inclusions per entry point (every inclusion, cache hits included) | 2,000 | stop expanding that branch, `LimitInclusions` |
+| Template inclusions per entry point (every inclusion, cache hits included); lists expanded from a parameter are counted apart, with the same limit. Files and inclusions reached only through lists passed to a template that is not read (§6.4) have counts of their own | 2,000 | stop expanding that branch, `LimitInclusions` |
 | Template nesting depth | 100 | stop expanding, `LimitDepth` |
 | Total bytes read per run | 64 MiB | stop reading new files, `LimitTotalBytes` |
 | YAML nodes per file | 200,000 | file skipped, `LimitNodes` |
@@ -473,7 +473,23 @@ each the references of its value), `Parameters` (name, type, whether `values:` i
 
 Template kinds: stage, job, step and variable templates; parameters of type `stepList`,
 `jobList`, `stageList` are followed through the caller's binding. A step supplied by the
-caller through such a parameter keeps the caller's file and position (§10.2).
+caller through such a parameter keeps the caller's file and position (§10.2). The parameter
+may be a list item (`- ${{ parameters.x }}`) or the whole value of a `stages`, `jobs` or
+`steps` key (`stages: ${{ parameters.x }}`).
+
+**Lists passed to a template that is not read** (alias not mapped, unresolved path, missing or
+unusable file) are still expanded, where they are written: an argument whose value is a list
+of stages, jobs or steps, directly, in conditional blocks or forwarded from a parameter. The
+kind is told by the items (`stage`, `job`, `deployment` or a step key); a list that only
+includes templates needs an argument name ending in `stages`, `jobs` or `steps`. Any other
+argument, a list nested in an object included, is not read. What the template does with a
+list is unknown, so:
+
+- the inclusion keeps its gap and the entry point stays `Partial`;
+- variable scopes inside the list are open (§6.3): the template may define names;
+- a job without `pool:` is `Unknown`, not `Default` (§9), next to any pool it inherits;
+- steps passed to a steps template belong to the job that includes it, in the order written;
+  steps passed to any other template are a job of their own per list.
 
 `--repository alias=DIR` maps an alias to another local checkout: still offline, still
 confined (each mapped directory is its own root, with the same limits and one `totalBytes`

@@ -1,0 +1,13 @@
+trigger:
+- main
+
+extends:
+  template: eng/wrapper.yml
+  parameters:
+    stages:
+    - stage: build
+      jobs:
+      - job: compile
+        steps:
+        - bash: echo $(Build.SourceBranchName)
+          name: tainted

@@ -15,30 +15,54 @@ import (
 
 // expander models one entry point (one inclusion context at a time).
 type expander struct {
-	b          *Builder
-	ctx        *Context
-	gaps       map[Gap]bool
-	files      map[string]bool
+	b     *Builder
+	ctx   *Context
+	gaps  map[Gap]bool
+	files map[string]bool
+	// What the limits count: ordinary content, and lists passed to templates that are not read
+	// (frame.unread) apart, so scanning these never costs what is scanned without them.
+	spent, unread counts
+	stack         []string            // files being expanded, for cycles and depth
+	kinds         map[*Binding]string // listKind of each list read
+	conds         []*Conditional
+}
+
+type counts struct {
+	files      int64 // templates first read
 	inclusions int64
-	stack      []string // files being expanded, for cycles and depth
-	conds      []*Conditional
+	insertions int64 // lists expanded from a parameter (spend)
+}
+
+func (e *expander) counts(fr frame) *counts {
+	if fr.unread {
+		return &e.unread
+	}
+	return &e.spent
 }
 
 // frame is what a list is expanded with.
 type frame struct {
 	file   *yamlx.File
 	params map[string]*Binding
-	loops  map[string]*Binding // ${{ each x in parameters.list }}: x -> the bound list
+	loops  map[string]*Binding // ${{ each x in parameters.list }}: x (lower case) -> the bound list, nil when unknown
 	scope  *Scope
 	pooled bool // an enclosing pipeline or stage sets `pool:` unconditionally
 	// inherit: `pool:` values of the enclosing pipeline and stages that a job without its own
 	// unconditional pool may run on; recorded only when such a job exists (SPEC §9).
 	inherit []Setting
 	job     *Job // the job whose steps this frame expands
+	unread  bool // inside a list passed to a template that was not read (passed)
 }
 
 func (fr frame) with(file *yamlx.File, params map[string]*Binding) frame {
-	return frame{file: file, params: params, loops: fr.loops, scope: fr.scope, pooled: fr.pooled, inherit: fr.inherit, job: fr.job}
+	return frame{file: file, params: params, loops: fr.loops, scope: fr.scope, pooled: fr.pooled, inherit: fr.inherit, job: fr.job, unread: fr.unread}
+}
+
+// in returns the frame a bound value is read with: the names visible where it was written.
+func (fr frame) in(b *Binding) frame {
+	fr = fr.with(b.File, b.Params)
+	fr.loops = b.Loops
+	return fr
 }
 
 // at returns the frame and structural path prefix an entry of a mapping is read with: the
@@ -257,8 +281,8 @@ func (e *expander) copied(params map[string]*Binding, key, value, cond *yaml.Nod
 	if param == "" {
 		return nil, nil, false
 	}
-	bs, tooDeep := ResolveAll(params[strings.ToLower(param)])
-	if tooDeep || len(bs) == 0 {
+	bs, tooDeep, unbound := resolveAll(params[strings.ToLower(param)])
+	if tooDeep || unbound {
 		dynamic = key
 	}
 	switch {
@@ -438,6 +462,7 @@ func (e *expander) each(fr frame, m *yaml.Node, key, base string, f func(fr fram
 		}
 		if en.File == nil {
 			prefix += condSegment(m, en.Cond)
+			in = in.hide(m)
 		}
 		e.conds = append(e.conds, &Conditional{File: fr.file.Path, Line: en.Cond.Line})
 		f(in, en, prefix)
@@ -613,6 +638,7 @@ func (e *expander) include(fr frame, ref *yaml.Node, item *yaml.Node, argsPath s
 	target, alias, reason := e.b.resolveTemplate(relPath(fr.file), fr.file.Repo, ref.Value)
 	if reason != "" {
 		e.gap(reason, fr.file, ref)
+		e.passed(fr, ref, item, argsPath)
 		return
 	}
 	key := alias + "\x00" + target
@@ -624,12 +650,14 @@ func (e *expander) include(fr frame, ref *yaml.Node, item *yaml.Node, argsPath s
 		e.gap(ReasonLimitDepth, fr.file, ref)
 		return
 	}
-	e.inclusions++
-	if e.inclusions > e.b.limits.InclusionsPerEntryPoint {
+	n := e.counts(fr)
+	n.inclusions++
+	if n.inclusions > e.b.limits.InclusionsPerEntryPoint {
 		e.gap(ReasonLimitInclusions, fr.file, ref)
 		return
 	}
-	if !e.files[display(target, alias)] && int64(len(e.files)) >= e.b.limits.FilesPerEntryPoint {
+	first := !e.files[display(target, alias)]
+	if first && n.files+1 >= e.b.limits.FilesPerEntryPoint { // the entry file counts
 		e.gap(ReasonLimitFileCount, fr.file, ref)
 		return
 	}
@@ -639,12 +667,148 @@ func (e *expander) include(fr frame, ref *yaml.Node, item *yaml.Node, argsPath s
 	}
 	if reason != "" {
 		e.gap(reason, fr.file, ref)
+		e.passed(fr, ref, item, argsPath)
 		return
 	}
 	e.useFile(tf)
+	if first {
+		n.files++
+	}
 	e.stack = append(e.stack, key)
 	defer func() { e.stack = e.stack[:len(e.stack)-1] }()
-	expand(frame{file: tf, scope: fr.scope, pooled: fr.pooled, inherit: fr.inherit, job: fr.job, params: e.bind(fr, tf, item, argsPath)}, tf.Root)
+	expand(frame{file: tf, scope: fr.scope, pooled: fr.pooled, inherit: fr.inherit, job: fr.job, unread: fr.unread, params: e.bind(fr, tf, item, argsPath)}, tf.Root)
+}
+
+// passed expands the stages, jobs and steps lists among the arguments of a template that was
+// not read (SPEC §6.4): what the template does with them is unknown, but their text is here.
+// It may add variables (the scope is open) and pools (a job without one runs on an unknown
+// pool). The gap of the inclusion stays: the template's own content is never clean.
+func (e *expander) passed(fr frame, ref, item *yaml.Node, argsPath string) {
+	if int64(len(e.stack)) > e.b.limits.NestingDepth {
+		e.gap(ReasonLimitDepth, fr.file, ref)
+		return
+	}
+	e.stack = append(e.stack, "") // counts for the depth, never a cycle
+	defer func() { e.stack = e.stack[:len(e.stack)-1] }()
+	type passedList struct {
+		name string
+		at   *yaml.Node // the argument
+		list *Binding
+	}
+	var args []passedList
+	for name, b := range e.bind(fr, &yamlx.File{}, item, argsPath) { // no declarations: every argument is bound
+		own := *b
+		own.Alts = nil
+		for _, value := range append([]*Binding{&own}, b.Alts...) {
+			lists, _ := ResolveAll(value)
+			for _, list := range lists {
+				args = append(args, passedList{name, value.Node, list})
+			}
+		}
+	}
+	position := func(a, b *yaml.Node) int {
+		return cmp.Or(cmp.Compare(a.Line, b.Line), cmp.Compare(a.Column, b.Column))
+	}
+	slices.SortFunc(args, func(a, b passedList) int { // as written; forwarded names have no position
+		return cmp.Or(position(a.at, b.at), position(a.list.Node, b.list.Node), strings.Compare(a.name, b.name), strings.Compare(a.list.File.Path, b.list.File.Path))
+	})
+	inherit := fr.inherit
+	fr.scope = newScope(fr.scope)
+	fr.scope.open = true
+	fr.pooled, fr.unread = false, true
+	for _, arg := range args {
+		in := fr.in(arg.list)
+		kind := e.listKind(in, arg.list)
+		if kind == "template" {
+			kind = ""
+			for _, k := range []string{"stages", "jobs", "steps"} {
+				if strings.HasSuffix(strings.ToLower(arg.name), k) {
+					kind = k
+				}
+			}
+		}
+		if kind == "" {
+			continue // data, or a list nothing here tells the kind of
+		}
+		if !e.spend(fr, ref) {
+			return
+		}
+		if kind == "steps" && in.job == nil {
+			in.job = &Job{}
+			e.runOn(in.job, inherit...)
+			e.runOn(in.job, Setting{File: fr.file, Key: ref, Implicit: PoolUnknown})
+		}
+		e.list(in, arg.list.Node, kind, arg.list.Path+".")
+	}
+}
+
+// spend counts one more list expanded from a parameter, against the limit of template
+// inclusions: a list inserted twice by each template that forwards it doubles at every level.
+func (e *expander) spend(fr frame, at *yaml.Node) bool {
+	n := e.counts(fr)
+	n.insertions++
+	if n.insertions > e.b.limits.InclusionsPerEntryPoint {
+		e.gap(ReasonLimitInclusions, fr.file, at)
+		return false
+	}
+	return true
+}
+
+// listKind tells whether the list b, read with frame fr, holds stages, jobs or steps: by the
+// first item that says so (in conditional blocks and inserted lists too). "template" when its
+// items only include templates, "" for anything else.
+func (e *expander) listKind(fr frame, b *Binding) string {
+	kind, known := e.kinds[b]
+	if !known {
+		kind = e.kindOf(fr, b.Node)
+		if e.kinds == nil {
+			e.kinds = map[*Binding]string{}
+		}
+		e.kinds[b] = kind
+	}
+	return kind
+}
+
+// kindOf is listKind of a list, or of an insertion standing for one, written in fr's file.
+func (e *expander) kindOf(fr frame, n *yaml.Node) (kind string) {
+	if m := insertion.FindStringSubmatch(n.Value); m != nil {
+		lists, _ := inserted(fr, n, m[1])
+		for _, b := range lists {
+			if k := e.listKind(fr.in(b), b); k != "" && k != "template" {
+				return k
+			} else if k != "" {
+				kind = k
+			}
+		}
+	}
+	if n.Kind != yaml.SequenceNode {
+		return kind
+	}
+	for _, item := range n.Content {
+		k := ""
+		if item.Kind != yaml.MappingNode {
+			k = e.kindOf(fr, item)
+		}
+		for i := 0; item.Kind == yaml.MappingNode && i+1 < len(item.Content) && (k == "" || k == "template"); i += 2 {
+			switch key := item.Content[i].Value; {
+			case key == "stage":
+				k = "stages"
+			case key == "job" || key == "deployment":
+				k = "jobs"
+			case slices.Contains(stepKinds, key):
+				k = "steps"
+			case key == "template":
+				k = "template"
+			case strings.HasPrefix(key, "${{"):
+				k = cmp.Or(e.kindOf(fr.loop(key), item.Content[i+1]), k)
+			}
+		}
+		if k != "" && k != "template" {
+			return k
+		}
+		kind = cmp.Or(kind, k)
+	}
+	return kind
 }
 
 // bind maps a file's parameters to the arguments of item (the template list item, `extends`
@@ -672,13 +836,14 @@ func (e *expander) bind(caller frame, tf *yamlx.File, item *yaml.Node, argsPath 
 			if !strings.EqualFold(en.Key.Value, name) {
 				continue
 			}
-			b := &Binding{File: caller.file, Node: en.Value, Path: argsPath + ".parameters[" + en.Key.Value + "]", Params: caller.params}
+			b := &Binding{File: caller.file, Node: en.Value, Path: argsPath + ".parameters[" + en.Key.Value + "]", Params: caller.params, Loops: caller.loops}
 			if en.File != nil { // copied from a parameter by `${{ each }}`: where it is written
 				b.File, b.Path = en.File, en.Path+"."+en.Key.Value
 			}
 			if en.Cond == nil {
 				main = b // a repeated key keeps its last value
 			} else {
+				b.Loops = caller.hide(args).loops
 				alts = append(alts, b)
 			}
 		}
@@ -779,6 +944,7 @@ var (
 	conditionalKey = regexp.MustCompile(`^\$\{\{\s*(if|elseif|else|each)\b`)
 	eachOverParam  = regexp.MustCompile(`^\$\{\{\s*each\s+([A-Za-z0-9_]+)\s+in\s+parameters\.([A-Za-z0-9_]+)\s*\}\}$`)
 	eachOverParams = regexp.MustCompile(`^\$\{\{\s*each\s+([A-Za-z0-9_]+)\s+in\s+parameters\s*\}\}$`)
+	eachVariable   = regexp.MustCompile(`^\$\{\{\s*each\s+([A-Za-z0-9_]+)\s+in\b`)
 	identifier     = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 	ifKey          = regexp.MustCompile(`^\$\{\{\s*if\s(.*)\}\}$`)
 	insertKey      = regexp.MustCompile(`^\$\{\{\s*insert\b`)
@@ -786,11 +952,59 @@ var (
 	functionName   = regexp.MustCompile(`[a-z]+\s*\(`)
 )
 
+// loop returns the frame the body under a `${{ }}` key is read with: for an `${{ each x in
+// ... }}`, x stands for the whole list, whichever a caller passes (so the body is read once),
+// and is unknown when the list is not a parameter.
+func (fr frame) loop(key string) frame {
+	x := eachVariable.FindStringSubmatch(key)
+	if x == nil {
+		return fr
+	}
+	loops := map[string]*Binding{}
+	maps.Copy(loops, fr.loops)
+	loops[strings.ToLower(x[1])] = nil
+	if m := eachOverParam.FindStringSubmatch(key); m != nil {
+		loops[strings.ToLower(x[1])] = fr.params[strings.ToLower(m[2])]
+	}
+	fr.loops = loops
+	return fr
+}
+
+// hide returns the frame for values under the `${{ }}` keys of mapping m: a variable of an
+// `${{ each }}` among them is unknown there, never the one of an enclosing list.
+func (fr frame) hide(m *yaml.Node) frame {
+	if len(fr.loops) == 0 || m.Kind != yaml.MappingNode {
+		return fr
+	}
+	for i := 0; i+1 < len(m.Content); i += 2 {
+		if !strings.HasPrefix(m.Content[i].Value, "${{") {
+			continue
+		}
+		if x := eachVariable.FindStringSubmatch(m.Content[i].Value); x != nil && fr.loops[strings.ToLower(x[1])] != nil {
+			fr.loops = maps.Clone(fr.loops)
+			fr.loops[strings.ToLower(x[1])] = nil
+		}
+		fr = fr.hide(m.Content[i+1])
+	}
+	return fr
+}
+
+// inserted returns the lists an insertion of name (`${{ parameters.name }}` or a loop
+// variable) may stand for; complete is false when some value is unknown.
+func inserted(fr frame, item *yaml.Node, name string) (lists []*Binding, complete bool) {
+	from := fr.loops
+	if strings.Contains(item.Value, "parameters.") {
+		from = fr.params
+	}
+	lists, tooDeep, unbound := resolveAll(from[strings.ToLower(name)])
+	return lists, !tooDeep && !unbound
+}
+
 // list expands a stages, jobs or steps sequence. Item ids follow SPEC §10.2 and depend only
 // on the physical list, never on the inclusion context.
 func (e *expander) list(fr frame, seq *yaml.Node, kind, prefix string) {
 	if seq.Kind != yaml.SequenceNode {
-		e.gap(ReasonDynamicStructure, fr.file, seq)
+		e.insert(fr, seq, kind) // `stages: ${{ parameters.stages }}`, or a gap
 		return
 	}
 	counts := map[string]int{}
@@ -812,30 +1026,9 @@ func (e *expander) list(fr frame, seq *yaml.Node, kind, prefix string) {
 				e.gap(ReasonDynamicStructure, fr.file, key) // ${{ insert }} or another construct in a list
 				continue
 			}
-			inners := []frame{fr}
-			if loop := eachOverParam.FindStringSubmatch(key.Value); loop != nil {
-				// The body is modeled once per list a caller may pass, with the loop variable bound
-				// to the whole list.
-				lists, _ := ResolveAll(fr.params[strings.ToLower(loop[2])]) // too deep: unbound, the body's insertions are gaps
-				if len(lists) == 0 {
-					lists = []*Binding{nil}
-				}
-				inners = inners[:0]
-				for _, list := range lists {
-					inner := fr
-					inner.loops = map[string]*Binding{}
-					for k, v := range fr.loops {
-						inner.loops[k] = v
-					}
-					inner.loops[loop[1]] = list
-					inners = append(inners, inner)
-				}
-			}
 			itemPath := prefix + kind + "[" + next(m[1]) + "]"
 			e.conds = append(e.conds, &Conditional{File: fr.file.Path, Line: key.Line})
-			for _, inner := range inners {
-				e.list(inner, item.Content[1], kind, itemPath+".")
-			}
+			e.list(fr.loop(key.Value), item.Content[1], kind, itemPath+".")
 			e.conds = e.conds[:len(e.conds)-1]
 		default:
 			e.copiedKeys(fr, item, "template", "parameters", "deployment")
@@ -875,7 +1068,8 @@ func (e *expander) list(fr frame, seq *yaml.Node, kind, prefix string) {
 }
 
 // insert handles `- ${{ parameters.x }}` (a stepList, jobList or stageList, possibly
-// forwarded through several templates) and `- ${{ x }}` for the variable of an enclosing
+// forwarded through several templates), the same as the whole value of a stages, jobs or
+// steps key, and `- ${{ x }}` for the variable of an enclosing
 // `${{ each x in parameters.list }}`: the bound list is expanded where it physically lives.
 func (e *expander) insert(fr frame, item *yaml.Node, kind string) {
 	m := insertion.FindStringSubmatch(item.Value)
@@ -883,19 +1077,17 @@ func (e *expander) insert(fr frame, item *yaml.Node, kind string) {
 		e.gap(ReasonDynamicStructure, fr.file, item)
 		return
 	}
-	var bs []*Binding
-	if strings.Contains(item.Value, "parameters.") {
-		bs, _ = ResolveAll(fr.params[strings.ToLower(m[1])]) // too deep: unbound, a gap below
-	} else if loop, ok := fr.loops[m[1]]; ok && loop != nil {
-		bs = []*Binding{loop}
-	}
-	if len(bs) == 0 {
+	bs, complete := inserted(fr, item, m[1])
+	if !complete {
 		e.gap(ReasonDynamicStructure, fr.file, item)
 	}
 	for _, b := range bs { // every list a caller may pass, also under ${{ if }}
 		switch {
 		case b.Node.Kind == yaml.SequenceNode:
-			e.list(fr.with(b.File, b.Params), b.Node, kind, b.Path+".")
+			if !e.spend(fr, item) {
+				return
+			}
+			e.list(fr.in(b), b.Node, kind, b.Path+".")
 		case b.Node.Kind == yaml.ScalarNode && b.Node.Tag == "!!null":
 		default:
 			e.gap(ReasonDynamicStructure, b.File, b.Node)
@@ -958,9 +1150,13 @@ func (e *expander) job(fr frame, item *yaml.Node, prefix string, next func(strin
 	jf.scope = scope
 	jf.pooled = pooled
 	_, jobKey := yamlx.Get(item, key)
+	implicit := PoolDefault
+	if fr.unread {
+		implicit = PoolUnknown // the template the job is passed to may set one
+	}
 	var implicitJob *Setting
 	if !pooled {
-		implicitJob = &Setting{File: fr.file, Key: jobKey, Implicit: PoolDefault}
+		implicitJob = &Setting{File: fr.file, Key: jobKey, Implicit: implicit}
 	}
 	e.runSteps(jf, item, own, ownPooled, fr.inherit, implicitJob, path+".")
 	if !deployment {
@@ -969,7 +1165,6 @@ func (e *expander) job(fr frame, item *yaml.Node, prefix string, next func(strin
 	// A deployment hook may set its own pool; without one it runs on the job's, or, when the
 	// environment may hold VM resources, on those machines (unknown here). Strategies, hooks
 	// and their steps may each sit under a conditional key.
-	implicit := PoolDefault
 	if mayTargetVMs(entries) {
 		implicit = PoolUnknown
 	}
@@ -999,6 +1194,9 @@ func (e *expander) job(fr frame, item *yaml.Node, prefix string, next func(strin
 				continue
 			}
 			stf, base := sf.at(st, p)
+			if st.Cond != nil {
+				stf = stf.hide(strategy)
+			}
 			base += st.Key.Value + "."
 			for _, h := range hooks {
 				e.each(stf, st.Value, h, base, func(hf frame, en yamlx.Entry, hp string) { hook(hf, en.Value, en.Key, hp+h+".") })

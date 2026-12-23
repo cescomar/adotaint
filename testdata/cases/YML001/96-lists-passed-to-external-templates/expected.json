@@ -1,0 +1,102 @@
+{
+  "description": "Jobs and steps passed to templates that are not read, under a conditional argument and nested: their steps are scanned; a list of data (settings) is not a gap.",
+  "entryPoints": [
+    {
+      "path": "azure-pipelines.yml",
+      "status": "Partial",
+      "reasons": [
+        "ExternalTemplate"
+      ],
+      "gaps": [
+        {
+          "reason": "ExternalTemplate",
+          "file": "azure-pipelines.yml",
+          "line": 12,
+          "column": 13
+        },
+        {
+          "reason": "ExternalTemplate",
+          "file": "azure-pipelines.yml",
+          "line": 23,
+          "column": 19
+        }
+      ]
+    }
+  ],
+  "rules": {
+    "YML001": {
+      "status": "Partial",
+      "reasons": [
+        "ExternalTemplate"
+      ]
+    },
+    "YML002": {
+      "status": "Partial",
+      "reasons": [
+        "ExternalTemplate"
+      ]
+    },
+    "YML003": {
+      "status": "Partial",
+      "reasons": [
+        "ExternalTemplate"
+      ]
+    },
+    "YML008": {
+      "status": "Partial",
+      "reasons": [
+        "ExternalTemplate"
+      ]
+    },
+    "YML009": {
+      "status": "Partial",
+      "reasons": [
+        "ExternalTemplate"
+      ]
+    },
+    "YML010": {
+      "status": "Partial",
+      "reasons": [
+        "ExternalTemplate"
+      ]
+    },
+    "YML011": {
+      "status": "Partial",
+      "reasons": [
+        "ExternalTemplate"
+      ]
+    }
+  },
+  "findings": [
+    {
+      "ruleId": "YML001",
+      "severity": "High",
+      "file": "azure-pipelines.yml",
+      "line": 18,
+      "column": 20,
+      "structuralPath": "jobs[template#0].parameters[preSteps].steps[pre]",
+      "key": "InlineScript:Build.SourceBranchName",
+      "source": "Build.SourceBranchName",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML001",
+      "severity": "High",
+      "file": "azure-pipelines.yml",
+      "line": 27,
+      "column": 26,
+      "structuralPath": "jobs[template#0].parameters[extraJobs].jobs[extra].steps[template#0].parameters[steps].steps[if#0].steps[inner]",
+      "key": "InlineScript:Build.SourceVersionMessage",
+      "source": "Build.SourceVersionMessage",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ],
+      "conditional": {
+        "file": "azure-pipelines.yml",
+        "line": 26
+      }
+    }
+  ]
+}

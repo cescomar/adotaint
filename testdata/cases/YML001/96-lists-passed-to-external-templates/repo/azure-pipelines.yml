@@ -1,0 +1,28 @@
+trigger:
+- main
+
+resources:
+  repositories:
+  - repository: shared
+    type: git
+    name: platform/pipeline-templates
+    ref: refs/tags/v1.2.0
+
+jobs:
+- template: jobs/build.yml@shared
+  parameters:
+    settings:
+    - name: script-name-is-data
+    ${{ if eq(variables['Build.Reason'], 'Manual') }}:
+      preSteps:
+      - bash: echo $(Build.SourceBranchName)
+        name: pre
+    extraJobs:
+    - job: extra
+      steps:
+      - template: steps/run.yml@shared
+        parameters:
+          steps:
+          - ${{ if eq(variables['Build.Reason'], 'Manual') }}:
+            - bash: echo $(Build.SourceVersionMessage)
+              name: inner

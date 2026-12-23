@@ -91,6 +91,116 @@ func TestLimits(t *testing.T) {
 	}
 }
 
+// What a template that is not read does with a list is unknown: its variables and pools must
+// not be reported as known.
+func TestListsPassedToUnreadTemplate(t *testing.T) {
+	dir := repo(t, map[string]string{
+		"p.yml": "parameters:\n- name: p\n  type: stepList\n  default:\n  - template: t.yml\n" +
+			"variables:\n  a: x\n" +
+			"extends:\n  template: x.yml@other\n  parameters:\n" +
+			"    same: ${{ parameters.p }}\n" +
+			"    data:\n    - name: not-a-step\n" +
+			"    onlyTemplates:\n    - template: t.yml\n" + // the name does not tell the kind
+			"    preSteps:\n    - ${{ if a }}: ${{ parameters.p }}\n" + // named by the argument, not by p
+			"    jobs:\n" +
+			"    - job: none\n      steps:\n      - script: echo 1\n" +
+			"    - job: own\n      pool: mine\n      steps:\n      - script: echo 2\n" +
+			"    - deployment: d\n      environment: {name: e, resourceType: Kubernetes}\n      strategy:\n        runOnce:\n          deploy:\n            steps:\n            - script: echo 3\n",
+		"t.yml": "steps:\n- script: echo t\n",
+	})
+	run, err := builder(t, dir, roomy, 1<<20).BuildExplicit([]string{"p.yml"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := reasonsOf(t, run, "p.yml"); !slices.Equal(got, []string{ReasonExternalTemplate}) {
+		t.Errorf("reasons %v", got)
+	}
+	var got []string
+	for _, s := range run.Contexts[0].Steps {
+		if !s.Scope.Open() || s.Scope.Lookup("a") == nil {
+			t.Errorf("%s: scope must be open and keep the caller's variables", s.Path)
+		}
+		pools := ""
+		for _, p := range s.Job.Pools {
+			pools += " " + p.Implicit
+			if p.Value != nil {
+				pools += p.Value.Value
+			}
+		}
+		got = append(got, s.Value.Value+pools)
+	}
+	want := []string{"echo t Unknown", "echo 1 Unknown", "echo 2 mine", "echo 3 Unknown"}
+	if !slices.Equal(got, want) {
+		t.Errorf("steps %q, want %q", got, want)
+	}
+}
+
+// Scanning what is passed to a template that is not read never costs what comes after it.
+func TestUnreadTemplateHasItsOwnLimits(t *testing.T) {
+	files := map[string]string{
+		"p.yml": "steps:\n- template: x.yml@other\n  parameters:\n    steps:\n" + strings.Repeat("    - template: a.yml\n", 4) + "    - template: b.yml\n    - template: c.yml\n- template: d.yml\n",
+	}
+	for _, f := range []string{"a", "b", "c", "d"} {
+		files[f+".yml"] = "steps:\n- script: " + f + "\n"
+	}
+	run, err := builder(t, repo(t, files), Limits{FilesPerEntryPoint: 3, InclusionsPerEntryPoint: 5, NestingDepth: 100, NodesPerFile: 1000}, 1<<20).BuildExplicit([]string{"p.yml"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := reasonsOf(t, run, "p.yml"); !slices.Equal(got, []string{ReasonExternalTemplate, ReasonLimitInclusions}) {
+		t.Errorf("reasons %v", got)
+	}
+	if steps := run.Contexts[0].Steps; steps[len(steps)-1].Value.Value != "d" {
+		t.Error("the step after the unread template was lost")
+	}
+}
+
+// Lists forwarded from template to template: bounded work, and never Evaluated when one of the
+// values a caller may pass is unknown.
+func TestForwardedListsAreBoundedAndComplete(t *testing.T) {
+	twice := map[string]string{"p.yml": "steps:\n- template: t1.yml\n  parameters:\n    x:\n    - bash: echo\n"}
+	branches := map[string]string{"p.yml": twice["p.yml"]}
+	for i := 1; i < 15; i++ {
+		file, next := "t"+strconv.Itoa(i)+".yml", "steps:\n- template: t"+strconv.Itoa(i+1)+".yml\n  parameters:\n"
+		twice[file] = next + "    x:\n    - ${{ parameters.x }}\n    - ${{ parameters.x }}\n"
+		branches[file] = next + "    x: ${{ parameters.x }}\n    ${{ if a }}:\n      x: ${{ parameters.x }}\n    ${{ if b }}:\n      x: ${{ parameters.x }}\n"
+	}
+	twice["t15.yml"] = "steps:\n- template: x.yml@other\n  parameters:\n    steps:\n    - ${{ parameters.x }}\n"
+	branches["t15.yml"] = "steps:\n- ${{ parameters.x }}\n"
+	unknown := "steps:\n- template: t.yml\n  parameters:\n    ${{ if a }}:\n      x: ${{ parameters.nope }}\n    ${{ else }}:\n      x: []\n"
+	cases := map[string]struct {
+		files map[string]string
+		steps int // at most
+		want  []string
+	}{
+		"inserted twice at each level": {twice, 2000, []string{ReasonExternalTemplate, ReasonLimitInclusions}},
+		"three branches at each level": {branches, 1, nil},
+		"unknown branch, list item":    {map[string]string{"p.yml": unknown, "t.yml": "steps:\n- ${{ parameters.x }}\n"}, 0, []string{ReasonDynamicStructure}},
+		"unknown branch, whole value":  {map[string]string{"p.yml": unknown, "t.yml": "steps: ${{ parameters.x }}\n"}, 0, []string{ReasonDynamicStructure}},
+		"unknown branch, copied pairs": {map[string]string{
+			"p.yml": strings.NewReplacer("x: ${{", "o: ${{", "x: []", "o: {x: []}").Replace(unknown),
+			"t.yml": "steps:\n- template: i.yml\n  parameters:\n    ${{ each p in parameters.o }}:\n      ${{ p.key }}: ${{ p.value }}\n",
+			"i.yml": "steps: ${{ parameters.x }}\n"}, 0, []string{ReasonDynamicStructure}},
+		"each over something else hides the outer variable": {map[string]string{
+			"p.yml": "parameters:\n- name: a\n  default: [{bash: echo}]\nsteps:\n- ${{ each s in parameters.a }}:\n  - ${{ each s in parameters['b'] }}:\n    - ${{ s }}\n"},
+			0, []string{ReasonDynamicStructure}},
+		"each in a mapping hides the outer variable": {map[string]string{
+			"p.yml": "parameters:\n- name: a\n  default: [{bash: echo}]\n- name: b\n  default: [{bash: echo}]\nsteps:\n- ${{ each s in parameters.a }}:\n  - template: t.yml\n    parameters:\n      ${{ each s in parameters.b }}:\n        x:\n        - ${{ s }}\n",
+			"t.yml": "steps: ${{ parameters.x }}\n"}, 0, []string{ReasonDynamicStructure}},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			run, err := builder(t, repo(t, tc.files), roomy, 1<<20).BuildExplicit([]string{"p.yml"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := reasonsOf(t, run, "p.yml"); !slices.Equal(got, tc.want) || len(run.Contexts[0].Steps) > tc.steps {
+				t.Errorf("reasons %v, %d steps; want %v, at most %d", got, len(run.Contexts[0].Steps), tc.want, tc.steps)
+			}
+		})
+	}
+}
+
 func TestTemplateReasons(t *testing.T) {
 	dir := repo(t, map[string]string{
 		"p.yml": "steps:\n" +

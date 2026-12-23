@@ -1,0 +1,5 @@
+jobs:
+- ${{ each s in parameters.inner }}:
+  - job: build
+    steps:
+    - ${{ parameters.steps }}

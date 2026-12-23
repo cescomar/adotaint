@@ -18,7 +18,8 @@ conditional branch, and reports:
 | [YML011](docs/rules.md#yml011) | Medium | The same agent CLI run without a credential of its own, but in a job where a later step uses one (token in its `env:` or its script, a checkout with `persistCredentials: true`, an `AzureCLI`/`AzurePowerShell` task's service connection): same machine, same user, same workspace |
 
 Within each rule's scope, what it cannot analyze (a template in another repository, a dynamic
-structure, an unknown task version) is reported as a coverage gap, never as clean.
+structure, an unknown task version) is reported as a coverage gap, never as clean. Stages,
+jobs and steps your pipeline passes to such a template are still scanned.
 A `$(name)` with no YAML definition is not by itself a finding or gap: it may come from the
 pipeline UI, a variable group or queue time. The facts file lists such names in
 `undefinedVariablesInCodeSinks` when the scope is known. adoscope's PIP009 checks which are

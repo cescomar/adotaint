@@ -248,6 +248,7 @@ func choices(ctx *model.Context, step *model.Step, param string) (texts []locate
 // With an entry callback, stop each route at the entry parameter, before reading its
 // default. YML003 needs the declaration, not the texts the other rules scan.
 func parameterChoices(ctx *model.Context, step *model.Step, param string, entry func(string, *yaml.Node)) (texts []located, free, tooDeep bool) {
+	seen := map[*model.Binding]bool{} // as model.ResolveAll: each value once
 	var walk func(b *model.Binding, name string, file *yamlx.File, depth int)
 	walk = func(b *model.Binding, name string, file *yamlx.File, depth int) {
 		if depth > maxPropagation {
@@ -268,6 +269,10 @@ func parameterChoices(ctx *model.Context, step *model.Step, param string, entry 
 			}
 			return
 		}
+		if seen[b] {
+			return
+		}
+		seen[b] = true
 		for _, alt := range b.Alts {
 			walk(alt, name, file, depth)
 		}

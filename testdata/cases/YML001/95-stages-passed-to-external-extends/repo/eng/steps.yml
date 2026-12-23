@@ -1,0 +1,3 @@
+steps:
+- pwsh: Write-Host "$(Build.SourceVersionMessage)"
+  name: message

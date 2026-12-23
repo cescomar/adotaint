@@ -1,0 +1,114 @@
+{
+  "description": "Stages forwarded by a local wrapper to an extends template that is not read: the wrapper stays Partial, the steps written here (and the local steps template they include) are still scanned.",
+  "entryPoints": [
+    {
+      "path": "azure-pipelines.yml",
+      "status": "Partial",
+      "reasons": [
+        "ExternalTemplate"
+      ],
+      "gaps": [
+        {
+          "reason": "ExternalTemplate",
+          "file": "eng/official.yml",
+          "line": 6,
+          "column": 13
+        }
+      ]
+    },
+    {
+      "path": "eng/official.yml",
+      "status": "Partial",
+      "reasons": [
+        "ExternalTemplate"
+      ],
+      "gaps": [
+        {
+          "reason": "ExternalTemplate",
+          "file": "eng/official.yml",
+          "line": 6,
+          "column": 13
+        }
+      ]
+    },
+    {
+      "path": "eng/steps.yml",
+      "status": "Evaluated",
+      "reasons": [],
+      "gaps": []
+    }
+  ],
+  "rules": {
+    "YML001": {
+      "status": "Partial",
+      "reasons": [
+        "ExternalTemplate"
+      ]
+    },
+    "YML002": {
+      "status": "Partial",
+      "reasons": [
+        "ExternalTemplate"
+      ]
+    },
+    "YML003": {
+      "status": "Partial",
+      "reasons": [
+        "ExternalTemplate"
+      ]
+    },
+    "YML008": {
+      "status": "Partial",
+      "reasons": [
+        "ExternalTemplate"
+      ]
+    },
+    "YML009": {
+      "status": "Partial",
+      "reasons": [
+        "ExternalTemplate"
+      ]
+    },
+    "YML010": {
+      "status": "Partial",
+      "reasons": [
+        "ExternalTemplate"
+      ]
+    },
+    "YML011": {
+      "status": "Partial",
+      "reasons": [
+        "ExternalTemplate"
+      ]
+    }
+  },
+  "findings": [
+    {
+      "ruleId": "YML001",
+      "severity": "High",
+      "file": "azure-pipelines.yml",
+      "line": 19,
+      "column": 22,
+      "structuralPath": "extends.parameters[stages].stages[build].jobs[compile].steps[tainted]",
+      "key": "InlineScript:Build.SourceBranchName",
+      "source": "Build.SourceBranchName",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML001",
+      "severity": "High",
+      "file": "eng/steps.yml",
+      "line": 2,
+      "column": 21,
+      "structuralPath": "steps[message]",
+      "key": "InlineScript:Build.SourceVersionMessage",
+      "source": "Build.SourceVersionMessage",
+      "entryPoints": [
+        "azure-pipelines.yml",
+        "eng/steps.yml"
+      ]
+    }
+  ]
+}
