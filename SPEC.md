@@ -115,6 +115,7 @@ internal/report/        console, json, sarif, baseline, suppressions, facts; log
 docs/schema/            JSON Schema of the report (checked against every golden case)
 testdata/cases/<RULE>/<case>/   input tree + expected.json (golden)
 docs/rules.md           generated from rule metadata (a test fails when stale)
+templates/              the pipeline users copy, pinned to a release (tests run its scripts)
 SPEC.md README.md CHANGELOG.md SECURITY.md LICENSE (MIT)
 ```
 
@@ -262,7 +263,8 @@ The report records the entry point list and how it was obtained (`Explicit` or
 analyzed as if it were an entry point, with its compile-time parameters treated as
 unknown (§6.3). Conversely a definition that is also included as a template can disappear
 as an independent entry point. A gate names all definition paths explicitly from a trusted
-inventory or configuration the pull request cannot change (README).
+inventory or configuration the pull request cannot change
+([docs/azure-pipelines.md](docs/azure-pipelines.md)).
 
 ## 6. Pipeline model
 

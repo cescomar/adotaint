@@ -5,6 +5,15 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- [templates/azure-pipelines.yml](templates/azure-pipelines.yml): a pipeline to copy, with a
+  pinned release, baseline, report artifact, optional Advanced Security upload, and the lines
+  to run it from a repository pull requests cannot change.
+- [docs/azure-pipelines.md](docs/azure-pipelines.md) takes a team from the first run to a
+  required check; [docs/usage.md](docs/usage.md) has the reference that was in the README,
+  which now starts from an example.
+
 ## [0.14.0] - 2026-12-23
 
 Two false cleans are fixed, so a pipeline that passed can get a High finding (exit 1) or a

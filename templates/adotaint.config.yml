@@ -1,0 +1,23 @@
+# adotaint configuration. Every key is optional; an unknown one is an error.
+
+# Every pipeline definition of the repository: do this before you make the check required.
+# Without the list adotaint looks for them. It also scans on their own the templates it cannot
+# tell from a pipeline, and can take for a template a pipeline that another file includes.
+# entryPoints:
+#   - azure-pipelines.yml
+#   - pipelines/release.yml
+
+# rules:
+#   disabled: [YML002]
+#   severity:
+#     YML003: Low
+
+# A reviewed finding. The fingerprint is in report.json, in the artifact of the run.
+# suppressions:
+#   - rule: YML001
+#     fingerprint: 0000000000000000000000000000000000000000000000000000000000000000
+#     reason: Only release managers can create branches in this repository
+#     expires: 2027-06-30
+
+# After this day the baseline accepts nothing.
+# baselineExpires: 2027-06-30

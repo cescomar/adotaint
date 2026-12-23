@@ -1,0 +1,151 @@
+# adotaint in Azure Pipelines (Azure DevOps Services): scans pull requests and the main branch.
+# How to set it up, step by step: docs/azure-pipelines.md in the adotaint repository.
+#
+# Copy this file and adotaint.config.yml to .azuredevops/adotaint/ in your repository and
+# create a pipeline from it. It needs no secret, service connection or extension of its own.
+#
+# Before you make it a required check: name every pipeline under entryPoints in the config, and
+# decide who may change these files. A pull request carries them too: give the folder a
+# required reviewer, or keep it in another repository (the lines marked CENTRAL).
+
+trigger:
+  branches:
+    include: [main]
+
+# Pull requests of GitHub repositories. Azure Repos ignores it: add a build validation policy.
+pr:
+  branches:
+    include: [main]
+
+# CENTRAL: declare the repository to scan. Its build validation policy can then start this
+# pipeline, and "checkout: app" is the pull request being validated.
+# resources:
+#   repositories:
+#     - repository: app
+#       type: git
+#       name: MyProject/app
+#       ref: refs/heads/main
+#       trigger:
+#         branches:
+#           include: [main]
+
+variables:
+  # The folder with adotaint.config.yml and adotaint.baseline.json (both optional). It must exist.
+  - name: settings
+    value: self/.azuredevops/adotaint    # CENTRAL: the folder in this repository, such as self/app
+  # The checkout to scan, with its repository id and commit.
+  - name: target
+    value: self                          # CENTRAL: app
+  - name: targetId
+    value: $(Build.Repository.ID)        # CENTRAL: $[ resources.repositories['app'].id ]
+  - name: targetVersion
+    value: $(Build.SourceVersion)        # CENTRAL: $[ resources.repositories['app'].version ]
+  # Lowest severity that fails the run: Critical, High, Medium, Low, Info or None.
+  - name: failOn
+    value: High
+  # 'true' passes a run in which something could not be analyzed (exit 2).
+  - name: acceptIncomplete
+    value: 'false'
+  # Templates of other repositories (template: x.yml@shared), as ALIAS=CHECKOUT separated by
+  # blanks (none inside a name), such as shared=shared. Also add their resource, with the name
+  # and ref your pipelines use, and their checkout below.
+  - name: templateRepositories
+    value: ''
+  # 'true' sends the findings to GitHub Advanced Security for Azure DevOps.
+  - name: advancedSecurity
+    value: 'false'
+  # CENTRAL, with advancedSecurity: publish to the scanned repository, not to this one.
+  # - name: advancedsecurity.publish.repository
+  #   value: $[ convertToJson(resources.repositories['app']) ]
+
+  # Pinned release: the SHA-256 is that of the linux_amd64 archive in its checksums.txt.
+  # Change both together.
+  - name: adotaintVersion
+    value: v0.14.0
+  - name: adotaintSha256
+    value: a85b05c4d55786d7dbe97761c871695cacbc3d3752beef788000f14c782750ef
+
+pool:
+  vmImage: ubuntu-latest
+
+steps:
+  # Fixed paths: with several checkouts the default ones change.
+  - checkout: self
+    path: self
+    fetchDepth: 1
+  # CENTRAL:
+  # - checkout: app
+  #   path: app
+  #   fetchDepth: 1
+  # Templates of another repository:
+  # - checkout: shared
+  #   path: shared
+  #   fetchDepth: 1
+
+  - bash: |
+      set -euo pipefail
+      cd "$AGENT_TEMPDIRECTORY"
+      name="adotaint_${VERSION}_linux_amd64"
+      curl -sSfL -o adotaint.tar.gz "https://github.com/cescomar/adotaint/releases/download/$VERSION/$name.tar.gz"
+      echo "$SHA256  adotaint.tar.gz" | sha256sum -c -
+      tar -xzf adotaint.tar.gz --strip-components=1 "$name/adotaint"
+    displayName: Get adotaint
+    env:
+      VERSION: $(adotaintVersion)
+      SHA256: $(adotaintSha256)
+
+  - bash: |
+      set -uo pipefail
+      cd "$PIPELINE_WORKSPACE"
+      if [[ ! -d "$SETTINGS" ]]; then
+        echo "##vso[task.logissue type=error]adotaint: the settings folder does not exist. Check the variable settings."
+        exit 3
+      fi
+      out="$BUILD_ARTIFACTSTAGINGDIRECTORY/adotaint"
+      mkdir -p "$out"
+      args=(--root "$TARGET" --repository-id "$TARGET_ID" --revision "$TARGET_VERSION" --fail-on "$FAIL_ON"
+        --sarif "$out/adotaint.sarif" --json "$out/report.json" --baseline-out "$out/adotaint.baseline.json")
+      if [[ -f "$SETTINGS/adotaint.config.yml" ]]; then args+=(--config "$SETTINGS/adotaint.config.yml"); fi
+      if [[ -f "$SETTINGS/adotaint.baseline.json" ]]; then
+        args+=(--baseline "$SETTINGS/adotaint.baseline.json")
+      else
+        echo "No baseline yet: every finding counts as new. To accept today's findings, review adotaint.baseline.json in this run's artifact and commit it next to the configuration."
+      fi
+      read -ra mapped <<< "${TEMPLATE_REPOSITORIES:-}"
+      for entry in ${mapped[@]+"${mapped[@]}"}; do args+=(--repository "$entry"); done
+      if [[ "$ACCEPT_INCOMPLETE" == true ]]; then args+=(--allow-incomplete-coverage); fi
+
+      "$AGENT_TEMPDIRECTORY/adotaint" scan "${args[@]}"
+      code=$?
+      if [[ -s "$out/adotaint.sarif" ]]; then echo "##vso[task.setvariable variable=adotaintReport]true"; fi
+      case $code in
+        0) ;;
+        1) echo "##vso[task.logissue type=error]adotaint: new findings at or above the threshold. The log lists each one with its fix." ;;
+        2) echo "##vso[task.logissue type=error]adotaint: no blocking finding, but something could not be analyzed. See the coverage gaps in the log." ;;
+        *) echo "##vso[task.logissue type=error]adotaint: the scan did not run. The log says why." ;;
+      esac
+      exit $code
+    displayName: Scan pipelines
+    env:
+      TARGET: $(target)
+      TARGET_ID: $(targetId)
+      TARGET_VERSION: $(targetVersion)
+      SETTINGS: $(settings)
+      FAIL_ON: $(failOn)
+      ACCEPT_INCOMPLETE: $(acceptIncomplete)
+      TEMPLATE_REPOSITORIES: ${{ variables.templateRepositories }}
+
+  - ${{ if eq(variables.advancedSecurity, 'true') }}:
+    - task: AdvancedSecurity-Publish@1
+      displayName: Publish to Advanced Security
+      condition: and(not(canceled()), eq(variables['adotaintReport'], 'true'))
+      inputs:
+        SarifsInputDirectory: $(Build.ArtifactStagingDirectory)/adotaint
+        Category: adotaint
+
+  - task: PublishPipelineArtifact@1
+    displayName: Publish the report
+    condition: and(not(canceled()), eq(variables['adotaintReport'], 'true'))
+    inputs:
+      targetPath: $(Build.ArtifactStagingDirectory)/adotaint
+      artifact: adotaint-$(System.JobAttempt)
