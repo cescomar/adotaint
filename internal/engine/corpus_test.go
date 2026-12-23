@@ -29,19 +29,19 @@ type goldenCase struct {
 		Gaps    []model.Gap `json:"gaps"` // optional
 	} `json:"rules"`
 	Findings []struct {
-		RuleID         string          `json:"ruleId"`
-		Severity       string          `json:"severity"`
-		File           string          `json:"file"`
-		Line           int             `json:"line"`
-		Column         int             `json:"column"`
+		RuleID         string           `json:"ruleId"`
+		Severity       string           `json:"severity"`
+		File           string           `json:"file"`
+		Line           int              `json:"line"`
+		Column         int              `json:"column"`
 		Related        []rules.Location `json:"relatedLocations"`
-		StructuralPath string          `json:"structuralPath"`
-		Key            string          `json:"key"`
-		Source         string          `json:"source"`
-		Via            string          `json:"via"`
-		Conditional    *rules.Position `json:"conditional"`
-		Occurrence     *int            `json:"occurrence"`
-		EntryPoints    []string        `json:"entryPoints"`
+		StructuralPath string           `json:"structuralPath"`
+		Key            string           `json:"key"`
+		Source         string           `json:"source"`
+		Via            string           `json:"via"`
+		Conditional    *rules.Position  `json:"conditional"`
+		Occurrence     *int             `json:"occurrence"`
+		EntryPoints    []string         `json:"entryPoints"`
 	} `json:"findings"`
 }
 

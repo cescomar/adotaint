@@ -5,8 +5,22 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-23
+
 More of a `Partial` pipeline is scanned, so existing pipelines can get new findings, High ones
 included (exit 1 at the default `--fail-on`).
+
+YML003 fingerprints change. Baselines written by v0.12.0 still work and need no change.
+Suppressions of YML003 findings must be written again with the new fingerprint, and code
+scanning closes the old YML003 alerts and opens the new ones.
+
+### Changed
+
+- YML003 reports one finding per parameter and file instead of one per use: 595 uses are 274
+  findings on the 80 repositories of the study. The finding is at the first of the most severe
+  uses. The new `relatedLocations` of the JSON report (also in SARIF) lists the others, and
+  the console shows their lines. Another use of a parameter already in the baseline, in the
+  same file and not more severe, is therefore not a new finding.
 
 ### Fixed
 
@@ -19,6 +33,10 @@ included (exit 1 at the default `--fail-on`).
   template that receives it: steps could be missed and the pipeline still be `Evaluated`.
 - A list parameter with a value that cannot be resolved in one conditional branch is now a
   `DynamicStructure` gap. Before, the other branches were enough for `Evaluated`.
+- An object passed only under `${{ if }}` to a template without declared parameters, then
+  copied with `${{ each }}`, hid the default of the parameter it sets: `Evaluated` without it.
+- An empty item (`{}`) in a list of stages, jobs or steps stopped the scan with an error. It is
+  now a `DynamicStructure` gap.
 - Templates that forward a list several times at every level could make a scan run for minutes
   or more. Lists expanded from parameters now count against `inclusionsPerEntryPoint`, apart
   from inclusions.

@@ -25,22 +25,22 @@ type Position struct {
 // key, source/via/conditional, detail, the physical offset and, when weaker than the rule, a
 // severity); the engine fills the rule metadata, the occurrence and the fingerprint.
 type Finding struct {
-	RuleID         string    `json:"ruleId"`
-	Title          string    `json:"title"`
-	Category       string    `json:"category"`
-	Severity       Severity  `json:"severity"`
-	Standards      []string  `json:"standards"`
-	EntryPoints    []string  `json:"entryPoints"`
-	Location       Location  `json:"location"`
+	RuleID      string   `json:"ruleId"`
+	Title       string   `json:"title"`
+	Category    string   `json:"category"`
+	Severity    Severity `json:"severity"`
+	Standards   []string `json:"standards"`
+	EntryPoints []string `json:"entryPoints"`
+	Location    Location `json:"location"`
 	// RelatedLocations are the other places one finding covers, in source order (YML003: every
 	// other use of the parameter in the file). Set by the engine, never hashed.
 	RelatedLocations []Location `json:"relatedLocations"`
 	StructuralPath   string     `json:"structuralPath"`
-	Source         *string   `json:"source"`
-	Via            *string   `json:"via"`
-	Conditional    *Position `json:"conditional"` // innermost ${{ if/elseif/else/each }} in this inclusion context
-	Key            string    `json:"key"`
-	Occurrence     int       `json:"occurrence"`
+	Source           *string    `json:"source"`
+	Via              *string    `json:"via"`
+	Conditional      *Position  `json:"conditional"` // innermost ${{ if/elseif/else/each }} in this inclusion context
+	Key              string     `json:"key"`
+	Occurrence       int        `json:"occurrence"`
 	// SourceOffset is the byte offset of the observed reference in Location.File. It
 	// identifies the physical occurrence when the displayed position cannot (two macros in one
 	// folded scalar share the scalar's start). Internal: never exported or hashed.
