@@ -5,12 +5,32 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-23
+
+Two false cleans are fixed, so a pipeline that passed can get a High finding (exit 1) or a
+coverage gap (exit 2). Fingerprints and baselines do not change.
+
+### Fixed
+
+- Variables defined by a job's `strategy: matrix:` are followed: an untrusted value, a
+  free-form parameter or the job token passed through a matrix into a script was reported as
+  clean. When a matrix cannot be read, a name a script takes from it is a coverage gap.
+- Discovery reports a file with the keys of a pipeline that cannot be parsed, or that holds
+  several documents, as `NotEvaluated` (exit 2). It was skipped in silence.
+- A step with `enabled: false` gives no finding, gap or fact in any rule. Only the AI agent
+  rules skipped it.
+- YML008, YML010 and YML011 skip lines that are only a comment.
+- `adotaint version` and the reports show the version when installed with `go install`.
+
 ### Changed
 
+- The console prints a coverage gap once per entry point, not again for every rule, and says
+  how to read templates of another repository.
 - YML003 is Low instead of Medium for a template that discovery scans on its own when every
   caller found in the repository passes known values: 46 of 253 Medium findings on the 80
   repositories of the study. Nothing is hidden, fingerprints and baselines do not change, and
   entry points named with `entryPoints` or `--entry-points` keep Medium.
+- README: the baseline command no longer fails on the findings it records.
 
 ## [0.13.0] - 2026-12-23
 

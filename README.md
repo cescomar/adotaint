@@ -80,7 +80,12 @@ inputs (see [SPEC §9](SPEC.md#9-facts-file-contract-with-adoscope)).
 
 ## Adopting it on an existing repository
 
-1. Write a baseline of today's findings: `adotaint scan --baseline-out adotaint-baseline.json`.
+1. Write a baseline of today's findings:
+   `adotaint scan --fail-on None --baseline-out adotaint-baseline.json`. Without
+   `--fail-on None` the file is written too, but the run exits 1 on the findings it records.
+   Exit 2 still means that something could not be analyzed: fix it (map the other
+   repositories with `--repository`) or accept it with `--allow-incomplete-coverage`, here
+   and in CI.
 2. In CI, `adotaint scan --baseline adotaint-baseline.json`: known findings are reported but
    do not fail the run; new ones do. A finding that disappears counts as **resolved** only if
    the run could have seen it (same rule parameters, the same entry points fully analyzed);
@@ -92,7 +97,7 @@ inputs (see [SPEC §9](SPEC.md#9-facts-file-contract-with-adoscope)).
 suppressions:
   - rule: YML001
     fingerprint: <from the JSON or SARIF report>
-    reason: Value validated in the script before use
+    reason: Only release managers can create branches in this repository
     expires: 2027-03-31
 baselineExpires: 2027-06-30   # after this day the baseline accepts nothing
 ```
@@ -123,9 +128,9 @@ steps:
     scratch="$(mktemp -d "$(Agent.TempDirectory)/adotaint.XXXXXXXX")"
     trap 'rm -rf -- "$scratch"' EXIT
     cd "$scratch"
-    curl -sSfL -o adotaint.tar.gz https://github.com/cescomar/adotaint/releases/download/v0.13.0/adotaint_v0.13.0_linux_amd64.tar.gz
+    curl -sSfL -o adotaint.tar.gz https://github.com/cescomar/adotaint/releases/download/v0.14.0/adotaint_v0.14.0_linux_amd64.tar.gz
     echo "<sha256 from checksums.txt>  adotaint.tar.gz" | sha256sum -c -
-    tar -xzf adotaint.tar.gz --strip-components=1 adotaint_v0.13.0_linux_amd64/adotaint
+    tar -xzf adotaint.tar.gz --strip-components=1 adotaint_v0.14.0_linux_amd64/adotaint
     mkdir -p "$(Build.ArtifactStagingDirectory)/sarif"
     ./adotaint scan --root "$(Build.SourcesDirectory)" --config "$(Agent.TempDirectory)/adotaint.yml" \
       --sarif "$(Build.ArtifactStagingDirectory)/sarif/adotaint.sarif"
@@ -146,7 +151,7 @@ Each release ships `checksums.txt`, a CycloneDX SBOM and a build provenance atte
 
 ```sh
 sha256sum -c checksums.txt --ignore-missing   # macOS: shasum -a 256 -c checksums.txt --ignore-missing
-gh attestation verify adotaint_v0.13.0_linux_amd64.tar.gz --repo cescomar/adotaint
+gh attestation verify adotaint_v0.14.0_linux_amd64.tar.gz --repo cescomar/adotaint
 ```
 
 ## License
