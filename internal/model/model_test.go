@@ -167,6 +167,14 @@ func TestForwardedListsAreBoundedAndComplete(t *testing.T) {
 	}
 	twice["t15.yml"] = "steps:\n- template: x.yml@other\n  parameters:\n    steps:\n    - ${{ parameters.x }}\n"
 	branches["t15.yml"] = "steps:\n- ${{ parameters.x }}\n"
+	copied := map[string]string{"p.yml": "steps:\n- template: t1.yml\n  parameters:\n    o: {displayName: x}\n"}
+	pair := func(v string) string {
+		return "${{ each " + v + " in parameters.o }}:\n        ${{ " + v + ".key }}: ${{ " + v + ".value }}\n"
+	}
+	for i := 1; i < 25; i++ {
+		copied["t"+strconv.Itoa(i)+".yml"] = "steps:\n- template: t" + strconv.Itoa(i+1) + ".yml\n  parameters:\n    o:\n" + "      " + pair("p") + "      " + pair("q") + "      " + pair("r")
+	}
+	copied["t25.yml"] = "steps:\n- template: x.yml@other\n  parameters:\n    pre:\n    - " + pair("p")
 	unknown := "steps:\n- template: t.yml\n  parameters:\n    ${{ if a }}:\n      x: ${{ parameters.nope }}\n    ${{ else }}:\n      x: []\n"
 	cases := map[string]struct {
 		files map[string]string
@@ -175,6 +183,7 @@ func TestForwardedListsAreBoundedAndComplete(t *testing.T) {
 	}{
 		"inserted twice at each level": {twice, 2000, []string{ReasonExternalTemplate, ReasonLimitInclusions}},
 		"three branches at each level": {branches, 1, nil},
+		"three copies at each level":   {copied, 0, []string{ReasonExternalTemplate}},
 		"unknown branch, list item":    {map[string]string{"p.yml": unknown, "t.yml": "steps:\n- ${{ parameters.x }}\n"}, 0, []string{ReasonDynamicStructure}},
 		"unknown branch, whole value":  {map[string]string{"p.yml": unknown, "t.yml": "steps: ${{ parameters.x }}\n"}, 0, []string{ReasonDynamicStructure}},
 		"unknown branch, copied pairs": {map[string]string{
@@ -187,6 +196,8 @@ func TestForwardedListsAreBoundedAndComplete(t *testing.T) {
 		"each in a mapping hides the outer variable": {map[string]string{
 			"p.yml": "parameters:\n- name: a\n  default: [{bash: echo}]\n- name: b\n  default: [{bash: echo}]\nsteps:\n- ${{ each s in parameters.a }}:\n  - template: t.yml\n    parameters:\n      ${{ each s in parameters.b }}:\n        x:\n        - ${{ s }}\n",
 			"t.yml": "steps: ${{ parameters.x }}\n"}, 0, []string{ReasonDynamicStructure}},
+		"empty item": {map[string]string{"p.yml": "steps:\n- {}\n- template: x.yml@other\n  parameters:\n    steps: [{}, {bash: echo}]\n"},
+			1, []string{ReasonDynamicStructure, ReasonExternalTemplate}},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -198,6 +209,43 @@ func TestForwardedListsAreBoundedAndComplete(t *testing.T) {
 				t.Errorf("reasons %v, %d steps; want %v, at most %d", got, len(run.Contexts[0].Steps), tc.want, tc.steps)
 			}
 		})
+	}
+}
+
+// Lists whose text must reach the model, by the scripts found.
+func TestListsAreNotLost(t *testing.T) {
+	const sibling = "parameters:\n- name: tasks\n  default: [{bash: a}]\n- name: meta\n  type: object\n  default: {displayName: Test}\n"
+	for name, tc := range map[string]struct {
+		files map[string]string
+		want  []string
+	}{
+		"an each next to a branch hides nothing in it": {map[string]string{
+			"p.yml": sibling + "jobs:\n- ${{ each x in parameters.tasks }}:\n  - job: j\n    ${{ if true }}:\n      steps: ['${{ x }}']\n    ${{ each x in parameters.meta }}:\n      ${{ x.key }}: ${{ x.value }}\n"},
+			[]string{"a"}},
+		"pairs copied only in some branches keep the default": {map[string]string{
+			"p.yml": "steps:\n- template: t.yml\n  parameters:\n    ${{ if c }}:\n      obj: {tasks: [{bash: a}]}\n",
+			"t.yml": "steps:\n- template: u.yml\n  parameters:\n    ${{ each p in parameters.obj }}:\n      ${{ p.key }}: ${{ p.value }}\n",
+			"u.yml": "parameters:\n  tasks: [{bash: b}]\nsteps:\n- ${{ parameters.tasks }}\n"},
+			[]string{"a", "b"}},
+		"forwarded arguments come where they are written": {map[string]string{
+			"p.yml": "steps:\n- template: t.yml\n  parameters:\n    afterSteps: [{bash: b}]\n",
+			"t.yml": "steps:\n- template: u.yml@lib\n  parameters:\n    beforeSteps: [{bash: a}]\n    ${{ each p in parameters }}:\n      ${{ p.key }}: ${{ p.value }}\n"},
+			[]string{"a", "b"}},
+		"a step made of copied pairs tells the kind": {map[string]string{
+			"p.yml": "parameters:\n- name: obj\n  default: {bash: a}\nsteps:\n- template: t.yml@lib\n  parameters:\n    pre:\n    - ${{ each p in parameters.obj }}:\n        ${{ p.key }}: ${{ p.value }}\n    post:\n    - displayName: x\n      ${{ if c }}: {bash: b}\n"},
+			[]string{"a", "b"}},
+	} {
+		run, err := builder(t, repo(t, tc.files), roomy, 1<<20).BuildExplicit([]string{"p.yml"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for _, s := range run.Contexts[0].Steps {
+			got = append(got, s.Value.Value)
+		}
+		if !slices.Equal(got, tc.want) {
+			t.Errorf("%s: scripts %q, want %q", name, got, tc.want)
+		}
 	}
 }
 

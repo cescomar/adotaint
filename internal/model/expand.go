@@ -154,8 +154,9 @@ func forwarded(f *yamlx.File, params map[string]*Binding, key, value, cond *yaml
 			}
 		}
 		entries = append(entries, yamlx.Entry{
-			Key:   &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: name},
-			Value: &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: "${{ parameters." + name + " }}"},
+			Key: &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: name},
+			// Where the pair is written, for the order of the arguments (passed).
+			Value: &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: "${{ parameters." + name + " }}", Line: key.Line, Column: key.Column},
 			Cond:  c,
 		})
 	}
@@ -356,10 +357,10 @@ func hasExpression(n *yaml.Node) bool {
 }
 
 // sole reports whether b is one value whatever the conditions: no caller along its forwarding
-// chain passes alternatives under `${{ if }}`.
+// chain passes alternatives, or the only value, under `${{ if }}`.
 func sole(b *Binding) bool {
 	for range maxForwarding + 1 {
-		if b == nil || len(b.Alts) > 0 {
+		if b == nil || b.Optional || len(b.Alts) > 0 {
 			return false
 		}
 		v, ok := yamlx.Scalar(b.Node)
@@ -462,7 +463,7 @@ func (e *expander) each(fr frame, m *yaml.Node, key, base string, f func(fr fram
 		}
 		if en.File == nil {
 			prefix += condSegment(m, en.Cond)
-			in = in.hide(m)
+			in = in.hide(m, en.Key)
 		}
 		e.conds = append(e.conds, &Conditional{File: fr.file.Path, Line: en.Cond.Line})
 		f(in, en, prefix)
@@ -786,21 +787,48 @@ func (e *expander) kindOf(fr frame, n *yaml.Node) (kind string) {
 	}
 	for _, item := range n.Content {
 		k := ""
-		if item.Kind != yaml.MappingNode {
+		if item.Kind == yaml.MappingNode {
+			k = e.itemKind(fr, item)
+		} else {
 			k = e.kindOf(fr, item)
 		}
-		for i := 0; item.Kind == yaml.MappingNode && i+1 < len(item.Content) && (k == "" || k == "template"); i += 2 {
-			switch key := item.Content[i].Value; {
-			case key == "stage":
-				k = "stages"
-			case key == "job" || key == "deployment":
-				k = "jobs"
-			case slices.Contains(stepKinds, key):
-				k = "steps"
-			case key == "template":
-				k = "template"
-			case strings.HasPrefix(key, "${{"):
-				k = cmp.Or(e.kindOf(fr.loop(key), item.Content[i+1]), k)
+		if k != "" && k != "template" {
+			return k
+		}
+		kind = cmp.Or(kind, k)
+	}
+	return kind
+}
+
+// itemKind is kindOf for a list item, or for a mapping under one of its `${{ }}` keys: by the
+// first key that says so, a pair copied from a parameter (copied) included.
+func (e *expander) itemKind(fr frame, m *yaml.Node) (kind string) {
+	for i := 0; i+1 < len(m.Content); i += 2 {
+		key, value, k := m.Content[i], m.Content[i+1], ""
+		switch {
+		case key.Value == "stage":
+			return "stages"
+		case key.Value == "job" || key.Value == "deployment":
+			return "jobs"
+		case slices.Contains(stepKinds, key.Value):
+			return "steps"
+		case key.Value == "template":
+			k = "template"
+		case !strings.HasPrefix(key.Value, "${{"):
+		case value.Kind != yaml.MappingNode:
+			k = e.kindOf(fr.loop(key.Value), value)
+		default:
+			param, _ := copyOf(key, value)
+			if param == "" {
+				k = e.itemKind(fr.loop(key.Value), value)
+				break
+			}
+			copied, _ := ResolveAll(fr.params[strings.ToLower(param)])
+			for _, b := range copied {
+				// Only a literal mapping is copied; following the others would multiply at each level.
+				if b.Node.Kind == yaml.MappingNode && !hasExpression(b.Node) && (k == "" || k == "template") {
+					k = cmp.Or(e.itemKind(fr.in(b), b.Node), k)
+				}
 			}
 		}
 		if k != "" && k != "template" {
@@ -843,7 +871,7 @@ func (e *expander) bind(caller frame, tf *yamlx.File, item *yaml.Node, argsPath 
 			if en.Cond == nil {
 				main = b // a repeated key keeps its last value
 			} else {
-				b.Loops = caller.hide(args).loops
+				b.Loops = caller.hide(args, en.Key).loops
 				alts = append(alts, b)
 			}
 		}
@@ -970,22 +998,32 @@ func (fr frame) loop(key string) frame {
 	return fr
 }
 
-// hide returns the frame for values under the `${{ }}` keys of mapping m: a variable of an
-// `${{ each }}` among them is unknown there, never the one of an enclosing list.
-func (fr frame) hide(m *yaml.Node) frame {
-	if len(fr.loops) == 0 || m.Kind != yaml.MappingNode {
+// hide returns the frame for the value of key, which is under `${{ }}` keys of mapping m: the
+// variable of an `${{ each }}` it is under is unknown there, never the one of an enclosing
+// list. An `${{ each }}` next to it hides nothing.
+func (fr frame) hide(m, key *yaml.Node) frame {
+	if len(fr.loops) == 0 {
 		return fr
 	}
-	for i := 0; i+1 < len(m.Content); i += 2 {
-		if !strings.HasPrefix(m.Content[i].Value, "${{") {
-			continue
+	var find func(m *yaml.Node) bool
+	find = func(m *yaml.Node) bool {
+		for i := 0; m.Kind == yaml.MappingNode && i+1 < len(m.Content); i += 2 {
+			k := m.Content[i]
+			if k == key {
+				return true
+			}
+			if !strings.HasPrefix(k.Value, "${{") || !find(m.Content[i+1]) {
+				continue
+			}
+			if x := eachVariable.FindStringSubmatch(k.Value); x != nil && fr.loops[strings.ToLower(x[1])] != nil {
+				fr.loops = maps.Clone(fr.loops)
+				fr.loops[strings.ToLower(x[1])] = nil
+			}
+			return true
 		}
-		if x := eachVariable.FindStringSubmatch(m.Content[i].Value); x != nil && fr.loops[strings.ToLower(x[1])] != nil {
-			fr.loops = maps.Clone(fr.loops)
-			fr.loops[strings.ToLower(x[1])] = nil
-		}
-		fr = fr.hide(m.Content[i+1])
+		return false
 	}
+	find(m)
 	return fr
 }
 
@@ -1017,7 +1055,7 @@ func (e *expander) list(fr frame, seq *yaml.Node, kind, prefix string) {
 		switch {
 		case item.Kind == yaml.ScalarNode:
 			e.insert(fr, item, kind)
-		case item.Kind != yaml.MappingNode:
+		case item.Kind != yaml.MappingNode || len(item.Content) == 0:
 			e.gap(ReasonDynamicStructure, fr.file, item)
 		case len(item.Content) == 2 && strings.HasPrefix(item.Content[0].Value, "${{") && !copies(item):
 			key := item.Content[0]
@@ -1195,7 +1233,7 @@ func (e *expander) job(fr frame, item *yaml.Node, prefix string, next func(strin
 			}
 			stf, base := sf.at(st, p)
 			if st.Cond != nil {
-				stf = stf.hide(strategy)
+				stf = stf.hide(strategy, st.Key)
 			}
 			base += st.Key.Value + "."
 			for _, h := range hooks {
