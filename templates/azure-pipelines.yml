@@ -61,9 +61,9 @@ variables:
   # Pinned release: the SHA-256 is that of the linux_amd64 archive in its checksums.txt.
   # Change both together.
   - name: adotaintVersion
-    value: v0.14.0
+    value: v0.15.0
   - name: adotaintSha256
-    value: a85b05c4d55786d7dbe97761c871695cacbc3d3752beef788000f14c782750ef
+    value: 8d11e4140986813af516ab2d586f33444169abe5a562d991a778d22c862b9a68
 
 pool:
   vmImage: ubuntu-latest
