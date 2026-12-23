@@ -5,6 +5,28 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-23
+
+A false clean is fixed in discovery, so a repository that passed can get a finding (exit 1) or
+a coverage gap (exit 2). The opposite can also happen: a file that is both a pipeline and a
+template of one discovered only now counts as its template, as it already did for any other
+(SPEC §5.3), and findings it gives only when run on its own go away. Name the pipelines
+(`entryPoints`) to analyze each on its own: the findings of those scans do not change.
+Fingerprints and the baseline format do not change.
+
+### Fixed
+
+- Discovery analyzes a pipeline whose `stages`, `jobs` or `steps` is an expression, such as
+  `steps: ${{ parameters.steps }}`. It was skipped in silence. On the 80 repositories of the
+  study this adds one entry point and no finding.
+
+### Changed
+
+- The console summary names the rules the configuration disables: `rules: 6/6 fully
+  evaluated, 1 disabled (YML001)`. A pull request that turned a rule off left no trace there.
+- An entry point that does not exist says so, and to check `entryPoints`, instead of
+  `TemplateNotFound`.
+
 ### Added
 
 - [templates/azure-pipelines.yml](templates/azure-pipelines.yml): a pipeline to copy, with a
