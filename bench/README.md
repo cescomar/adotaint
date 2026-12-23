@@ -250,10 +250,11 @@ templates now expanded), none worse, 7 better.
 
 Every disagreement was checked by hand at the reported line:
 
-- **Injection, adotaint only (4):** all true. `"$(Build.SourceBranch)"` in a PowerShell string
-  (microsoft/terminal), `-e BUILD_BRANCH=$(Build.SourceBranch)` in a template's docker command
-  (onnxruntime), `-SourceBranch '$(Build.SourceBranchName)'` in task arguments (Azure SDK for
-  JS), a PR source branch through `setvariable` in a template (satrapu/aspnet-core-logging).
+- **Injection, adotaint only (4):** all true matches of the rule: a branch name in a PowerShell
+  string, in a template's docker command and in task arguments, and a PR source branch through
+  `setvariable` in a template. True means the value reaches the script; whether it can be
+  exploited there (who can push a branch, what the job can do) was not tested. Projects with
+  findings are not named here.
 - **Injection, pipeline-check only (15):** one false positive (`$(Build.SourceVersion)`, a
   commit SHA, which pipeline-check counts as untrusted with pull request ids and numbers).
   The other 14 are its second check: a free-form `string` template or runtime parameter
@@ -263,11 +264,11 @@ Every disagreement was checked by hand at the reported line:
   or `values:` contributed no text to that check. Splicing it into a script could scan
   clean. YML003 now reports free-form entry strings, including through templates. The
   numbers above are from the original comparison.
-- **persistCredentials, adotaint only (7):** all true, in templates (vscode, terminal) that
+- **persistCredentials, adotaint only (7):** all true, in templates that
   pipeline-check does not follow.
-- **pipeToShell (6):** adotaint only, 3 true (`bash -c "$(curl …)"` in a shared azure-cli
+- **pipeToShell (6):** adotaint only, 3 true (`bash -c "$(curl …)"` in a shared
   template) and 1 debatable (`curl … | sh` inside an exported string that cibuildwheel runs
-  later, wheelwright). adotaint and pipeline-check, 1 true (poutine misses `| sudo bash`).
+  later). adotaint and pipeline-check, 1 true (poutine misses `| sudo bash`).
   pipeline-check only, 1 on a CircleCI orb file that adotaint discovers as a Partial entry
   point: neither is an Azure pipeline finding, and the file should not have been discovered.
 - adotaint's positives without a competitor rule (tokenInScript, and the injections and
@@ -317,7 +318,7 @@ SDKs for Python and JS), YAML-only clones, discovery mode, run on 2026-12-22. `d
 against v0.11.0: no finding lost, no entry point status changed, and only YML003 findings
 gained.
 
-YML003 reported 407 findings in 13 repositories, one per occurrence: 146 are in azure-cli.
+YML003 reported 407 findings in 13 repositories, one per occurrence: 146 are in one of them.
 152 reach an entry file with a top-level key such as `trigger`, `pr`, `schedules`,
 `resources`, `extends`, `pool` or `name`. The other 255 are only in entry files without one,
 mostly templates scanned on their own, where the caller chooses the text. This measures
@@ -345,7 +346,7 @@ follow a caller. Naming the real pipelines as entry points avoids them.
 **Volume.** v0.13.0 scans the stages, jobs and steps passed to templates that are not read
 (8 more uses) and reports one finding per parameter and file: the 595 uses are 274 findings,
 none lost. The other rules gained 21 findings that v0.12.0 hid behind `ExternalTemplate`: 16
-YML001, 4 YML009 and 1 YML002, in roslyn and NuGet.Client. No finding was lost and no entry
+YML001, 4 YML009 and 1 YML002, in two repositories. No finding was lost and no entry
 point changed status.
 
 ## YML003 severity (after 0.13.0)
@@ -365,3 +366,10 @@ chosen when any of its uses is):
 
 The conditions were refined on these same repositories (a first version lowered two chosen
 findings), so the first row is not an independent estimate.
+
+## Matrix, disabled steps and unreadable files (0.14.0)
+
+Same repositories and commits, against the previous build: no finding lost or gained, no rule
+newly incomplete. 7 files that have the keys of a pipeline but do not parse, skipped in silence
+before, are now `NotEvaluated`. 78 script positions read a name that a matrix adotaint
+cannot read may define: they are now a `DynamicValue` gap.
