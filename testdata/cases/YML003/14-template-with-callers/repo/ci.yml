@@ -1,0 +1,18 @@
+parameters:
+- name: msg
+  type: string
+  default: hi
+steps:
+- template: steps.yml@shared
+- template: fixed.yml
+  parameters:
+    text: hello
+- template: forwarded.yml
+  parameters:
+    text: ${{ parameters.msg }}
+- template: computed.yml
+  parameters:
+    text: ${{ upper(parameters.msg) }}
+- template: two-callers.yml
+  parameters:
+    text: hello

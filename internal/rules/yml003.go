@@ -3,6 +3,7 @@ package rules
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 
 	"go.yaml.in/yaml/v3"
@@ -26,31 +27,46 @@ var yml003 = Rule{
 
 func testYML003(run *model.Run, _ map[string]any) Output {
 	var out Output
+	callers, readable := templateCallers(run)
+	followed := map[parameterUse]bool{} // every use an entry point reaches: are all its values known?
+	blind := map[parameterUse]bool{}    // steps (no file) an entry point reaches with sinks it cannot tell
+	var uses []parameterUse             // of each finding
+	var own []bool                      // and whether its step is written in the entry file
 	for _, ctx := range run.Contexts {
 		for _, step := range ctx.Steps {
 			sinks, reasons := stepSinks(step)
+			if len(reasons) > 0 {
+				blind[parameterUse{entry: ctx.Entry, step: step.Node}] = true
+			}
 			if len(reasons) > 0 && possibleParameterSink(step) {
 				out.Unknowns = append(out.Unknowns, gapsAt(step.File, step.Node, reasons...)...)
 			}
 			for _, sk := range sinks {
 				direct := func(ref yamlx.Ref, param string) {
-					texts, _, deep := parameterChoices(ctx, step, param, func(name string, decl *yaml.Node) {
+					use, gaps := parameterUse{ctx.Entry, step.Node, sk.file.Path, ref.Offset}, len(out.Unknowns)
+					texts, unbound, deep := parameterChoices(ctx, step, param, func(name string, decl *yaml.Node) {
 						free, unknown := freeString(decl)
 						if unknown != nil {
 							out.Unknowns = append(out.Unknowns, model.GapAt(ctx.File, unknown, "DynamicValue"))
 						}
 						if free && macroName.MatchString(name) {
 							out.Findings = append(out.Findings, yml003Finding(ctx, step, sk, ref, name))
+							uses = append(uses, use)
+							own = append(own, step.File == ctx.File)
 						}
 					})
 					if deep {
 						out.Unknowns = append(out.Unknowns, model.GapAt(sk.file, sk.node, "PropagationDepth"))
 					}
+					known := readable[ctx.Entry] && !unbound
 					for _, t := range texts {
+						known = known && fixedText(t.node)
 						if parameterValue(step, t.file, t.node, nil) {
 							out.Unknowns = append(out.Unknowns, model.GapAt(t.file, t.node, "DynamicValue"))
 						}
 					}
+					before, again := followed[use]
+					followed[use] = known && len(out.Unknowns) == gaps && (before || !again)
 				}
 				if parameterValue(step, sk.file, sk.node, direct) {
 					out.Unknowns = append(out.Unknowns, model.GapAt(sk.file, sk.node, "DynamicValue"))
@@ -58,7 +74,60 @@ func testYML003(run *model.Run, _ map[string]any) Output {
 			}
 		}
 	}
+	for i := range out.Findings {
+		use := uses[i]
+		by := callers[use.entry]
+		// Every caller must reach this use with known values. Otherwise what the template may
+		// receive is unknown, and its own parameter stays the evidence. A step in another file
+		// proves nothing: a caller may reach it without this template.
+		unproven := func(caller string) bool {
+			return blind[parameterUse{entry: caller, step: use.step}] || !followed[parameterUse{caller, use.step, use.file, use.offset}]
+		}
+		if own[i] && len(by) > 0 && !slices.ContainsFunc(by, unproven) {
+			f := &out.Findings[i]
+			f.Severity = Low
+			f.Detail += fmt.Sprintf(" %s is also a template of %s: the values passed there were checked.", use.entry, by[0])
+		}
+	}
 	return out
+}
+
+// parameterUse is one ${{ parameters.x }} in a sink of a step, as an entry point expands it.
+type parameterUse struct {
+	entry  string
+	step   *yaml.Node
+	file   string
+	offset int
+}
+
+// fixedText reports whether n is literal text: no template, runtime or macro expression.
+func fixedText(n *yaml.Node) bool {
+	s, ok := yamlx.Scalar(n)
+	return ok && !strings.Contains(s, "${{") && !strings.Contains(s, "$[") && !strings.Contains(s, "$(")
+}
+
+// templateCallers lists, for each discovered entry point, the others that expand it as a
+// template: those not fully modeled, or discovery would have dropped it. A file the user named
+// is a pipeline: it has none. readable tells the entry points whose inclusions were all
+// expanded with the arguments they have: no unread argument, no limit, no inclusion cycle.
+func templateCallers(run *model.Run) (callers map[string][]string, readable map[string]bool) {
+	callers, readable = map[string][]string{}, map[string]bool{}
+	if run.Source != "Discovered" {
+		return callers, readable
+	}
+	for _, e := range run.Entries {
+		readable[e.Path] = !e.UnreadArguments && !slices.ContainsFunc(e.Reasons, func(reason string) bool {
+			return reason == model.ReasonTemplateCycle || strings.HasPrefix(reason, "Limit")
+		})
+	}
+	for _, by := range run.Entries {
+		for path := range by.Files {
+			if _, isEntry := readable[path]; isEntry && path != by.Path {
+				callers[path] = append(callers[path], by.Path)
+			}
+		}
+	}
+	return callers, readable
 }
 
 // yml003Finding is one use of a parameter. Every use in a file has the same path, key and

@@ -1,0 +1,242 @@
+{
+  "description": "Discovery scans every template on its own, because their callers are Partial. A free-form parameter is Low there when every caller found reaches the use with values that were followed: fixed text (fixed.yml) or an entry parameter, reported on its own (forwarded.yml). It stays Medium when a caller passes a computed value, inserts arguments that cannot be read (insert.yml), when one of two callers is unknown (two-callers.yml), and when the file is only named where it is not expanded (pipeline.yml). shared.yml is Low for its own parameter, but Medium for the one middle.yml forwards: route.yml reaches that step directly, which says nothing about middle.yml.",
+  "exitCode": 2,
+  "entryPoints": [
+    {
+      "path": "ci.yml",
+      "status": "Partial",
+      "reasons": [
+        "ExternalTemplate"
+      ]
+    },
+    {
+      "path": "computed.yml",
+      "status": "Evaluated",
+      "reasons": []
+    },
+    {
+      "path": "fixed.yml",
+      "status": "Evaluated",
+      "reasons": []
+    },
+    {
+      "path": "forwarded.yml",
+      "status": "Evaluated",
+      "reasons": []
+    },
+    {
+      "path": "insert.yml",
+      "status": "Partial",
+      "reasons": [
+        "DynamicStructure",
+        "ExternalTemplate"
+      ]
+    },
+    {
+      "path": "inserted.yml",
+      "status": "Evaluated",
+      "reasons": []
+    },
+    {
+      "path": "middle.yml",
+      "status": "Partial",
+      "reasons": [
+        "ExternalTemplate"
+      ]
+    },
+    {
+      "path": "other.yml",
+      "status": "Partial",
+      "reasons": [
+        "DynamicStructure",
+        "ExternalTemplate"
+      ]
+    },
+    {
+      "path": "pipeline.yml",
+      "status": "Evaluated",
+      "reasons": []
+    },
+    {
+      "path": "route.yml",
+      "status": "Partial",
+      "reasons": [
+        "ExternalTemplate"
+      ]
+    },
+    {
+      "path": "shared.yml",
+      "status": "Evaluated",
+      "reasons": []
+    },
+    {
+      "path": "two-callers.yml",
+      "status": "Evaluated",
+      "reasons": []
+    }
+  ],
+  "rules": {
+    "YML001": {
+      "status": "Partial",
+      "reasons": [
+        "DynamicStructure",
+        "DynamicValue",
+        "ExternalTemplate"
+      ]
+    },
+    "YML002": {
+      "status": "Partial",
+      "reasons": [
+        "DynamicStructure",
+        "ExternalTemplate"
+      ]
+    },
+    "YML003": {
+      "status": "Partial",
+      "reasons": [
+        "DynamicStructure",
+        "DynamicValue",
+        "ExternalTemplate"
+      ]
+    },
+    "YML008": {
+      "status": "Partial",
+      "reasons": [
+        "DynamicStructure",
+        "ExternalTemplate"
+      ]
+    },
+    "YML009": {
+      "status": "Partial",
+      "reasons": [
+        "DynamicStructure",
+        "DynamicValue",
+        "ExternalTemplate"
+      ]
+    },
+    "YML010": {
+      "status": "Partial",
+      "reasons": [
+        "DynamicStructure",
+        "ExternalTemplate"
+      ]
+    },
+    "YML011": {
+      "status": "Partial",
+      "reasons": [
+        "DynamicStructure",
+        "ExternalTemplate"
+      ]
+    }
+  },
+  "findings": [
+    {
+      "ruleId": "YML003",
+      "severity": "Medium",
+      "file": "computed.yml",
+      "line": 6,
+      "column": 14,
+      "structuralPath": "parameters[text]",
+      "key": "parameters.text",
+      "entryPoints": [
+        "computed.yml"
+      ]
+    },
+    {
+      "ruleId": "YML003",
+      "severity": "Low",
+      "file": "fixed.yml",
+      "line": 6,
+      "column": 14,
+      "structuralPath": "parameters[text]",
+      "key": "parameters.text",
+      "entryPoints": [
+        "fixed.yml"
+      ]
+    },
+    {
+      "ruleId": "YML003",
+      "severity": "Medium",
+      "file": "forwarded.yml",
+      "line": 6,
+      "column": 14,
+      "structuralPath": "parameters[msg]",
+      "key": "parameters.msg",
+      "entryPoints": [
+        "ci.yml"
+      ]
+    },
+    {
+      "ruleId": "YML003",
+      "severity": "Low",
+      "file": "forwarded.yml",
+      "line": 6,
+      "column": 14,
+      "structuralPath": "parameters[text]",
+      "key": "parameters.text",
+      "entryPoints": [
+        "forwarded.yml"
+      ]
+    },
+    {
+      "ruleId": "YML003",
+      "severity": "Medium",
+      "file": "inserted.yml",
+      "line": 6,
+      "column": 14,
+      "structuralPath": "parameters[text]",
+      "key": "parameters.text",
+      "entryPoints": [
+        "inserted.yml"
+      ]
+    },
+    {
+      "ruleId": "YML003",
+      "severity": "Medium",
+      "file": "pipeline.yml",
+      "line": 6,
+      "column": 14,
+      "structuralPath": "parameters[text]",
+      "key": "parameters.text",
+      "entryPoints": [
+        "pipeline.yml"
+      ]
+    },
+    {
+      "ruleId": "YML003",
+      "severity": "Low",
+      "file": "shared.yml",
+      "line": 6,
+      "column": 14,
+      "structuralPath": "parameters[text]",
+      "key": "parameters.text",
+      "entryPoints": [
+        "shared.yml"
+      ]
+    },
+    {
+      "ruleId": "YML003",
+      "severity": "Medium",
+      "file": "shared.yml",
+      "line": 6,
+      "column": 14,
+      "structuralPath": "parameters[x]",
+      "key": "parameters.x",
+      "entryPoints": [
+        "middle.yml"
+      ]
+    },
+    {
+      "ruleId": "YML003",
+      "severity": "Medium",
+      "file": "two-callers.yml",
+      "line": 6,
+      "column": 14,
+      "structuralPath": "parameters[text]",
+      "key": "parameters.text",
+      "entryPoints": [
+        "two-callers.yml"
+      ]
+    }
+  ]
+}

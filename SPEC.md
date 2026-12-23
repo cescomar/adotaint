@@ -785,6 +785,24 @@ up to three locations as `file:line (Reason)`, then a count.
   parsing, so quoting in the script does not help. Exploitation takes permission to queue
   the pipeline, not just to push a branch. Low for argv without a shell: the value can
   change arguments, not run shell commands.
+  Also Low, in **discovery** only, for a use in a step written in a template whose callers
+  were followed: at least one other entry point (`Partial`, or the template would have been
+  dropped, §5.3) expands the file, and every one that does reaches this use with known
+  values only: literal text (passed or a template's default) or a declared parameter of its
+  own entry file, which is a finding there if it is free-form. An argument absent in some
+  conditional branches is no value there. It stays Medium when a caller
+  - passes anything else: a template, runtime or macro expression, a list or mapping, a name
+    nobody declares;
+  - has, anywhere, template arguments or task inputs that cannot be read (`${{ insert }}` of
+    an expression), or pairs that `${{ each }}` copies from an object chosen at queue time;
+  - was stopped by a limit (§5.2) or an inclusion cycle;
+  - includes the file without reaching the use, or reaches its step with sinks that cannot be
+    told (§6.5).
+
+  A step in another template that this one includes keeps Medium: a caller may reach it
+  another way. So do entry points named by the user. Callers that were not found (another
+  repository, a computed template path) are not known: that is why the finding stays. If the
+  callers go away the severity rises again, and against a baseline that counts as new.
 - **Location and key:** one finding per parameter and file that uses it, however many uses:
   there is one parameter to map or restrict. The key is `parameters.<name>` in the entry
   declaration's spelling, the structural path `parameters[<name>]`. `location` is the `$` of

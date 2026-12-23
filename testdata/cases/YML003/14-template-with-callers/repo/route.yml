@@ -1,0 +1,6 @@
+steps:
+- template: middle.yml
+  parameters:
+    x: $(unknown)
+    more: []
+- template: shared.yml

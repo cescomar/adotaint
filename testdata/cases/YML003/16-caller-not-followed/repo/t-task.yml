@@ -1,0 +1,13 @@
+parameters:
+- name: text
+  type: string
+  default: hi
+- name: opts
+  type: object
+  default: {targetType: inline}
+steps:
+- task: Bash@3
+  inputs:
+    ${{ each pair in parameters.opts }}:
+      ${{ pair.key }}: ${{ pair.value }}
+    script: echo ${{ parameters.text }}

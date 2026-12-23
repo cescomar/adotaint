@@ -1,0 +1,12 @@
+parameters:
+- name: x
+  type: string
+  default: hi
+steps:
+- template: x.yml@shared
+- template: t-multiline.yml
+  parameters:
+    text: |-
+      ${{
+        upper(parameters.x)
+      }}

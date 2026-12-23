@@ -43,6 +43,10 @@ type EntryCoverage struct {
 	Reasons []string
 	Gaps    []Gap // where each reason arises (SPEC §10.3), sorted and distinct
 	Files   map[string]bool
+	// UnreadArguments: some template arguments or task inputs could not be read (a
+	// DynamicStructure gap at them), or pairs somewhere are copied from an object chosen at
+	// queue time: a template below may receive other values, or run them, than the model shows.
+	UnreadArguments bool
 }
 
 // Gap is a reason code and the position of the YAML node that caused it, in a file named as

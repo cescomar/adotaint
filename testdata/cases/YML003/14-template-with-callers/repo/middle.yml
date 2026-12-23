@@ -1,0 +1,13 @@
+parameters:
+- name: x
+  type: string
+  default: hi
+- name: more
+  type: stepList
+  default:
+  - template: shared.yml
+    parameters:
+      text: ${{ parameters.x }}
+steps:
+- template: steps.yml@shared
+- ${{ parameters.more }}

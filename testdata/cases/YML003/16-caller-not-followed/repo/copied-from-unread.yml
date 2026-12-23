@@ -1,0 +1,9 @@
+parameters:
+- name: extra
+  type: object
+  default: {}
+steps:
+- template: x.yml@shared
+- template: t-middle.yml
+  parameters:
+    ${{ insert }}: ${{ parameters.extra }}

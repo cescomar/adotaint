@@ -1,0 +1,8 @@
+variables:
+- template: pipeline.yml
+steps:
+- template: steps.yml@shared
+- ${{ each name in split('a,b', ',') }}:
+  - template: two-callers.yml
+    parameters:
+      text: ${{ name }}

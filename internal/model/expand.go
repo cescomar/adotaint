@@ -24,6 +24,7 @@ type expander struct {
 	spent, unread counts
 	stack         []string            // files being expanded, for cycles and depth
 	kinds         map[*Binding]string // listKind of each list read
+	unreadArgs    bool                // EntryCoverage.UnreadArguments
 	conds         []*Conditional
 }
 
@@ -293,6 +294,9 @@ func (e *expander) copied(params map[string]*Binding, key, value, cond *yaml.Nod
 		cond = key
 	}
 	for _, b := range bs {
+		if b.File == e.ctx.File && strings.HasPrefix(b.Path, "parameters[") {
+			e.unreadArgs = true // the default of a runtime parameter: whoever queues may write other pairs
+		}
 		switch {
 		case b.Node.Kind == yaml.ScalarNode && b.Node.Tag == "!!null":
 		case b.Node.Kind != yaml.MappingNode || hasExpression(b.Node):
@@ -851,12 +855,14 @@ func (e *expander) bind(caller frame, tf *yamlx.File, item *yaml.Node, argsPath 
 		e.gap(ReasonDynamicStructure, caller.file, unknown) // an item-level key that may pass arguments
 	}
 	if !e.mapping(caller.file, args) {
+		e.unreadArgs = true
 		return out // arguments from an expression: none are known
 	}
 	entries, dynamic := e.entriesOf(caller, args, true)
 	if dynamic != nil {
 		e.gap(ReasonDynamicStructure, caller.file, dynamic) // `${{ insert }}: ${{ parameters.x }}` among the arguments: any may be overridden
 	}
+	e.unreadArgs = e.unreadArgs || unknown != nil || dynamic != nil
 	declare := func(name string, def *yaml.Node, defPath string, open bool) {
 		var main *Binding
 		var alts []*Binding
@@ -1370,10 +1376,12 @@ func (e *expander) step(fr frame, item *yaml.Node, prefix string, next func(stri
 		for _, in := range s.All("inputs") {
 			inFile := cmp.Or(in.File, fr.file) // the inputs mapping may itself be copied
 			if !e.mapping(inFile, in.Value) {
+				e.unreadArgs = true
 				continue
 			}
 			pairs, dynamic := e.entries(fr, in.Value)
 			if dynamic != nil {
+				e.unreadArgs = true
 				e.gap(ReasonDynamicStructure, inFile, dynamic)
 			}
 			unconditional := map[string]int{} // input -> index of its unconditional value

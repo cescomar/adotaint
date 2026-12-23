@@ -246,7 +246,8 @@ func choices(ctx *model.Context, step *model.Step, param string) (texts []locate
 }
 
 // With an entry callback, stop each route at the entry parameter, before reading its
-// default. YML003 needs the declaration, not the texts the other rules scan.
+// default. YML003 needs the declaration, not the texts the other rules scan. free is then
+// about the other routes: one ends at a name that nothing binds or declares.
 func parameterChoices(ctx *model.Context, step *model.Step, param string, entry func(string, *yaml.Node)) (texts []located, free, tooDeep bool) {
 	seen := map[*model.Binding]bool{} // as model.ResolveAll: each value once
 	var walk func(b *model.Binding, name string, file *yamlx.File, depth int)
@@ -258,6 +259,8 @@ func parameterChoices(ctx *model.Context, step *model.Step, param string, entry 
 		if entry != nil && file == ctx.File {
 			if n, decl := entryParameter(ctx, name); decl != nil {
 				entry(n, decl)
+			} else {
+				free = true
 			}
 			return
 		}

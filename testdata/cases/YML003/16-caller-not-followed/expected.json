@@ -1,0 +1,356 @@
+{
+  "description": "No caller here proves what the template receives, so every free-form parameter stays Medium: one of two inclusions has a sink that cannot be told or task inputs that cannot be read, arguments inserted further up reach the template through copied pairs, the pairs come from an object chosen at queue time (with or without the name in its default), the value is a runtime expression, a macro, a list or a multi-line expression, it names a parameter nobody declares, and another caller is in an inclusion cycle with the template.",
+  "exitCode": 2,
+  "entryPoints": [
+    {
+      "path": "computed-mode.yml",
+      "status": "Partial",
+      "reasons": [
+        "DynamicStructure",
+        "ExternalTemplate"
+      ]
+    },
+    {
+      "path": "copied-from-unread.yml",
+      "status": "Partial",
+      "reasons": [
+        "DynamicStructure",
+        "ExternalTemplate"
+      ]
+    },
+    {
+      "path": "cycle-other.yml",
+      "status": "Partial",
+      "reasons": [
+        "TemplateCycle"
+      ]
+    },
+    {
+      "path": "cycle.yml",
+      "status": "Partial",
+      "reasons": [
+        "TemplateCycle"
+      ]
+    },
+    {
+      "path": "list.yml",
+      "status": "Partial",
+      "reasons": [
+        "ExternalTemplate"
+      ]
+    },
+    {
+      "path": "macro.yml",
+      "status": "Partial",
+      "reasons": [
+        "ExternalTemplate"
+      ]
+    },
+    {
+      "path": "multiline.yml",
+      "status": "Partial",
+      "reasons": [
+        "ExternalTemplate"
+      ]
+    },
+    {
+      "path": "queue-object-empty.yml",
+      "status": "Partial",
+      "reasons": [
+        "ExternalTemplate"
+      ]
+    },
+    {
+      "path": "queue-object.yml",
+      "status": "Partial",
+      "reasons": [
+        "ExternalTemplate"
+      ]
+    },
+    {
+      "path": "runtime.yml",
+      "status": "Partial",
+      "reasons": [
+        "ExternalTemplate"
+      ]
+    },
+    {
+      "path": "t-copied.yml",
+      "status": "Partial",
+      "reasons": [
+        "ExternalTemplate"
+      ]
+    },
+    {
+      "path": "t-cycle.yml",
+      "status": "Partial",
+      "reasons": [
+        "TemplateCycle"
+      ]
+    },
+    {
+      "path": "t-list.yml",
+      "status": "Evaluated",
+      "reasons": []
+    },
+    {
+      "path": "t-macro.yml",
+      "status": "Evaluated",
+      "reasons": []
+    },
+    {
+      "path": "t-middle.yml",
+      "status": "Partial",
+      "reasons": [
+        "ExternalTemplate"
+      ]
+    },
+    {
+      "path": "t-mode.yml",
+      "status": "Evaluated",
+      "reasons": []
+    },
+    {
+      "path": "t-multiline.yml",
+      "status": "Evaluated",
+      "reasons": []
+    },
+    {
+      "path": "t-object-empty.yml",
+      "status": "Evaluated",
+      "reasons": []
+    },
+    {
+      "path": "t-object.yml",
+      "status": "Evaluated",
+      "reasons": []
+    },
+    {
+      "path": "t-runtime.yml",
+      "status": "Evaluated",
+      "reasons": []
+    },
+    {
+      "path": "t-task.yml",
+      "status": "Evaluated",
+      "reasons": []
+    },
+    {
+      "path": "t-undeclared.yml",
+      "status": "Evaluated",
+      "reasons": []
+    },
+    {
+      "path": "undecidable-sink.yml",
+      "status": "Partial",
+      "reasons": [
+        "ExternalTemplate"
+      ]
+    },
+    {
+      "path": "undeclared.yml",
+      "status": "Partial",
+      "reasons": [
+        "ExternalTemplate"
+      ]
+    }
+  ],
+  "rules": {
+    "YML001": {
+      "status": "Partial",
+      "reasons": [
+        "DynamicStructure",
+        "DynamicValue",
+        "ExternalTemplate",
+        "TemplateCycle"
+      ]
+    },
+    "YML002": {
+      "status": "Partial",
+      "reasons": [
+        "DynamicStructure",
+        "ExternalTemplate",
+        "TemplateCycle"
+      ]
+    },
+    "YML003": {
+      "status": "Partial",
+      "reasons": [
+        "DynamicStructure",
+        "DynamicValue",
+        "ExternalTemplate",
+        "TemplateCycle"
+      ]
+    },
+    "YML008": {
+      "status": "Partial",
+      "reasons": [
+        "DynamicStructure",
+        "DynamicValue",
+        "ExternalTemplate",
+        "TemplateCycle"
+      ]
+    },
+    "YML009": {
+      "status": "Partial",
+      "reasons": [
+        "DynamicStructure",
+        "DynamicValue",
+        "ExternalTemplate",
+        "TemplateCycle"
+      ]
+    },
+    "YML010": {
+      "status": "Partial",
+      "reasons": [
+        "DynamicStructure",
+        "DynamicValue",
+        "ExternalTemplate",
+        "TemplateCycle"
+      ]
+    },
+    "YML011": {
+      "status": "Partial",
+      "reasons": [
+        "DynamicStructure",
+        "DynamicValue",
+        "ExternalTemplate",
+        "TemplateCycle"
+      ]
+    }
+  },
+  "findings": [
+    {
+      "ruleId": "YML003",
+      "severity": "Medium",
+      "file": "t-copied.yml",
+      "line": 6,
+      "column": 14,
+      "structuralPath": "parameters[text]",
+      "key": "parameters.text",
+      "entryPoints": [
+        "t-copied.yml"
+      ]
+    },
+    {
+      "ruleId": "YML003",
+      "severity": "Medium",
+      "file": "t-cycle.yml",
+      "line": 6,
+      "column": 14,
+      "structuralPath": "parameters[text]",
+      "key": "parameters.text",
+      "entryPoints": [
+        "t-cycle.yml"
+      ]
+    },
+    {
+      "ruleId": "YML003",
+      "severity": "Medium",
+      "file": "t-list.yml",
+      "line": 6,
+      "column": 14,
+      "structuralPath": "parameters[text]",
+      "key": "parameters.text",
+      "entryPoints": [
+        "t-list.yml"
+      ]
+    },
+    {
+      "ruleId": "YML003",
+      "severity": "Medium",
+      "file": "t-macro.yml",
+      "line": 6,
+      "column": 14,
+      "structuralPath": "parameters[text]",
+      "key": "parameters.text",
+      "entryPoints": [
+        "t-macro.yml"
+      ]
+    },
+    {
+      "ruleId": "YML003",
+      "severity": "Medium",
+      "file": "t-mode.yml",
+      "line": 13,
+      "column": 18,
+      "structuralPath": "parameters[text]",
+      "key": "parameters.text",
+      "entryPoints": [
+        "t-mode.yml"
+      ]
+    },
+    {
+      "ruleId": "YML003",
+      "severity": "Medium",
+      "file": "t-multiline.yml",
+      "line": 6,
+      "column": 14,
+      "structuralPath": "parameters[text]",
+      "key": "parameters.text",
+      "entryPoints": [
+        "t-multiline.yml"
+      ]
+    },
+    {
+      "ruleId": "YML003",
+      "severity": "Medium",
+      "file": "t-object-empty.yml",
+      "line": 6,
+      "column": 14,
+      "structuralPath": "parameters[text]",
+      "key": "parameters.text",
+      "entryPoints": [
+        "t-object-empty.yml"
+      ]
+    },
+    {
+      "ruleId": "YML003",
+      "severity": "Medium",
+      "file": "t-object.yml",
+      "line": 6,
+      "column": 14,
+      "structuralPath": "parameters[text]",
+      "key": "parameters.text",
+      "entryPoints": [
+        "t-object.yml"
+      ]
+    },
+    {
+      "ruleId": "YML003",
+      "severity": "Medium",
+      "file": "t-runtime.yml",
+      "line": 6,
+      "column": 14,
+      "structuralPath": "parameters[text]",
+      "key": "parameters.text",
+      "entryPoints": [
+        "t-runtime.yml"
+      ]
+    },
+    {
+      "ruleId": "YML003",
+      "severity": "Medium",
+      "file": "t-task.yml",
+      "line": 13,
+      "column": 18,
+      "structuralPath": "parameters[text]",
+      "key": "parameters.text",
+      "entryPoints": [
+        "t-task.yml"
+      ]
+    },
+    {
+      "ruleId": "YML003",
+      "severity": "Medium",
+      "file": "t-undeclared.yml",
+      "line": 6,
+      "column": 14,
+      "structuralPath": "parameters[text]",
+      "key": "parameters.text",
+      "entryPoints": [
+        "t-undeclared.yml"
+      ]
+    }
+  ]
+}

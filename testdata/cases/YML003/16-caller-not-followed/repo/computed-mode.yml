@@ -1,0 +1,13 @@
+parameters:
+- name: x
+  type: string
+  default: hi
+variables:
+  kind: inline
+steps:
+- template: x.yml@shared
+- template: t-mode.yml
+  parameters:
+    opts: {targetType: "${{ variables.kind }}"}
+    text: ${{ parameters.x }}
+- template: t-mode.yml

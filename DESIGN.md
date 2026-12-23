@@ -96,7 +96,7 @@ from another repository.
 
 ## Verification
 
-- **Golden cases**: 139 input trees with `expected.json` (findings, statuses, reasons).
+- **Golden cases**: 142 input trees with `expected.json` (findings, statuses, reasons).
   YML001 and YML003 cover direct and forwarded values, conditional alternatives, safe
   remediations and cases the rules cannot decide. The report and
   facts produced for every case are validated against their JSON Schemas.
@@ -122,7 +122,9 @@ from another repository.
   through templates. Exploitation takes permission to queue the pipeline, not just to push.
   In a template that discovery scans on its own the caller chooses the text; these were most
   of the findings on real repositories, and in about four of ten uses every caller in the
-  repository passes fixed text ([bench/README.md](bench/README.md#yml003-0130)).
+  repository passes fixed text ([bench/README.md](bench/README.md#yml003-0130)). When every
+  caller found passes known values the finding is Low, not hidden: other repositories may
+  call the template too.
 - YML003 has one finding per parameter and file. A new use of a parameter whose finding is
   already accepted in the baseline does not fail the gate, unless it is more severe.
 - A `$(name)` without a YAML definition is not by itself a finding or gap. It may come from

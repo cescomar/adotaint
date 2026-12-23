@@ -1,0 +1,9 @@
+parameters:
+- name: opts
+  type: object
+  default: {}
+steps:
+- template: t-copied.yml
+  parameters:
+    ${{ each pair in parameters.opts }}:
+      ${{ pair.key }}: ${{ pair.value }}

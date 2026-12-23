@@ -255,7 +255,7 @@ func (b *Builder) model(run *Run, entry string) {
 		run.Entries = append(run.Entries, EntryCoverage{Path: entry, Status: NotEvaluated, Reasons: []string{reason}, Gaps: []Gap{gap}})
 		return
 	}
-	cov := EntryCoverage{Path: entry, Status: Evaluated, Files: e.files, Gaps: SortGaps(slices.Collect(maps.Keys(e.gaps)))}
+	cov := EntryCoverage{Path: entry, Status: Evaluated, Files: e.files, UnreadArguments: e.unreadArgs, Gaps: SortGaps(slices.Collect(maps.Keys(e.gaps)))}
 	for _, g := range cov.Gaps {
 		cov.Reasons = append(cov.Reasons, g.Reason)
 	}

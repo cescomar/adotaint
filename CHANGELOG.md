@@ -5,6 +5,13 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- YML003 is Low instead of Medium for a template that discovery scans on its own when every
+  caller found in the repository passes known values: 46 of 253 Medium findings on the 80
+  repositories of the study. Nothing is hidden, fingerprints and baselines do not change, and
+  entry points named with `entryPoints` or `--entry-points` keep Medium.
+
 ## [0.13.0] - 2026-12-23
 
 More of a `Partial` pipeline is scanned, so existing pipelines can get new findings, High ones

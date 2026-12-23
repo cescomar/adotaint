@@ -1,0 +1,6 @@
+parameters:
+- name: text
+  type: string
+  default: hi
+steps:
+- bash: echo ${{ parameters.text }}

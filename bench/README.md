@@ -347,3 +347,21 @@ follow a caller. Naming the real pipelines as entry points avoids them.
 none lost. The other rules gained 21 findings that v0.12.0 hid behind `ExternalTemplate`: 16
 YML001, 4 YML009 and 1 YML002, in roslyn and NuGet.Client. No finding was lost and no entry
 point changed status.
+
+## YML003 severity (after 0.13.0)
+
+Same repositories and commits. A template whose callers were all followed is now Low instead
+of Medium: 46 of the 253 Medium findings, 207 stay Medium. Nothing else changes: same
+findings, fingerprints, gaps and statuses. By the classification above (a finding counts as
+chosen when any of its uses is):
+
+| Who chooses the text | Medium before | Medium now |
+|---|---|---|
+| Whoever queues the pipeline | 48 | 48 |
+| Nobody: fixed text | 110 | 70 |
+| Unknown: no callers in the repository | 67 | 61 |
+| Not decidable | 23 | 23 |
+| Not classified (new in 0.13.0) | 5 | 5 |
+
+The conditions were refined on these same repositories (a first version lowered two chosen
+findings), so the first row is not an independent estimate.

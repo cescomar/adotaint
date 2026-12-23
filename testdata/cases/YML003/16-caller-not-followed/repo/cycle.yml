@@ -1,0 +1,4 @@
+steps:
+- template: t-cycle.yml
+  parameters:
+    text: ${{ variables.x }}

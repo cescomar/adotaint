@@ -1,0 +1,10 @@
+parameters:
+- name: args
+  type: object
+  default: {text: hello}
+steps:
+- template: x.yml@shared
+- template: t-object.yml
+  parameters:
+    ${{ each pair in parameters.args }}:
+      ${{ pair.key }}: ${{ pair.value }}

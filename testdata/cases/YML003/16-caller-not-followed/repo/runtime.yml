@@ -1,0 +1,11 @@
+parameters:
+- name: x
+  type: string
+  default: hi
+variables:
+  v: ${{ parameters.x }}
+steps:
+- template: x.yml@shared
+- template: t-runtime.yml
+  parameters:
+    text: $[variables.v]

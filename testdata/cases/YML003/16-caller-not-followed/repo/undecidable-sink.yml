@@ -1,0 +1,11 @@
+parameters:
+- name: x
+  type: string
+  default: hi
+steps:
+- template: x.yml@shared
+- template: t-task.yml
+  parameters:
+    opts: {targetType: "$(which)"}
+    text: ${{ parameters.x }}
+- template: t-task.yml
