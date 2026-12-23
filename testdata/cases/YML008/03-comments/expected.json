@@ -1,0 +1,91 @@
+{
+  "description": "A line that is only a comment runs nothing. A comment after a command does not hide the command, a line joined to the one before is not told to be a comment, and a here-document runs the substitutions of a line that looks like one.",
+  "exitCode": 0,
+  "entryPoints": [
+    {
+      "path": "azure-pipelines.yml",
+      "status": "Evaluated",
+      "reasons": []
+    }
+  ],
+  "rules": {
+    "YML001": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML002": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML003": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML008": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML009": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML010": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML011": {
+      "status": "Evaluated",
+      "reasons": []
+    }
+  },
+  "findings": [
+    {
+      "ruleId": "YML008",
+      "severity": "Medium",
+      "file": "azure-pipelines.yml",
+      "line": 10,
+      "column": 5,
+      "structuralPath": "steps[bash#1]",
+      "key": "InlineScript:bash",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML008",
+      "severity": "Medium",
+      "file": "azure-pipelines.yml",
+      "line": 10,
+      "column": 48,
+      "structuralPath": "steps[bash#1]",
+      "key": "InlineScript:bash",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML008",
+      "severity": "Medium",
+      "file": "azure-pipelines.yml",
+      "line": 13,
+      "column": 7,
+      "structuralPath": "steps[bash#2]",
+      "key": "InlineScript:bash",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML008",
+      "severity": "Medium",
+      "file": "azure-pipelines.yml",
+      "line": 16,
+      "column": 9,
+      "structuralPath": "steps[bash#3]",
+      "key": "InlineScript:bash",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    }
+  ]
+}

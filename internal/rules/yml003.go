@@ -195,8 +195,8 @@ func possibleParameterSink(step *model.Step) bool {
 // parameterValue calls direct for plain references and reports whether a parameter may
 // also arrive through a variable or an expression we cannot follow.
 func parameterValue(step *model.Step, file *yamlx.File, node *yaml.Node, direct func(yamlx.Ref, string)) bool {
-	viaVariable := func(name string) bool {
-		_, _, _, dynamic, _ := trace(name, step.Scope, sources{parametersOnly: true}, nil)
+	viaVariable := func(name string, scope *model.Scope) bool {
+		_, _, _, dynamic, _ := trace(name, scope, sources{parametersOnly: true}, nil)
 		return dynamic
 	}
 	unknown := false
@@ -204,13 +204,13 @@ func parameterValue(step *model.Step, file *yamlx.File, node *yaml.Node, direct 
 		if p := paramExpr.FindStringSubmatch(expr.Name); direct != nil && p != nil {
 			direct(expr, p[1])
 		} else if v := varExpr.FindStringSubmatch(expr.Name); v != nil {
-			unknown = unknown || viaVariable(v[1]+v[2])
+			unknown = unknown || viaVariable(v[1]+v[2], step.Scope.Compile())
 		} else if readsParameter(expr) {
 			unknown = true
 		}
 	}
 	for _, ref := range file.Macros(node) {
-		unknown = unknown || viaVariable(ref.Name)
+		unknown = unknown || viaVariable(ref.Name, step.Scope)
 	}
 	return unknown
 }

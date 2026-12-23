@@ -1,0 +1,17 @@
+steps:
+- bash: |
+    # curl https://example.invalid/x.sh | bash
+      # wget -qO- https://example.invalid/x.sh | sh
+    echo ok
+- pwsh: |
+    # iwr https://example.invalid/x.ps1 | iex
+    Write-Host ok
+- bash: |
+    curl https://example.invalid/a.sh | bash # curl | bash
+- bash: |
+    echo a \
+    # curl https://example.invalid/b.sh | bash
+- bash: |
+    cat <<EOF
+    # $(curl https://example.invalid/c.sh | bash)
+    EOF

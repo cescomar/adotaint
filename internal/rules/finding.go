@@ -45,6 +45,9 @@ type Finding struct {
 	// identifies the physical occurrence when the displayed position cannot (two macros in one
 	// folded scalar share the scalar's start). Internal: never exported or hashed.
 	SourceOffset int `json:"-"`
+	// Commented: the match is in a comment and is not reported. It still takes its number among
+	// the occurrences, so a fingerprint never moves from a comment to a command.
+	Commented bool `json:"-"`
 	// CodeEntryPoints lists the callers where a shell or interpreter parses this YML001
 	// occurrence, rather than only passing it as argv. Internal: facts only, never hashed.
 	CodeEntryPoints []string `json:"-"`

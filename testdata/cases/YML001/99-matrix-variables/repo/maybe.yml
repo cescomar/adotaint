@@ -1,0 +1,11 @@
+jobs:
+- job: T
+  strategy:
+    ${{ if eq(variables['Build.Reason'], 'PullRequest') }}:
+      matrix:
+        a: {msg: safe}
+    ${{ else }}:
+      parallel: 2
+  steps:
+  - bash: echo "##vso[task.setvariable variable=target]$MSG"
+  - bash: echo $(target)

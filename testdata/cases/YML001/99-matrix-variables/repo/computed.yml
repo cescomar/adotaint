@@ -1,0 +1,9 @@
+jobs:
+- job: T
+  strategy:
+    matrix:
+      ${{ each v in split('1,2', ',') }}:
+        v${{ v }}:
+          version: ${{ v }}
+  steps:
+  - bash: build $(version)

@@ -1,0 +1,25 @@
+steps:
+- bash: |
+    # codex exec "review"
+    echo ok
+  env:
+    TOKEN: $(System.AccessToken)
+- bash: |
+    # codex exec "old" \
+    codex exec "review"
+  env:
+    TOKEN: $(System.AccessToken)
+- script: |
+    # & codex exec "review"
+  env:
+    TOKEN: $(System.AccessToken)
+- bash: |
+    echo "
+    # "; codex exec "review"
+  env:
+    TOKEN: $(System.AccessToken)
+- pwsh: |
+    <#
+    #> codex exec "review"
+  env:
+    TOKEN: $(System.AccessToken)

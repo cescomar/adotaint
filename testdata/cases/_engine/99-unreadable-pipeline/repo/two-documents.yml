@@ -1,0 +1,5 @@
+steps:
+- bash: echo a
+---
+steps:
+- bash: echo b

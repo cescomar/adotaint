@@ -86,7 +86,7 @@ func yml011Job(ctx *model.Context, steps []*model.Step, token sources, inSinks m
 				for _, h := range hits {
 					out.Findings = append(out.Findings, yml011Finding(ctx.Entry, step, steps[later], h, forms[later]))
 				}
-			} else {
+			} else if runs(hits) {
 				// Only a later step whose credential cannot be decided can change the
 				// outcome; without one, nothing the rule could not read matters here.
 				var after []model.Gap

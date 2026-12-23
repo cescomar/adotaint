@@ -51,6 +51,23 @@ func commandAt(text string) int {
 	return cur.from
 }
 
+// plainComment is a '#' and plain words. Any other character may end what makes the line look
+// like a comment, or run a command in it: a quote or #> opened on an earlier line, ; after
+// it, $( or a backtick in a here-document, & or | where the interpreter is cmd.
+var plainComment = regexp.MustCompile(`^[ \t]*#[\w \t.,:/!#-]*$`)
+
+// commented reports whether the command at text[at] is on a line that is only a comment, with
+// plain words before it, and the line before does not continue on it. A '#' later in a line
+// is not read: telling a comment there takes the quoting.
+func commented(text string, at int) bool {
+	start := strings.LastIndexByte(text[:at], '\n') + 1
+	if !plainComment.MatchString(text[start:at]) {
+		return false
+	}
+	before := strings.TrimSuffix(strings.TrimSuffix(text[:start], "\n"), "\r")
+	return !strings.HasSuffix(before, `\`) && !strings.HasSuffix(before, "`")
+}
+
 // nestedCommand reports whether a quote opening after text holds a command line: the
 // argument of a shell's -c (also -lc) or of PowerShell's -Command. Only a shell reads its
 // argument as commands, so git -c "alias.x=!claude -p y" is one word.

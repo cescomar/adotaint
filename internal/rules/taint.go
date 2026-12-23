@@ -132,7 +132,8 @@ func trace(name string, scope *model.Scope, src sources, rt map[string]*runtimeV
 	if v := rt[key]; v != nil && v.value.source != "" {
 		return v.value.source, v.name, 2, false, v
 	}
-	dynamic = src.dynamic[key] || rt[key] != nil && rt[key].value.dynamic && src.unclassified
+	unread := func(name string) bool { return scope.Unread() && !IsPredefinedVariable(name) }
+	dynamic = src.dynamic[key] || rt[key] != nil && rt[key].value.dynamic && src.unclassified || unread(name)
 	v := scope.Lookup(name)
 	if v == nil {
 		return "", "", 0, dynamic, nil
@@ -169,7 +170,7 @@ func trace(name string, scope *model.Scope, src sources, rt map[string]*runtimeV
 				if w := rt[rk]; w != nil && w.value.source != "" {
 					return w.value.source, v.Name, n.depth + 2, false, w
 				}
-				dynamic = dynamic || src.dynamic[rk] || rt[rk] != nil && rt[rk].value.dynamic && src.unclassified
+				dynamic = dynamic || src.dynamic[rk] || rt[rk] != nil && rt[rk].value.dynamic && src.unclassified || unread(r.Name)
 			}
 			lookup := scope
 			if compile {
@@ -427,7 +428,7 @@ func scanSources(run *model.Run, sourcesOf func(*model.Context) sources, found f
 						}
 					case v != nil:
 						name := v[1] + v[2]
-						if variable := step.Scope.Lookup(name); variable != nil {
+						if variable := step.Scope.Compile().Lookup(name); variable != nil {
 							for _, alt := range variable.All() {
 								if alt.Value == nil || yamlx.IsExpression(alt.Value.Value) {
 									gap(sk, "DynamicValue")
@@ -450,16 +451,6 @@ func scanSources(run *model.Run, sourcesOf func(*model.Context) sources, found f
 	return unknowns
 }
 
-// stepRuns reports whether a step can run: an unconditional enabled: false never does.
-func stepRuns(step *model.Step) bool {
-	for _, e := range step.All("enabled") {
-		if v, _ := yamlx.Scalar(e.Value); e.Cond == nil && strings.EqualFold(strings.TrimSpace(v), "false") {
-			return false
-		}
-	}
-	return true
-}
-
 // setVariables records variable writes from logging commands in the inline scripts of
 // a step for the later steps of its job. Every command is a possible write joined with what
 // was there: the script may branch, the step may not run, and nothing here proves the command
@@ -467,9 +458,6 @@ func stepRuns(step *model.Step) bool {
 // Not followed: scripts in files, commands built at runtime, other jobs (their output
 // variables are DynamicValue).
 func setVariables(ctx *model.Context, step *model.Step, sinks []sink, src sources, rt map[string]*runtimeVar) (unknowns []string) {
-	if !stepRuns(step) {
-		return nil
-	}
 	type write struct {
 		key string
 		v   *runtimeVar

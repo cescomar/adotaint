@@ -1,0 +1,91 @@
+{
+  "description": "Discovery reports a file that has the keys of a pipeline but cannot be parsed, or holds several documents: NotEvaluated and exit 2, never skipped in silence. Other broken YAML (a chart template, a GitHub Actions workflow) and several manifests are not a pipeline.",
+  "exitCode": 2,
+  "entryPoints": [
+    {
+      "path": "azure-pipelines.yml",
+      "status": "NotEvaluated",
+      "reasons": [
+        "UnsupportedYaml"
+      ]
+    },
+    {
+      "path": "bom.yml",
+      "status": "NotEvaluated",
+      "reasons": [
+        "UnsupportedYaml"
+      ]
+    },
+    {
+      "path": "healthy.yml",
+      "status": "Evaluated",
+      "reasons": []
+    },
+    {
+      "path": "indented.yml",
+      "status": "NotEvaluated",
+      "reasons": [
+        "UnsupportedYaml"
+      ]
+    },
+    {
+      "path": "second-document.yml",
+      "status": "NotEvaluated",
+      "reasons": [
+        "UnsupportedYaml"
+      ]
+    },
+    {
+      "path": "two-documents.yml",
+      "status": "NotEvaluated",
+      "reasons": [
+        "UnsupportedYaml"
+      ]
+    }
+  ],
+  "rules": {
+    "YML001": {
+      "status": "Partial",
+      "reasons": [
+        "UnsupportedYaml"
+      ]
+    },
+    "YML002": {
+      "status": "Partial",
+      "reasons": [
+        "UnsupportedYaml"
+      ]
+    },
+    "YML003": {
+      "status": "Partial",
+      "reasons": [
+        "UnsupportedYaml"
+      ]
+    },
+    "YML008": {
+      "status": "Partial",
+      "reasons": [
+        "UnsupportedYaml"
+      ]
+    },
+    "YML009": {
+      "status": "Partial",
+      "reasons": [
+        "UnsupportedYaml"
+      ]
+    },
+    "YML010": {
+      "status": "Partial",
+      "reasons": [
+        "UnsupportedYaml"
+      ]
+    },
+    "YML011": {
+      "status": "Partial",
+      "reasons": [
+        "UnsupportedYaml"
+      ]
+    }
+  },
+  "findings": []
+}

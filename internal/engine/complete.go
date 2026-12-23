@@ -59,7 +59,7 @@ func Complete(r rules.Rule, effective rules.Severity, raw []rules.Finding) []rul
 		ordinal[group]++
 		f.Fingerprint = Fingerprint(f.RuleID, f.Location.File, f.StructuralPath, f.Key, f.Occurrence)
 	}
-	return merged
+	return slices.DeleteFunc(merged, func(f rules.Finding) bool { return f.Commented })
 }
 
 func compareLocations(a, b rules.Location) int {

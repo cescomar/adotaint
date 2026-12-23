@@ -1,0 +1,7 @@
+jobs:
+- job: T
+  dependsOn: P
+  strategy:
+    matrix: $[ dependencies.P.outputs['m.legs'] ]
+  steps:
+  - bash: echo $(Build.BuildId)

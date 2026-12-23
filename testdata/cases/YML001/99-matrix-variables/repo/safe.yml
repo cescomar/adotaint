@@ -1,0 +1,9 @@
+jobs:
+- job: T
+  strategy:
+    matrix:
+      a: {msg: ubuntu}
+      b: {msg: windows}
+    maxParallel: 2
+  steps:
+  - bash: echo "$(msg)"

@@ -1,0 +1,91 @@
+{
+  "description": "An agent command on a line that is only a comment is not a run. The next line is one even after a comment that ends in a backslash, and so is a command after & where the interpreter may be cmd, after the end of a quote or after the end of a block comment.",
+  "exitCode": 1,
+  "entryPoints": [
+    {
+      "path": "azure-pipelines.yml",
+      "status": "Evaluated",
+      "reasons": []
+    }
+  ],
+  "rules": {
+    "YML001": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML002": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML003": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML008": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML009": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML010": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML011": {
+      "status": "Evaluated",
+      "reasons": []
+    }
+  },
+  "findings": [
+    {
+      "ruleId": "YML010",
+      "severity": "High",
+      "file": "azure-pipelines.yml",
+      "line": 9,
+      "column": 5,
+      "structuralPath": "steps[bash#1]",
+      "key": "InlineScript:codex",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML010",
+      "severity": "High",
+      "file": "azure-pipelines.yml",
+      "line": 13,
+      "column": 9,
+      "structuralPath": "steps[script#0]",
+      "key": "InlineScript:codex",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML010",
+      "severity": "High",
+      "file": "azure-pipelines.yml",
+      "line": 18,
+      "column": 10,
+      "structuralPath": "steps[bash#2]",
+      "key": "InlineScript:codex",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    },
+    {
+      "ruleId": "YML010",
+      "severity": "High",
+      "file": "azure-pipelines.yml",
+      "line": 23,
+      "column": 8,
+      "structuralPath": "steps[pwsh#0]",
+      "key": "InlineScript:codex",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ]
+    }
+  ]
+}

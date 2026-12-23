@@ -257,7 +257,9 @@ func testYML008(run *model.Run, _ map[string]any) Output {
 								continue
 							}
 						}
-						out.Findings = append(out.Findings, yml008Finding(ctx.Entry, step, sk, t, refs[i]))
+						f := yml008Finding(ctx.Entry, step, sk, t, refs[i])
+						f.Commented = commented(text, m[0])
+						out.Findings = append(out.Findings, f)
 					}
 				}
 			})...)

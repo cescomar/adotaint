@@ -1,0 +1,238 @@
+{
+  "description": "Each leg of a matrix is a job with its own variables, written in the job, passed as a parameter or in a conditional branch. A value never crosses to another leg (legs.yml: msg is safe in both) or to another value the leg may have (alternatives.yml), and template expressions never see the matrix (compile-time.yml). Two spellings of a name are one finding (spelling.yml). Legs that cannot be read (computed.yml, runtime.yml) make a name read by a script DynamicValue at the script, never clean; a predefined name (runtime-unused.yml) is not one of theirs. A job that may have no matrix is read without it too (maybe.yml), and a leg without the names it may not have (maybe-name.yml).",
+  "exitCode": 1,
+  "entryPoints": [
+    {
+      "path": "alternatives.yml",
+      "status": "Evaluated",
+      "reasons": []
+    },
+    {
+      "path": "compile-time.yml",
+      "status": "Evaluated",
+      "reasons": []
+    },
+    {
+      "path": "computed.yml",
+      "status": "Evaluated",
+      "reasons": []
+    },
+    {
+      "path": "conditional.yml",
+      "status": "Evaluated",
+      "reasons": []
+    },
+    {
+      "path": "forwarded.yml",
+      "status": "Evaluated",
+      "reasons": []
+    },
+    {
+      "path": "legs.yml",
+      "status": "Evaluated",
+      "reasons": []
+    },
+    {
+      "path": "literal.yml",
+      "status": "Evaluated",
+      "reasons": []
+    },
+    {
+      "path": "maybe-name.yml",
+      "status": "Evaluated",
+      "reasons": []
+    },
+    {
+      "path": "maybe.yml",
+      "status": "Evaluated",
+      "reasons": []
+    },
+    {
+      "path": "runtime-unused.yml",
+      "status": "Evaluated",
+      "reasons": []
+    },
+    {
+      "path": "runtime.yml",
+      "status": "Evaluated",
+      "reasons": []
+    },
+    {
+      "path": "safe.yml",
+      "status": "Evaluated",
+      "reasons": []
+    },
+    {
+      "path": "spelling.yml",
+      "status": "Evaluated",
+      "reasons": []
+    }
+  ],
+  "rules": {
+    "YML001": {
+      "status": "Partial",
+      "reasons": [
+        "DynamicValue"
+      ],
+      "gaps": [
+        {
+          "reason": "DynamicValue",
+          "file": "compile-time.yml",
+          "line": 11,
+          "column": 11
+        },
+        {
+          "reason": "DynamicValue",
+          "file": "computed.yml",
+          "line": 9,
+          "column": 11
+        },
+        {
+          "reason": "DynamicValue",
+          "file": "maybe-name.yml",
+          "line": 11,
+          "column": 11
+        },
+        {
+          "reason": "DynamicValue",
+          "file": "maybe.yml",
+          "line": 11,
+          "column": 11
+        },
+        {
+          "reason": "DynamicValue",
+          "file": "runtime.yml",
+          "line": 7,
+          "column": 11
+        }
+      ]
+    },
+    "YML002": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML003": {
+      "status": "Partial",
+      "reasons": [
+        "DynamicValue"
+      ]
+    },
+    "YML008": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML009": {
+      "status": "Partial",
+      "reasons": [
+        "DynamicValue"
+      ]
+    },
+    "YML010": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML011": {
+      "status": "Evaluated",
+      "reasons": []
+    }
+  },
+  "findings": [
+    {
+      "ruleId": "YML001",
+      "severity": "High",
+      "file": "compile-time.yml",
+      "line": 13,
+      "column": 16,
+      "structuralPath": "jobs[T].steps[bash#2]",
+      "key": "InlineScript:Build.SourceBranch",
+      "entryPoints": [
+        "compile-time.yml"
+      ],
+      "source": "Build.SourceBranch"
+    },
+    {
+      "ruleId": "YML001",
+      "severity": "High",
+      "file": "conditional.yml",
+      "line": 10,
+      "column": 17,
+      "structuralPath": "jobs[T].steps[bash#0]",
+      "key": "InlineScript:msg",
+      "entryPoints": [
+        "conditional.yml"
+      ],
+      "source": "System.PullRequest.SourceBranch",
+      "via": "msg"
+    },
+    {
+      "ruleId": "YML001",
+      "severity": "High",
+      "file": "job.yml",
+      "line": 11,
+      "column": 17,
+      "structuralPath": "jobs[A].steps[bash#0]",
+      "key": "InlineScript:msg",
+      "entryPoints": [
+        "forwarded.yml"
+      ],
+      "source": "Build.SourceBranchName",
+      "via": "msg"
+    },
+    {
+      "ruleId": "YML001",
+      "severity": "High",
+      "file": "job.yml",
+      "line": 15,
+      "column": 17,
+      "structuralPath": "jobs[B].steps[bash#0]",
+      "key": "InlineScript:msg",
+      "entryPoints": [
+        "forwarded.yml"
+      ],
+      "source": "Build.SourceVersionMessage",
+      "via": "msg"
+    },
+    {
+      "ruleId": "YML001",
+      "severity": "High",
+      "file": "legs.yml",
+      "line": 9,
+      "column": 16,
+      "structuralPath": "jobs[T].steps[bash#1]",
+      "key": "InlineScript:other",
+      "entryPoints": [
+        "legs.yml"
+      ],
+      "source": "Build.SourceBranch",
+      "via": "other"
+    },
+    {
+      "ruleId": "YML001",
+      "severity": "High",
+      "file": "literal.yml",
+      "line": 10,
+      "column": 17,
+      "structuralPath": "jobs[T].steps[bash#0]",
+      "key": "InlineScript:msg",
+      "entryPoints": [
+        "literal.yml"
+      ],
+      "source": "Build.SourceBranch",
+      "via": "msg"
+    },
+    {
+      "ruleId": "YML001",
+      "severity": "High",
+      "file": "spelling.yml",
+      "line": 9,
+      "column": 16,
+      "structuralPath": "jobs[T].steps[bash#0]",
+      "key": "InlineScript:msg",
+      "entryPoints": [
+        "spelling.yml"
+      ],
+      "source": "Build.SourceBranch",
+      "via": "msg"
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+jobs:
+- template: job.yml
+  parameters:
+    legs:
+      one:
+        msg: $(Build.SourceBranchName)
+    all:
+      matrix:
+        two: {msg: $(Build.SourceVersionMessage)}

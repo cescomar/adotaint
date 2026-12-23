@@ -1,0 +1,9 @@
+jobs:
+- job: T
+  strategy:
+    matrix:
+      a: {msg: $(other), other: safe}
+      b: {msg: safe, other: $(Build.SourceBranch)}
+  steps:
+  - bash: echo $(msg)
+  - bash: echo $(other)

@@ -84,10 +84,17 @@ func WriteConsole(w io.Writer, r Report, o ConsoleOptions) error {
 		}
 	}
 
-	var gaps []string
+	var gaps, inherited []string // inherited: rules incomplete only because of the entry points
+	located, reasons := map[model.Gap]bool{}, map[string]bool{}
 	for _, ep := range r.EntryPoints {
 		if ep.Status != engine.CoverageEvaluated {
 			gaps = append(gaps, fmt.Sprintf("  entry point %s: %s (%s)%s", ep.Path, ep.Status, strings.Join(ep.Reasons, ", "), at(" at ", ep.Gaps)))
+			for _, g := range ep.Gaps {
+				located[g] = true
+			}
+			for _, reason := range ep.Reasons {
+				reasons[reason] = true
+			}
 		}
 	}
 	evaluatedRules, enabled := 0, 0
@@ -98,7 +105,12 @@ func WriteConsole(w io.Writer, r Report, o ConsoleOptions) error {
 		case engine.StatusEvaluated:
 			evaluatedRules++
 		default:
-			gaps = append(gaps, fmt.Sprintf("  [%s] %s: %s%s", rule.ID, rule.Status, rule.Message, at(" Gaps at ", rule.Gaps)))
+			own := slices.DeleteFunc(slices.Clone(rule.Gaps), func(g model.Gap) bool { return located[g] })
+			if rule.Status == engine.StatusPartial && len(own) == 0 && len(rule.Reasons) > 0 && !slices.ContainsFunc(rule.Reasons, func(reason string) bool { return !reasons[reason] }) {
+				inherited = append(inherited, rule.ID)
+				break
+			}
+			gaps = append(gaps, fmt.Sprintf("  [%s] %s: %s%s", rule.ID, rule.Status, rule.Message, at(" Gaps at ", own)))
 		}
 		enabled++
 	}
@@ -107,6 +119,12 @@ func WriteConsole(w io.Writer, r Report, o ConsoleOptions) error {
 		line("33", "Coverage gaps (%d)", len(gaps))
 		for _, g := range gaps {
 			line("", "%s", g)
+		}
+		if len(inherited) > 0 {
+			line("", "  Partial because of these entry points: %s. Findings may be missing.", strings.Join(inherited, ", "))
+		}
+		if reasons[model.ReasonExternalTemplate] {
+			line("", "  ExternalTemplate: check out the other repository and pass --repository ALIAS=DIR to read its templates.")
 		}
 	}
 

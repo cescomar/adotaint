@@ -247,6 +247,19 @@ func (s *Step) All(key string) []yamlx.Entry {
 	return out
 }
 
+// disabled reports whether the step never runs: `enabled: false` in every execution, and no
+// conditional branch that says otherwise.
+func (s *Step) disabled() bool {
+	off := false
+	for _, e := range s.All("enabled") {
+		if v, _ := yamlx.Scalar(e.Value); !strings.EqualFold(strings.TrimSpace(v), "false") {
+			return false
+		}
+		off = true
+	}
+	return off && (slices.ContainsFunc(s.All("enabled"), func(e yamlx.Entry) bool { return e.Cond == nil }) || supplies(s.Node, "enabled", false))
+}
+
 // ConditionalOf returns the condition of an entry if it has one, else the step's.
 func (s *Step) ConditionalOf(e yamlx.Entry) *Conditional {
 	if e.Cond != nil {
@@ -291,6 +304,11 @@ type Scope struct {
 	parent *Scope
 	vars   map[string]*Variable // lowercase name
 	open   bool                 // names may be defined here that the model does not know (variable group, unresolved template...)
+	// A job with a matrix: legs are the levels its steps run in, one for each leg. In such a
+	// level (or a copy of an inner one below it) compile is the level it stands for.
+	legs    []*Scope
+	compile *Scope
+	unread  bool // the leg could not be read: it may define any name, with a value written in YAML
 }
 
 func newScope(parent *Scope) *Scope { return &Scope{parent: parent, vars: map[string]*Variable{}} }
@@ -301,6 +319,40 @@ func newScope(parent *Scope) *Scope { return &Scope{parent: parent, vars: map[st
 func (s *Scope) Open() bool {
 	for sc := s; sc != nil; sc = sc.parent {
 		if sc.open {
+			return true
+		}
+	}
+	return false
+}
+
+// Compile returns the level where the template expressions of a step are read: a matrix does
+// not exist yet when they are.
+func (s *Scope) Compile() *Scope {
+	if s.compile != nil {
+		return s.compile
+	}
+	return s
+}
+
+// perLeg returns this level as each leg of the job's matrix sees it, nil without a matrix.
+func (s *Scope) perLeg() []*Scope {
+	if s == nil {
+		return nil
+	}
+	if s.legs != nil {
+		return s.legs
+	}
+	var out []*Scope
+	for _, leg := range s.parent.perLeg() {
+		out = append(out, &Scope{parent: leg, vars: s.vars, open: s.open, compile: s})
+	}
+	return out
+}
+
+// Unread reports whether a matrix leg of this level or an outer one could not be read.
+func (s *Scope) Unread() bool {
+	for sc := s; sc != nil; sc = sc.parent {
+		if sc.unread {
 			return true
 		}
 	}

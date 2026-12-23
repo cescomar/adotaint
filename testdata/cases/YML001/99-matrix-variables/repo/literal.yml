@@ -1,0 +1,10 @@
+jobs:
+- job: T
+  strategy:
+    matrix:
+      linux:
+        msg: ubuntu
+      branch:
+        msg: $(Build.SourceBranch)
+  steps:
+  - bash: echo "$(msg)"

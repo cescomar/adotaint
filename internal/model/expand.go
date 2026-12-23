@@ -2,6 +2,7 @@ package model
 
 import (
 	"cmp"
+	"fmt"
 	"maps"
 	"regexp"
 	"slices"
@@ -25,6 +26,8 @@ type expander struct {
 	stack         []string            // files being expanded, for cycles and depth
 	kinds         map[*Binding]string // listKind of each list read
 	unreadArgs    bool                // EntryCoverage.UnreadArguments
+	legJobs       map[*Job][]*Job     // the jobs of the second and later matrix legs
+	legSteps      int                 // step copies added for them (maxLegSteps)
 	conds         []*Conditional
 }
 
@@ -1186,9 +1189,12 @@ func (e *expander) job(fr frame, item *yaml.Node, prefix string, next func(strin
 		if en.Key.Value != "strategy" {
 			continue
 		}
-		// Each matrix leg defines variables (not modeled); an expression may hold a matrix.
+		// Each matrix leg defines variables; an expression may hold a matrix.
 		inner, dynamic := e.entries(fr, en.Value)
 		scope.open = scope.open || dynamic != nil || en.Value.Kind != yaml.MappingNode || slices.ContainsFunc(inner, func(s yamlx.Entry) bool { return s.Key.Value == "matrix" })
+		if !deployment { // only an ordinary job can have a matrix
+			e.matrix(fr.of(en), en, scope)
+		}
 	}
 	jf := fr
 	jf.scope = scope
@@ -1252,6 +1258,151 @@ func (e *expander) job(fr frame, item *yaml.Node, prefix string, next func(strin
 			})
 		}
 	})
+}
+
+// matrix adds to scope the legs of a job's strategy: each leg is a job of its own, with its
+// own variables. A name keeps the value it had before as another possible one. Legs with the
+// same names and only literal values differ in nothing a rule reads: they are kept once. What
+// cannot be read is one more leg, which may define any name; an execution that may have no
+// matrix is one without variables.
+func (e *expander) matrix(fr frame, strategy yamlx.Entry, scope *Scope) {
+	kept, names := map[string]bool{}, map[string]string{} // names: one spelling, whatever the legs write
+	add := func(unread bool, vars []*Variable) {
+		leg := &Scope{parent: scope, vars: map[string]*Variable{}, compile: scope, unread: unread}
+		ids := make([]string, len(vars))
+		for i, v := range vars {
+			ids[i] = strings.ToLower(v.Name)
+			if names[ids[i]] == "" {
+				names[ids[i]] = v.Name
+				if before := scope.Lookup(v.Name); before != nil {
+					names[ids[i]] = before.Name
+				}
+			}
+			v.Name = names[ids[i]]
+			leg.set(v, true)
+			v.Scope = scope // its ${{ variables.X }} were read before the job had a matrix
+			if v.Value != nil && (yamlx.IsExpression(v.Value.Value) || strings.Contains(v.Value.Value, "$(")) {
+				ids[i] += fmt.Sprintf("=%p", v.Value)
+			}
+		}
+		slices.Sort(ids)
+		if id := fmt.Sprint(unread, ids); !kept[id] {
+			kept[id] = true
+			scope.legs = append(scope.legs, leg)
+		}
+	}
+	found, absent := false, strategy.Cond != nil
+	readLeg := func(lf frame, m *yaml.Node) bool {
+		var all, always []*Variable
+		entries, dynamic := e.entries(lf, m)
+		for _, p := range entries {
+			v := Variable{Name: p.Key.Value, File: cmp.Or(p.File, lf.file), Value: scalarOrNil(p.Value)}
+			all = append(all, &v)
+			if p.Cond == nil {
+				same := v
+				always = append(always, &same)
+			}
+		}
+		add(dynamic != nil, all)
+		if len(always) < len(all) { // in some executions the names in conditional branches are absent
+			add(dynamic != nil, always)
+		}
+		return true
+	}
+	readMatrix := func(mf frame, m *yaml.Node) bool {
+		legs, dynamic := e.entries(mf, m)
+		read := dynamic == nil
+		for _, leg := range legs {
+			read = e.mappings(mf.of(leg), leg.Value, readLeg) && read
+		}
+		absent = absent || len(legs) == 0 && read
+		return read
+	}
+	read := e.mappings(fr, strategy.Value, func(sf frame, m *yaml.Node) bool {
+		entries, dynamic := e.entries(sf, m)
+		read, always := dynamic == nil, false
+		for _, s := range entries {
+			if s.Key.Value == "matrix" {
+				found, always = true, always || s.Cond == nil
+				read = e.mappings(sf.of(s), s.Value, readMatrix) && read
+			}
+		}
+		absent = absent || !always
+		return read
+	})
+	if !read {
+		add(true, nil)
+	}
+	if absent && (found || !read) {
+		add(false, nil)
+	}
+}
+
+// of returns the frame for the value of entry en: where it is written, when it was copied by
+// an `${{ each }}`.
+func (fr frame) of(en yamlx.Entry) frame {
+	if en.File != nil {
+		fr.file = en.File
+	}
+	return fr
+}
+
+// maxLegSteps bounds the copies of steps the legs of matrices add to an entry point.
+const maxLegSteps = 100_000
+
+// perLeg adds step s to the model once for each leg of its job's matrix: the first leg keeps
+// the job, every other one is a job on the same pools.
+func (e *expander) perLeg(s *Step, at frame) {
+	legs := s.Scope.perLeg()
+	if len(legs) == 0 {
+		e.ctx.Steps = append(e.ctx.Steps, s)
+		return
+	}
+	if left := maxLegSteps - e.legSteps; len(legs)-1 > left {
+		e.gap(ReasonLimitInclusions, at.file, s.Node)
+		legs = legs[:1+left]
+	}
+	e.legSteps += len(legs) - 1
+	for i, leg := range legs {
+		c := *s
+		c.Scope = leg
+		if i > 0 && s.Job != nil {
+			if e.legJobs == nil {
+				e.legJobs = map[*Job][]*Job{}
+			}
+			for len(e.legJobs[s.Job]) < i {
+				j := &Job{Pools: slices.Clone(s.Job.Pools)}
+				e.legJobs[s.Job] = append(e.legJobs[s.Job], j)
+				e.ctx.Jobs = append(e.ctx.Jobs, j)
+			}
+			c.Job = e.legJobs[s.Job][i-1]
+		}
+		e.ctx.Steps = append(e.ctx.Steps, &c)
+	}
+}
+
+// mappings calls do for every mapping n may stand for: n itself (an empty one for null) or,
+// for `${{ parameters.x }}` or a loop variable, the values bound to it. It reports whether
+// all of them are known and do accepted them.
+func (e *expander) mappings(fr frame, n *yaml.Node, do func(frame, *yaml.Node) bool) bool {
+	switch {
+	case n.Kind == yaml.MappingNode:
+		return do(fr, n)
+	case n.Kind != yaml.ScalarNode:
+		return false
+	case n.Tag == "!!null":
+		return do(fr, &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"})
+	}
+	m := insertion.FindStringSubmatch(strings.TrimSpace(n.Value))
+	if m == nil {
+		return false
+	}
+	bs, known := inserted(fr, n, m[1])
+	for _, b := range bs {
+		// A binding is never itself a plain reference: resolveAll followed those.
+		known = (b.Node.Kind != yaml.ScalarNode || b.Node.Tag == "!!null") && e.mappings(fr.in(b), b.Node, do) && known
+	}
+	return known
 }
 
 // runSteps expands the steps of a job or deployment hook mapping m with frame jf. Each steps
@@ -1344,7 +1495,7 @@ var taskVersion = regexp.MustCompile(`^[0-9]+(?:\.[0-9]+\.[0-9]+)?$`)
 func (e *expander) step(fr frame, item *yaml.Node, prefix string, next func(string) string) {
 	entries, dynamic := e.entries(fr, item)
 	if dynamic != nil {
-		e.gap(ReasonDynamicStructure, fr.file, dynamic)
+		e.gap(ReasonDynamicStructure, fr.file, dynamic) // it may also say enabled: true
 	}
 	s := &Step{File: fr.file, Node: item, Entries: entries, Scope: fr.scope, Params: fr.params, TaskMajor: -1, Job: fr.job}
 	for _, k := range stepKinds {
@@ -1358,6 +1509,9 @@ func (e *expander) step(fr frame, item *yaml.Node, prefix string, next func(stri
 		return
 	}
 	s.Path = prefix + "steps[" + idOf(item, "name", next(s.Kind)) + "]"
+	if dynamic == nil && s.disabled() {
+		return // it never runs: nothing in it is a finding, a gap or a fact
+	}
 	if len(e.conds) > 0 {
 		s.Conditional = e.conds[len(e.conds)-1]
 	}
@@ -1406,7 +1560,7 @@ func (e *expander) step(fr frame, item *yaml.Node, prefix string, next func(stri
 			}
 		}
 	}
-	e.ctx.Steps = append(e.ctx.Steps, s)
+	e.perLeg(s, fr)
 }
 
 // variables adds definitions to scope: a mapping (name: value), or a list of

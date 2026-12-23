@@ -1,0 +1,69 @@
+{
+  "description": "A step with enabled: false never runs: no finding and no gap in it, in any rule. An expression, or false only in one branch, may let it run.",
+  "exitCode": 1,
+  "entryPoints": [
+    {
+      "path": "azure-pipelines.yml",
+      "status": "Evaluated",
+      "reasons": []
+    }
+  ],
+  "rules": {
+    "YML001": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML002": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML003": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML008": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML009": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML010": {
+      "status": "Evaluated",
+      "reasons": []
+    },
+    "YML011": {
+      "status": "Evaluated",
+      "reasons": []
+    }
+  },
+  "findings": [
+    {
+      "ruleId": "YML001",
+      "severity": "High",
+      "file": "azure-pipelines.yml",
+      "line": 17,
+      "column": 15,
+      "structuralPath": "steps[bash#1]",
+      "key": "InlineScript:Build.SourceBranch",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ],
+      "source": "Build.SourceBranch"
+    },
+    {
+      "ruleId": "YML001",
+      "severity": "High",
+      "file": "azure-pipelines.yml",
+      "line": 19,
+      "column": 15,
+      "structuralPath": "steps[bash#2]",
+      "key": "InlineScript:Build.SourceBranch",
+      "entryPoints": [
+        "azure-pipelines.yml"
+      ],
+      "source": "Build.SourceBranch"
+    }
+  ]
+}

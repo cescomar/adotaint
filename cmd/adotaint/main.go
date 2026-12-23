@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"runtime/debug"
 	"strings"
 	"text/tabwriter"
 
@@ -18,7 +19,8 @@ import (
 	"github.com/cescomar/adotaint/internal/rules"
 )
 
-// version is set at release time with -ldflags "-X main.version=vX.Y.Z".
+// version is set at release time with -ldflags "-X main.version=vX.Y.Z"; `go install` and
+// `go build` leave it to the module version Go records in the binary.
 var version = "dev"
 
 const usage = `adotaint: offline static security analyzer for Azure Pipelines YAML
@@ -35,7 +37,12 @@ Usage:
 Exit codes: 0 ok, 1 findings at or above --fail-on (default High), 2 incomplete coverage, 3 error.
 `
 
-func main() { os.Exit(run(os.Args[1:], os.Stdout, os.Stderr)) }
+func main() {
+	if info, ok := debug.ReadBuildInfo(); ok && version == "dev" && strings.HasPrefix(info.Main.Version, "v") {
+		version = info.Main.Version
+	}
+	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
+}
 
 func run(args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 {

@@ -1,0 +1,15 @@
+parameters:
+- name: legs
+  type: object
+- name: all
+  type: object
+jobs:
+- job: A
+  strategy:
+    matrix: ${{ parameters.legs }}
+  steps:
+  - bash: echo "$(msg)"
+- job: B
+  strategy: ${{ parameters.all }}
+  steps:
+  - bash: echo "$(msg)"

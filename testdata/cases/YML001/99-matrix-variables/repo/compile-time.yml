@@ -1,0 +1,13 @@
+variables: {msg: safe}
+jobs:
+- job: T
+  variables:
+    alias: ${{ variables.msg }}
+  strategy:
+    matrix:
+      a: {msg: $(Build.SourceBranch), Build.SourceBranch: local}
+      b: $[ variables.leg ]
+  steps:
+  - bash: echo $(alias)
+  - bash: echo ${{ variables.msg }}
+  - bash: echo ${{ variables['Build.SourceBranch'] }}

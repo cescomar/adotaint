@@ -1,11 +1,15 @@
 package model
 
 import (
+	"bytes"
+	"encoding/binary"
 	"fmt"
 	"maps"
 	"path"
+	"regexp"
 	"slices"
 	"strings"
+	"unicode/utf16"
 
 	"go.yaml.in/yaml/v3"
 
@@ -132,11 +136,12 @@ func (b *Builder) BuildDiscovered(exclude []string) *Run {
 		case reason == "" && looksLikePipeline(f.Root):
 			b.model(run, p)
 		case reason == "":
-		case reason == yamlx.ReasonUnsupportedYaml && f != nil && f.Root != nil && !f.MultiDoc && looksLikePipeline(f.Root):
-			// Looks like a pipeline but uses YAML Azure Pipelines rejects: report it, never ignore it.
+		case reason == yamlx.ReasonUnsupportedYaml && f != nil && (looksLikePipeline(f.Root) || (f.Root == nil || f.MultiDoc) && pipelineText(f.Data)):
+			// Looks like a pipeline but is not YAML this parser or Azure Pipelines accepts: report
+			// it, never ignore it.
 			b.model(run, p)
 		case reason == yamlx.ReasonUnsupportedYaml:
-			// invalid YAML or several documents: not a pipeline
+			// invalid YAML or several documents of something else
 		default:
 			run.RunGaps = append(run.RunGaps, ReasonDiscoveryIncomplete) // unreadable or over a limit: may be a pipeline
 		}
@@ -168,6 +173,53 @@ func dropReached(run *Run) {
 	}
 	run.Entries = slices.DeleteFunc(run.Entries, func(e EntryCoverage) bool { return drop[e.Path] })
 	run.Contexts = slices.DeleteFunc(run.Contexts, func(c *Context) bool { return drop[c.Entry] })
+}
+
+var rootKey = regexp.MustCompile(`^["']?(trigger|stages|jobs|steps|extends|on)["']?[ \t]*:`)
+
+// pipelineText is looksLikePipeline for a file that does not parse or holds several
+// documents: among the lines indented as the first of their document, one starts with a key
+// of a pipeline body and none with the `on:` of a GitHub Actions workflow.
+func pipelineText(data []byte) bool {
+	found, root := false, -1
+	lines := strings.NewReplacer("\r\n", "\n", "\r", "\n").Replace(text(data))
+	for _, line := range strings.Split(lines, "\n") {
+		key := strings.TrimLeft(line, " ")
+		switch {
+		case strings.HasPrefix(line, "---"):
+			root = -1
+			continue
+		case strings.TrimSpace(key) == "" || key[0] == '#' || key[0] == '%':
+			continue
+		case root < 0:
+			root = len(line) - len(key)
+		}
+		if m := rootKey.FindStringSubmatch(key); m != nil && len(line)-len(key) == root {
+			if m[1] == "on" {
+				return false
+			}
+			found = true
+		}
+	}
+	return found
+}
+
+// text decodes a file as YAML does: UTF-16 after a byte order mark, else UTF-8.
+func text(data []byte) string {
+	var order binary.ByteOrder
+	switch {
+	case bytes.HasPrefix(data, []byte{0xFF, 0xFE}):
+		order = binary.LittleEndian
+	case bytes.HasPrefix(data, []byte{0xFE, 0xFF}):
+		order = binary.BigEndian
+	default:
+		return strings.TrimPrefix(string(data), "\uFEFF")
+	}
+	units := make([]uint16, 0, len(data)/2)
+	for i := 2; i+1 < len(data); i += 2 {
+		units = append(units, order.Uint16(data[i:]))
+	}
+	return string(utf16.Decode(units))
 }
 
 var pipelineKeys = []string{"trigger", "pr", "schedules", "resources", "stages", "jobs", "steps", "extends"}

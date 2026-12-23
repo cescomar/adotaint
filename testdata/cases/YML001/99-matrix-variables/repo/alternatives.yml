@@ -1,0 +1,7 @@
+jobs:
+- template: leg.yml
+  parameters:
+    ${{ if eq(variables['Build.Reason'], 'PullRequest') }}:
+      legs: {msg: $(other), other: safe}
+    ${{ else }}:
+      legs: {msg: safe, other: $(Build.SourceBranch)}

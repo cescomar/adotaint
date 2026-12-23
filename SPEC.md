@@ -241,9 +241,13 @@ An entry point is a pipeline definition file; it may **also** be a template. Sou
    Kubernetes manifest) is ignored silently.
    - A YAML file that cannot be read or exceeds a limit during discovery may be a pipeline:
      every rule gets `DiscoveryIncomplete` and is at best `Partial`.
-   - A file with several documents, or that is not valid YAML, is not a pipeline (Azure
-     Pipelines does not accept it): ignored silently in discovery; as an explicit entry point
-     it is `NotEvaluated` with `UnsupportedYaml`.
+   - A file with several documents, or that this parser cannot read, is `NotEvaluated` with
+     `UnsupportedYaml`, as an explicit entry point and, when it looks like a pipeline, in
+     discovery (golden case `_engine/99`): Azure Pipelines may read it, and skipping it
+     would read as clean. Such a file looks like one when, among the lines indented as the
+     first of their document, one starts with `trigger:`, `stages:`, `jobs:`, `steps:` or
+     `extends:` and none with `on:`. Others (a chart template, several Kubernetes manifests)
+     are ignored silently.
    - An explicit entry point that is a mapping without `extends`, `stages`, `jobs` or
      `steps` (in any conditional branch), and with no other coverage gap, runs nothing that
      can be checked (for example a variables template or another tool's YAML): it is
@@ -453,6 +457,21 @@ each the references of its value), `Parameters` (name, type, whether `values:` i
   the scope that declares the variable (it was replaced before the job's own variables
   existed); any other template expression in a variable value is `DynamicValue` when the
   variable reaches a sink.
+- Each leg of a job's `strategy: matrix:` is a job of its own: its steps are read once per
+  leg, with that leg's variables, and values never cross from one leg to another. A name may
+  also keep the value it had before (which one wins when the job defines it too is not
+  modeled). Template expressions, `${{ variables.X }}` included, never see a matrix: they
+  were replaced before it existed. The matrix, a leg or the whole strategy may be a
+  `${{ parameters.x }}` bound to a mapping. What cannot be read (`$[ ... ]`, an `${{ each }}`
+  over computed values) is one more leg that may define any name with a value written in
+  YAML: a name a sink reads, other than one in a predefined namespace, is `DynamicValue`
+  there. A matrix that may be absent (in a conditional branch) adds the job without it, and
+  a leg with names in conditional branches is also read without them. Legs that differ only
+  in literal values are read once; past 100,000 step copies in an entry point the other legs
+  are not read (`LimitInclusions`).
+- A step with `enabled: false` in every execution (no conditional branch says otherwise, and
+  all its keys can be read) never runs: it is not modeled, so no rule, gap or fact comes
+  from it.
 - A `$(name)` without a YAML definition is not by itself a finding or gap. It may come from
   the pipeline UI, a variable group or queue time. In known scopes the facts file exports
   `undefinedVariablesInCodeSinks` (§9) for adoscope's PIP009 to check which are settable.
@@ -710,8 +729,7 @@ up to three locations as `file:line (Reason)`, then a count.
   step without `name:` cannot be read; names allow `-`).
   **Every command is a possible write joined with what was there:** nothing proves the script
   printed it, so a later safe value never clears an earlier one, and `isreadonly` is not
-  honored (the agent enforces it only behind a server flag). Neither command takes effect in a
-  step with `enabled: false`. Only `task.setvariable` is also excluded when every possible
+  honored (the agent enforces it only behind a server flag). Only `task.setvariable` is also excluded when every possible
   `target.settableVariables` forbids it
   (`none`, or a list of literal names without it; a pattern may allow it; a target set only
   in conditional branches may be absent). A value that is not literal (command substitution,
@@ -839,7 +857,13 @@ up to three locations as `file:line (Reason)`, then a count.
   optional leading `-fsSL` flags). `-o -`, multiple URLs and redirections on other file
   descriptors do not establish this exclusion. This is not shell or filesystem evaluation;
   more complex options, quoting, substitutions and redirects may still be reported.
-  Matching is textual: a commented line is still a finding (suppress it).
+  A match on a line that is only a comment is not a finding: the line's first character is
+  `#`, the line before does not end in `\` or a backtick, and only plain words (letters,
+  digits, blanks and `.,:/!#_-`) stand between them. Any other character may close a quote or
+  a block comment opened before, or run the match anyway (`$(` in a here-document, `&` in
+  cmd). It keeps its occurrence number (§10.2), so later fingerprints do not move. Otherwise
+  matching is textual: a command after a `#` later in the line, or in a string that is only
+  printed, is still a finding (suppress it).
 - Sinks the rule cannot decide (§6.5), and a whole script given by an unbound parameter or
   another expression, are reason codes (`DynamicValue`).
 - **Key:** `<sink kind>:<interpreter>` (lower case). **Position:** the start of the match.
@@ -963,11 +987,10 @@ up to three locations as `file:line (Reason)`, then a count.
   - an earlier checkout of the same job with `persistCredentials: true` (YML002);
   - the step is an `AzureCLI` or `AzurePowerShell` task (the service connection's sign-in).
 - An agent with only its own API key, a credential in another job, or the CLI without one of
-  the forms above (`--version`, an install, a management subcommand) is not a finding, and
-  neither is a step with `enabled: false` (as the runtime-variable analysis).
-  Matching remains textual: except for the forms that need command position (`agent`,
-  Gemini's quoted prompt), even a commented or echoed command line can be a finding
-  (suppress it).
+  the forms above (`--version`, an install, a management subcommand) is not a finding.
+  A line that is only a comment is skipped as in YML008. Otherwise matching remains textual:
+  except for the forms that need command position (`agent`, Gemini's quoted prompt), even an
+  echoed command line can be a finding (suppress it).
 - Not covered: other tasks that use a service connection or leave credentials behind (for
   example `AzureKeyVault`, `Docker`, `npmAuthenticate`), and secret variables or personal
   access tokens mapped into `env:`. Known textual false positive, accepted: a name used as
@@ -1007,8 +1030,7 @@ up to three locations as `file:line (Reason)`, then a count.
   reports (the detail says "without a known credential of its own") and YML010 is `Partial`.
 - A credential only in steps before S is not a finding (their process has ended), except a
   checkout that persists the token, which stays in the Git configuration and is YML010's
-  finding on S; neither is a credential only in other jobs: that is the remediation. A step
-  with `enabled: false` is not a finding and is not a later credentialed step. A conditional
+  finding on S; neither is a credential only in other jobs: that is the remediation. A conditional
   S or T is still a finding, with the conditional block noted as YML010 does; mutually
   exclusive `${{ if }}`/`${{ else }}` branches are not distinguished, so an S and a T that
   can never run together are still reported.
@@ -1419,7 +1441,8 @@ accepted by GitHub code scanning and by GitHub Advanced Security for Azure DevOp
 ### 10.6 Console
 
 Grouped by severity then rule; one line per open finding `file:line:column: detail`
-(`(baseline)` when known), the fix once per rule; coverage gaps; suppressions to review;
+(`(baseline)` when known), the fix once per rule; coverage gaps, each entry point once and
+the rules that are `Partial` only because of them on one line; suppressions to review;
 summary line with counts and the exit reason. Suppressed findings are counted, not listed.
 Colors only on a terminal, never when `NO_COLOR` is set, and not on Windows (legacy consoles
 print raw escapes). All lines through the log sanitizer (§2.4) before colors are added.

@@ -1,0 +1,10 @@
+jobs:
+- job: T
+  strategy:
+    ${{ if eq(variables['Build.Reason'], 'PullRequest') }}:
+      matrix:
+        pr: {msg: $(System.PullRequest.SourceBranch)}
+    ${{ else }}:
+      parallel: 2
+  steps:
+  - bash: echo "$(msg)"

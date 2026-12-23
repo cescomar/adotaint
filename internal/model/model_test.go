@@ -304,7 +304,7 @@ func TestDiscovery(t *testing.T) {
 	for _, e := range run.Entries {
 		entries = append(entries, e.Path)
 	}
-	if !slices.Equal(entries, []string{"azure-pipelines.yml", "extends-expr.yml", "other/release-pipeline.yaml", "scalar-extends-trigger.yml"}) {
+	if !slices.Equal(entries, []string{"azure-pipelines.yml", "broken.yml", "extends-expr.yml", "other/release-pipeline.yaml", "scalar-extends-trigger.yml"}) {
 		t.Fatalf("entries %v", entries)
 	}
 	if !slices.Contains(run.RunGaps, ReasonDiscoveryIncomplete) {

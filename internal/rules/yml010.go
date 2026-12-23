@@ -3,6 +3,7 @@ package rules
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/cescomar/adotaint/internal/model"
@@ -258,10 +259,16 @@ func managementCommand(words []shellWord) bool {
 
 // agentHit is one agent run found in a step's scripts.
 type agentHit struct {
-	name string
-	sk   sink
-	t    located
-	ref  yamlx.Ref
+	name      string
+	sk        sink
+	t         located
+	ref       yamlx.Ref
+	commented bool // Finding.Commented
+}
+
+// runs reports whether some hit is not in a comment.
+func runs(hits []agentHit) bool {
+	return slices.ContainsFunc(hits, func(h agentHit) bool { return !h.commented })
 }
 
 // maxAgentsPerLine bounds the names read on one logical line: each one reads the whole line.
@@ -286,9 +293,6 @@ func agentCandidate(text string, start, end int) bool {
 // agentRuns returns every headless agent run in a step's scripts, and the reason codes of
 // the sinks and bound texts that cannot be read. YML010 and YML011 share this detection.
 func agentRuns(ctx *model.Context, step *model.Step) (hits []agentHit, gaps []model.Gap) {
-	if !stepRuns(step) {
-		return nil, nil
-	}
 	type run struct {
 		agent string
 		cmd   int
@@ -300,8 +304,9 @@ func agentRuns(ctx *model.Context, step *model.Step) (hits []agentHit, gaps []mo
 			return
 		}
 		refs := t.file.Find(t.node, agentCommand)
+		written := text // the lines before joining: a comment never continues on the next one
 		text = agentContinuations[shellOf(step)].Replace(text)
-		seen := map[run]bool{} // one finding per agent per command, not per name
+		seen := map[run]int{} // one finding per agent per command, not per name: its place in hits, from 1
 		lineEnd, onLine := -1, 0
 		for i, m := range matches {
 			if m[0] > lineEnd {
@@ -320,9 +325,16 @@ func agentRuns(ctx *model.Context, step *model.Step) (hits []agentHit, gaps []mo
 				continue
 			}
 			agent, cmd := agentRun(strings.ToLower(text[m[2]:m[3]]), text, m[0], m[1])
-			if agent != "" && !seen[run{agent, cmd}] {
-				seen[run{agent, cmd}] = true
-				hits = append(hits, agentHit{agent, sk, t, refs[i]})
+			if agent == "" {
+				continue
+			}
+			hit := agentHit{agent, sk, t, refs[i], commented(written, m[0])}
+			switch at := seen[run{agent, cmd}]; {
+			case at == 0:
+				hits = append(hits, hit)
+				seen[run{agent, cmd}] = len(hits)
+			case hits[at-1].commented:
+				hits[at-1] = hit // a comment joined to the command after it: the command is the finding
 			}
 		}
 	})
@@ -333,7 +345,7 @@ func agentRuns(ctx *model.Context, step *model.Step) (hits []agentHit, gaps []mo
 // the job's OAuth token in the Git configuration for the steps after it, and the gaps of
 // the values that cannot be read.
 func persistsToken(step *model.Step) (path string, gaps []model.Gap) {
-	if !ChecksOut(step) || !stepRuns(step) {
+	if !ChecksOut(step) {
 		return "", nil
 	}
 	for _, e := range step.All("persistCredentials") {
@@ -392,7 +404,7 @@ func testYML010(run *model.Run, _ map[string]any) Output {
 			if len(hits) > 0 {
 				creds, unknowns := credentials(ctx, step, token, persisted[step.Job], inSinks[step], rt)
 				// Gaps only matter when nothing is known to be in reach: a finding already stands.
-				if len(creds) == 0 {
+				if len(creds) == 0 && runs(hits) {
 					out.Unknowns = append(out.Unknowns, gapsAt(step.File, step.Node, unknowns...)...)
 					out.Unknowns = append(out.Unknowns, undecided[step.Job]...)
 				}
@@ -423,9 +435,6 @@ func testYML010(run *model.Run, _ map[string]any) Output {
 // connection task. unknowns: values that cannot be followed, and a task whose name is not
 // known that is given a service connection.
 func credentials(ctx *model.Context, step *model.Step, token sources, persistedBy string, inSink bool, rt map[string]*runtimeVar) (creds, unknowns []string) {
-	if !stepRuns(step) {
-		return nil, nil
-	}
 	mapped := false
 	mappings, dynamic := envMappings(ctx, step)
 	if dynamic {
@@ -486,7 +495,9 @@ func serviceConnection(step *model.Step) bool {
 
 // agentFinding locates a finding at an agent run. YML010 and YML011 add the detail.
 func agentFinding(entry string, step *model.Step, h agentHit) Finding {
-	return scriptFinding(entry, step, h.sk, h.t, h.ref, h.sk.kind+":"+h.name)
+	f := scriptFinding(entry, step, h.sk, h.t, h.ref, h.sk.kind+":"+h.name)
+	f.Commented = h.commented
+	return f
 }
 
 func yml010Finding(entry string, step *model.Step, h agentHit, creds []string) Finding {
