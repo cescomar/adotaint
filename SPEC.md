@@ -228,7 +228,7 @@ An entry point is a pipeline definition file; it may **also** be a template. Sou
    directories in `discovery.exclude`, default `node_modules`, `vendor`) whose top-level node
    is a mapping with at least one of `trigger`, `pr`, `schedules`, `resources`, `stages`,
    `jobs`, `steps`, `extends`, **in the Azure Pipelines form** (`stages`, `jobs`, `steps` are
-   sequences; a GitHub Actions workflow has a `jobs` *mapping* and an `on` key and is not a
+   sequences or one whole `${{ }}` expression, golden case `_engine/100`; a GitHub Actions workflow has a `jobs` *mapping* and an `on` key and is not a
    pipeline; `extends` is a mapping or a `${{ }}` expression, so another tool's scalar
    `extends`, such as Vale's `extends: existence` or yamllint's `extends: default`, does not
    count). Every such file is modeled; one that another discovered entry point expands as
@@ -1445,7 +1445,8 @@ accepted by GitHub code scanning and by GitHub Advanced Security for Azure DevOp
 Grouped by severity then rule; one line per open finding `file:line:column: detail`
 (`(baseline)` when known), the fix once per rule; coverage gaps, each entry point once and
 the rules that are `Partial` only because of them on one line; suppressions to review;
-summary line with counts and the exit reason. Suppressed findings are counted, not listed.
+summary line with counts, the rules the configuration disables and the exit reason.
+Suppressed findings are counted, not listed.
 Colors only on a terminal, never when `NO_COLOR` is set, and not on Windows (legacy consoles
 print raw escapes). All lines through the log sanitizer (§2.4) before colors are added.
 

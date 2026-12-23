@@ -143,7 +143,8 @@ variables:
 
 Only now, with the pipelines named and the check protected. In the build validation policy
 choose *Required*, and let the result expire immediately when the main branch is updated: an
-old green run says nothing about the new merge. On GitHub, make the check required in the
+old green run says nothing about the new merge. If an expired check does not start again by
+itself, queue it from the pull request. On GitHub, make the check required in the
 branch protection rule, with *Require branches to be up to date before merging*.
 
 What a required check does **not** cover, in either variant, and a reviewer must see:

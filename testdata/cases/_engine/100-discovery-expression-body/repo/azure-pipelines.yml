@@ -1,0 +1,5 @@
+steps:
+- template: steps.yml
+  parameters:
+    s:
+    - bash: echo ok

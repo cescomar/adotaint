@@ -1,0 +1,7 @@
+trigger: [main]
+parameters:
+- name: body
+  type: stepList
+  default:
+  - bash: echo "$(Build.SourceBranchName)"
+steps: ${{ parameters.body }}

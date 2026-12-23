@@ -280,6 +280,8 @@ func TestExplicitEntryErrors(t *testing.T) {
 		var target *ErrExplicitEntry
 		if _, err := b.BuildExplicit([]string{entry}); !errors.As(err, &target) {
 			t.Errorf("%s: err %v, want ErrExplicitEntry", entry, err)
+		} else if entry == "missing.yml" && !strings.Contains(err.Error(), "check entryPoints") {
+			t.Errorf("%s: %q does not say what to check", entry, err)
 		}
 	}
 }

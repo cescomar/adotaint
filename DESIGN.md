@@ -130,9 +130,6 @@ from another repository.
 - A `$(name)` without a YAML definition is not by itself a finding or gap. It may come from
   the pipeline UI, a variable group or queue time. In known scopes the facts file exports
   `undefinedVariablesInCodeSinks` for adoscope's PIP009 to check which are settable.
-- Discovery skips, without a notice, a file whose root `steps`, `jobs` or `stages` is an
-  expression (`steps: ${{ parameters.s }}`): the form is typical of templates, but a pipeline
-  can have it. Naming the pipelines (`entryPoints`) analyzes them.
 - Scripts that re-parse environment values (`eval "$BUILD_SOURCEVERSIONMESSAGE"`,
   `Invoke-Expression $env:BUILD_SOURCEVERSIONMESSAGE`) are not detected.
 - Seven rules. Breadth (pinning, secrets in variables) is deliberately left to broader

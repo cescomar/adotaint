@@ -98,9 +98,11 @@ func WriteConsole(w io.Writer, r Report, o ConsoleOptions) error {
 		}
 	}
 	evaluatedRules, enabled := 0, 0
+	var disabled []string
 	for _, rule := range r.Rules {
 		switch rule.Status {
 		case engine.StatusDisabled:
+			disabled = append(disabled, rule.ID)
 			continue
 		case engine.StatusEvaluated:
 			evaluatedRules++
@@ -158,6 +160,9 @@ func WriteConsole(w io.Writer, r Report, o ConsoleOptions) error {
 		}
 	}
 	summary += fmt.Sprintf(" | rules: %d/%d fully evaluated", evaluatedRules, enabled)
+	if len(disabled) > 0 {
+		summary += fmt.Sprintf(", %d disabled (%s)", len(disabled), strings.Join(disabled, ", "))
+	}
 	line("", "")
 	line("", "Summary - %s", summary)
 	line(exitColor(o.Exit), "Exit %d: %s", o.Exit, exitReason(o))

@@ -339,7 +339,7 @@ func TestWriteConsole(t *testing.T) {
 	for _, want := range []string{
 		"High (1)", "[YML001] Untrusted predefined variable expanded into a script (1)", "t.yml:3:7: detail ## vso[", "Fix: fix",
 		"Coverage gaps (1)", "[YML001] Partial: YML001 is Partial: DynamicValue.", "Suppressions to review (1)",
-		"Summary - Critical: 0, High: 1", "rules: 0/1 fully evaluated", "Exit 1: open findings at or above High",
+		"Summary - Critical: 0, High: 1", "rules: 0/1 fully evaluated, 1 disabled (YML002)\n", "Exit 1: open findings at or above High",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("missing %q in:\n%s", want, out)

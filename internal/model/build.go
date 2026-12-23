@@ -95,6 +95,9 @@ type ErrExplicitEntry struct {
 }
 
 func (e *ErrExplicitEntry) Error() string {
+	if e.Reason == source.ReasonTemplateNotFound {
+		return fmt.Sprintf("entry point %q: no such file under the scanned root (names are case-sensitive); check entryPoints in the configuration, or the paths given", e.Path)
+	}
 	return fmt.Sprintf("entry point %q: %s", e.Path, e.Reason)
 }
 
@@ -222,11 +225,14 @@ func text(data []byte) string {
 	return string(utf16.Decode(units))
 }
 
+var wholeExpression = regexp.MustCompile(`(?s)^\s*\$\{\{.*\}\}\s*$`)
+
 var pipelineKeys = []string{"trigger", "pr", "schedules", "resources", "stages", "jobs", "steps", "extends"}
 
-// looksLikePipeline: a mapping with a pipeline key, where stages/jobs/steps are sequences
-// (a GitHub Actions workflow has an `on` key and a `jobs` mapping). A scalar `extends` (Vale,
-// yamllint) is not one; an `extends` expression may insert a mapping, so it still counts.
+// looksLikePipeline: a mapping with a pipeline key, where stages/jobs/steps are sequences or
+// an expression that may insert one (a GitHub Actions workflow has an `on` key and a `jobs`
+// mapping). A scalar `extends` (Vale, yamllint) is not one; an `extends` expression may
+// insert a mapping, so it still counts.
 func looksLikePipeline(root *yaml.Node) bool {
 	if root == nil || root.Kind != yaml.MappingNode {
 		return false
@@ -237,7 +243,7 @@ func looksLikePipeline(root *yaml.Node) bool {
 		if key == "on" {
 			return false
 		}
-		if slices.Contains([]string{"stages", "jobs", "steps"}, key) && value.Kind != yaml.SequenceNode {
+		if slices.Contains([]string{"stages", "jobs", "steps"}, key) && value.Kind != yaml.SequenceNode && !wholeExpression.MatchString(value.Value) {
 			return false
 		}
 		if key == "extends" && value.Kind != yaml.MappingNode && !strings.HasPrefix(value.Value, "${{") {

@@ -1,0 +1,4 @@
+parameters:
+- name: s
+  type: stepList
+steps: ${{ parameters.s }}

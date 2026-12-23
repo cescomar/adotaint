@@ -1,0 +1,27 @@
+{
+  "description": "Discovery keeps a pipeline whose stages, jobs or steps is a ${{ }} expression: it was skipped in silence, and the scan exited 0. The expression is followed when its value is known (release.yml), else it is a gap (dynamic.yml). A template of that form that a modeled pipeline expands (steps.yml) is not an entry point, and another tool's scalar steps (tool/) is not a pipeline, also with an expression inside.",
+  "exitCode": 1,
+  "entryPoints": [
+    { "path": "azure-pipelines.yml", "status": "Evaluated", "reasons": [], "gaps": [] },
+    { "path": "dynamic.yml", "status": "Partial", "reasons": [ "DynamicStructure" ], "gaps": [ { "reason": "DynamicStructure", "file": "dynamic.yml", "line": 5, "column": 7 } ] },
+    { "path": "release.yml", "status": "Evaluated", "reasons": [], "gaps": [] }
+  ],
+  "rules": {
+    "YML001": { "status": "Partial", "reasons": [ "DynamicStructure" ] },
+    "YML002": { "status": "Partial", "reasons": [ "DynamicStructure" ] },
+    "YML003": { "status": "Partial", "reasons": [ "DynamicStructure" ] },
+    "YML008": { "status": "Partial", "reasons": [ "DynamicStructure" ] },
+    "YML009": { "status": "Partial", "reasons": [ "DynamicStructure" ] },
+    "YML010": { "status": "Partial", "reasons": [ "DynamicStructure" ] },
+    "YML011": { "status": "Partial", "reasons": [ "DynamicStructure" ] }
+  },
+  "findings": [
+    {
+      "ruleId": "YML001", "severity": "High",
+      "file": "release.yml", "line": 6, "column": 17,
+      "structuralPath": "parameters[body].default.steps[bash#0]",
+      "key": "InlineScript:Build.SourceBranchName", "source": "Build.SourceBranchName",
+      "entryPoints": [ "release.yml" ]
+    }
+  ]
+}

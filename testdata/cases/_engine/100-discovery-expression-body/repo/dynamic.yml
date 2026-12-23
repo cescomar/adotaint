@@ -1,0 +1,5 @@
+trigger: [main]
+parameters:
+- name: count
+  type: string
+jobs: ${{ parameters.count }}
