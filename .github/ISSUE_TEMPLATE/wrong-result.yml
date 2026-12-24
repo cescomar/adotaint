@@ -1,0 +1,47 @@
+name: Wrong result
+description: A false alarm, a problem adotaint does not see, or a coverage gap that should not be there
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Issues are public. Rewrite the YAML with invented names: no real pipeline, token or organization.
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What is wrong
+      options:
+        - It reports something that is safe
+        - It misses a problem
+        - It says it could not analyze something it should
+    validations:
+      required: true
+  - type: textarea
+    id: yaml
+    attributes:
+      label: Smallest YAML that shows it
+      description: With the templates it includes, each with its file name.
+      render: yaml
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Command and output
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected, and why
+      description: A link to the Azure Pipelines documentation helps.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: What `adotaint version` prints
+    validations:
+      required: true

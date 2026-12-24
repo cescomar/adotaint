@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="551" viewBox="0 0 800 551" role="img" aria-label="adotaint follows a branch name through a variable and a template parameter to the script that runs it: YML001, High, exit 1">
+<rect width="800" height="551" rx="10" fill="#0d1117"/>
+<rect x="0.5" y="0.5" width="799" height="550" rx="9.5" fill="none" stroke="#30363d"/>
+<circle cx="24" cy="22" r="6" fill="#ff5f56"/><circle cx="44" cy="22" r="6" fill="#ffbd2e"/><circle cx="64" cy="22" r="6" fill="#27c93f"/>
+<g font-family="ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', Menlo, monospace" font-size="14">
+<text x="28" y="66" xml:space="preserve"><tspan fill="#8b949e"># azure-pipelines.yml</tspan></text>
+<text x="28" y="88" xml:space="preserve"><tspan fill="#7ee787">trigger</tspan><tspan fill="#e6edf3">: [&#x27;</tspan><tspan fill="#a5d6ff">*</tspan><tspan fill="#e6edf3">&#x27;]</tspan></text>
+<text x="28" y="110" xml:space="preserve"><tspan fill="#7ee787">variables</tspan><tspan fill="#e6edf3">:</tspan></text>
+<text x="28" y="132" xml:space="preserve"><tspan fill="#7ee787">  release</tspan><tspan fill="#e6edf3">: </tspan><tspan fill="#a5d6ff">app-</tspan><tspan fill="#ffd866">$(Build.SourceBranchName)</tspan></text>
+<text x="28" y="167" xml:space="preserve"><tspan fill="#7ee787">steps</tspan><tspan fill="#e6edf3">:</tspan></text>
+<text x="28" y="189" xml:space="preserve"><tspan fill="#7ee787">- template</tspan><tspan fill="#e6edf3">: </tspan><tspan fill="#a5d6ff">steps/publish.yml</tspan></text>
+<text x="28" y="211" xml:space="preserve"><tspan fill="#7ee787">  parameters</tspan><tspan fill="#e6edf3">:</tspan></text>
+<text x="28" y="233" xml:space="preserve"><tspan fill="#7ee787">    name</tspan><tspan fill="#e6edf3">: </tspan><tspan fill="#ffd866">$(release)</tspan></text>
+<text x="28" y="268" xml:space="preserve"><tspan fill="#8b949e"># steps/publish.yml</tspan></text>
+<text x="28" y="290" xml:space="preserve"><tspan fill="#7ee787">parameters</tspan><tspan fill="#e6edf3">: [{ </tspan><tspan fill="#7ee787">name</tspan><tspan fill="#e6edf3">: </tspan><tspan fill="#a5d6ff">name</tspan><tspan fill="#e6edf3">, </tspan><tspan fill="#7ee787">type</tspan><tspan fill="#e6edf3">: </tspan><tspan fill="#a5d6ff">string</tspan><tspan fill="#e6edf3"> }]</tspan></text>
+<text x="28" y="312" xml:space="preserve"><tspan fill="#7ee787">steps</tspan><tspan fill="#e6edf3">:</tspan></text>
+<text x="28" y="334" xml:space="preserve"><tspan fill="#7ee787">- bash</tspan><tspan fill="#e6edf3">: </tspan><tspan fill="#a5d6ff">./publish.sh --name &quot;</tspan><tspan fill="#ffd866">${{ parameters.name }}</tspan><tspan fill="#a5d6ff">&quot;</tspan></text>
+<text x="28" y="370" xml:space="preserve"><tspan fill="#8b949e">$ </tspan><tspan fill="#e6edf3">adotaint scan</tspan></text>
+<text x="28" y="392" xml:space="preserve"><tspan fill="#ff7b72">High (1)</tspan></text>
+<text x="28" y="414" xml:space="preserve"><tspan fill="#ff7b72">  [YML001] Untrusted predefined variable expanded into a script (1)</tspan></text>
+<text x="28" y="436" xml:space="preserve"><tspan fill="#e6edf3">    azure-pipelines.yml:9:11: $(Build.SourceBranchName) is passed as a template</tspan></text>
+<text x="28" y="458" xml:space="preserve"><tspan fill="#e6edf3">      parameter into an inline script of step steps[bash#0] (steps/publish.yml):</tspan></text>
+<text x="28" y="480" xml:space="preserve"><tspan fill="#e6edf3">      branch name chosen by whoever pushes. It arrives through variable release.</tspan></text>
+<text x="28" y="502" xml:space="preserve"><tspan fill="#8b949e">    …</tspan></text>
+<text x="28" y="524" xml:space="preserve"><tspan fill="#ff7b72">Exit 1: open findings at or above High (--fail-on)</tspan></text>
+</g>
+</svg>

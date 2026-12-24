@@ -1,0 +1,28 @@
+name: Bug
+description: A crash, an error, or a problem with the template or the documentation
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Issues are public. Rewrite the YAML with invented names: no real pipeline, token or organization.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what you expected
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: How to reproduce it
+      description: The command, its output and the smallest YAML, if any.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version and system
+      placeholder: adotaint v0.15.0, Windows 11
+    validations:
+      required: true

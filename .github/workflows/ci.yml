@@ -2,6 +2,7 @@ name: ci
 
 on:
   push:
+    branches: [main]
   pull_request:
 
 permissions:
@@ -12,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, windows-latest]  # macOS: macos.yml
     runs-on: ${{ matrix.os }}
     steps:
       # Actions pinned to a full commit SHA (tags can be moved); Dependabot proposes updates.

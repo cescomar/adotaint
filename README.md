@@ -1,7 +1,15 @@
 # adotaint
 
+[![CI](https://github.com/cescomar/adotaint/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/cescomar/adotaint/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/cescomar/adotaint)](https://github.com/cescomar/adotaint/releases/latest)
+[![License: MIT](https://img.shields.io/github/license/cescomar/adotaint)](LICENSE)
+
 **Finds injection and exposed credentials in Azure Pipelines YAML, before they are merged.**
 One offline binary: no account, no token, nothing to install in Azure DevOps.
+
+[Try it](#try-it) · [Set it up in Azure Pipelines](docs/azure-pipelines.md) · [Rules](docs/rules.md) · [Contributing](CONTRIBUTING.md)
+
+![adotaint follows a branch name through a variable and a template parameter to the script that runs it: YML001, High, exit 1](docs/images/scan.svg)
 
 ## What it catches
 
@@ -18,14 +26,6 @@ This pipeline runs commands chosen by whoever can push a branch. Azure Pipelines
 branch name into the script before bash reads it, so a branch called `x";id;"` runs `id` on
 your agent, with whatever the job can reach. Quotes do not help.
 
-```
-$ adotaint scan
-High (1)
-  [YML001] Untrusted predefined variable expanded into a script (1)
-    azure-pipelines.yml:5:20: $(Build.SourceBranchName) is expanded into an inline script of
-      step steps[bash#0]: branch name chosen by whoever pushes.
-```
-
 The fix is to read the value as data:
 
 ```yaml
@@ -34,7 +34,7 @@ The fix is to read the value as data:
     ./build.sh
 ```
 
-Real cases are rarely this visible. adotaint follows the value through variables, matrices,
+Real cases are rarely this visible. As in the picture, adotaint follows the value through variables, matrices,
 parameters, templates and `task.setvariable`, from where it enters to the script that runs it.
 
 ## Try it
@@ -116,6 +116,12 @@ gh attestation verify adotaint_*_linux_amd64.tar.gz --repo cescomar/adotaint
 
 [adoscope](https://github.com/cescomar/adoscope) is the companion tool: it audits the settings
 of an Azure DevOps organization, and can read what adotaint finds in its pipelines.
+
+## Contributing
+
+The most useful contribution is a pipeline it gets wrong: a false alarm, or a problem it does
+not see. [CONTRIBUTING.md](CONTRIBUTING.md) says how to report one and how to build and test.
+Report vulnerabilities in adotaint itself [privately](SECURITY.md).
 
 ## License
 

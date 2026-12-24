@@ -96,7 +96,7 @@ from another repository.
 
 ## Verification
 
-- **Golden cases**: 147 input trees with `expected.json` (findings, statuses, reasons).
+- **Golden cases**: small input trees with `expected.json` (findings, statuses, reasons).
   YML001 and YML003 cover direct and forwarded values, conditional alternatives, safe
   remediations and cases the rules cannot decide. The report and
   facts produced for every case are validated against their JSON Schemas.

@@ -91,7 +91,12 @@ owners, stale approvals dismissed on new commits, and no bypass for untrusted ro
 **A central repository.** The strong way, and one place for many repositories: the pipeline,
 the configuration and the baseline are not in the pull request. Keep the files in an Azure
 Repos repository of the same organization that only its owners can change, and follow the
-lines marked `CENTRAL` in the pipeline:
+lines marked `CENTRAL` in the pipeline.
+
+Tested on Azure Repos: a pull request that added an injection and disabled YML001 in its own
+configuration passed the check kept in the same repository, and failed the central one.
+
+To set it up:
 
 1. uncomment `resources` and name the repository to scan;
 2. uncomment the checkout of `app`;

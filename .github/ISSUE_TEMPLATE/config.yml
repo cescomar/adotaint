@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Vulnerability in adotaint
+    url: https://github.com/cescomar/adotaint/security/advisories/new
+    about: Report it privately, never in an issue.
+  - name: Setting up the check in Azure Pipelines
+    url: https://github.com/cescomar/adotaint/blob/main/docs/azure-pipelines.md
+    about: From the first run to a required check, and what to do with coverage gaps.
