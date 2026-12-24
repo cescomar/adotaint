@@ -373,3 +373,21 @@ Same repositories and commits, against the previous build: no finding lost or ga
 newly incomplete. 7 files that have the keys of a pipeline but do not parse, skipped in silence
 before, are now `NotEvaluated`. 78 script positions read a name that a matrix adotaint
 cannot read may define: they are now a `DynamicValue` gap.
+
+## Can the YML001 findings be exploited? (0.15.0)
+
+Same repositories and commits. The 48 YML001 findings, in 10 repositories, were read one by
+one with the triggers of their pipelines. The reading was AI-assisted, without a second
+reviewer.
+
+| Who chooses the value | Findings | What it gives them, from the public YAML |
+|---|---|---|
+| Whoever can create a branch | 40 | Nothing shown: a push normally runs the YAML of the pushed branch |
+| The author of a pull request, also from a fork | 6 | Nothing shown: validation normally uses the merged YAML, with the author's changes |
+| Whoever the build is requested for | 1 | Not decidable: what the value can contain was not established |
+| The branch of the pipeline that starts this one | 1 | Nothing shown: its completion trigger lists five fixed branches; other ways to start it were not checked |
+
+So none was shown to be exploitable by an outsider, and none reads the commit message. This is
+not proof that they are safe: permissions, secrets for forks and approvals are not public, and
+entry points that are `Partial` may hide more. The matches are correct; how much they matter
+depends on the setup ([how to judge](../docs/usage.md#how-serious-is-a-finding)).

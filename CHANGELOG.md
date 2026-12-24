@@ -5,6 +5,11 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- [How serious is a finding](docs/usage.md#how-serious-is-a-finding): who chooses each value,
+  and when that gives them something they did not already have.
+
 ## [0.15.0] - 2026-12-23
 
 A false clean is fixed in discovery, so a repository that passed can get a finding (exit 1) or

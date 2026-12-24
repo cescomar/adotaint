@@ -70,13 +70,17 @@ On GitHub, upload the SARIF file with `github/codeql-action/upload-sarif`.
 
 | Rule | Severity | Problem |
 |---|---|---|
-| [YML001](docs/rules.md#yml001) | High | A branch name, commit message or other text chosen by outsiders reaches a script |
+| [YML001](docs/rules.md#yml001) | High | A branch name, commit message or other predefined text that may be untrusted reaches a script |
 | [YML002](docs/rules.md#yml002) | Medium | A checkout leaves the job's token on disk for every later step |
 | [YML003](docs/rules.md#yml003) | Medium | A free-form parameter reaches a script |
 | [YML008](docs/rules.md#yml008) | Medium | A script is downloaded and run without verification |
 | [YML009](docs/rules.md#yml009) | Medium | The job's token is written into a script |
 | [YML010](docs/rules.md#yml010) | High | An AI agent runs where it can use pipeline credentials |
 | [YML011](docs/rules.md#yml011) | Medium | An AI agent shares a job with a later step that uses credentials |
+
+High is what an attacker could do, not proof that one can:
+[how serious is a finding](docs/usage.md#how-serious-is-a-finding) helps you decide what to
+fix first.
 
 It does few things in depth. For wider checks (unpinned images, secrets in variables, missing
 SBOM) use a broader scanner next to it.
