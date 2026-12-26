@@ -37,7 +37,7 @@ with characters a shell acts on, and what the job would give them.
 | Value | Who chooses it | When it can give them something new |
 |---|---|---|
 | `Build.SourceVersionMessage` | Whoever influences the message of the commit that starts the run (first line, at most 200 characters). In a pull request it is that of the merge commit | On a protected branch, when their text survives the merge: a reviewer reads the change, seldom the message. Fix it first |
-| `System.PullRequest.SourceBranch` | The author of the pull request, also from a fork | When the pipeline file is not in the pull request, as in a [central repository](azure-pipelines.md#6-decide-who-can-change-the-check). Otherwise the run normally uses the [merged YAML](https://learn.microsoft.com/en-us/azure/devops/pipelines/repos/github), with the changes the author proposes |
+| `System.PullRequest.SourceBranch` | The author of the pull request, also from a fork | When the pipeline file is not in the pull request, as in a [central Azure Repos repository](azure-pipelines.md#6-decide-who-can-change-the-check). Otherwise the run normally uses the [merged YAML](https://learn.microsoft.com/en-us/azure/devops/pipelines/repos/github), with the changes the author proposes |
 | `Build.SourceBranch`, `Build.SourceBranchName` | Whoever can create a branch that starts the pipeline | When the pipeline file is not taken from that branch, or a required, protected template restricts the code they can add |
 | A free-form parameter (YML003) | Whoever can queue the pipeline and set its parameters | When they can queue it but not edit it |
 

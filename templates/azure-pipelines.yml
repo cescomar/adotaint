@@ -6,7 +6,8 @@
 #
 # Before you make it a required check: name every pipeline under entryPoints in the config, and
 # decide who may change these files. A pull request carries them too: give the folder a
-# required reviewer, or keep it in another repository (the lines marked CENTRAL).
+# required reviewer or, in Azure Repos only, keep it in another repository (the lines marked
+# CENTRAL).
 
 trigger:
   branches:
@@ -18,7 +19,8 @@ pr:
     include: [main]
 
 # CENTRAL: declare the repository to scan. Its build validation policy can then start this
-# pipeline, and "checkout: app" is the pull request being validated.
+# pipeline, and "checkout: app" is the pull request being validated. Both repositories must be
+# in Azure Repos, in the same organization.
 # resources:
 #   repositories:
 #     - repository: app

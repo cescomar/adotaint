@@ -10,6 +10,18 @@ versions follow [Semantic Versioning](https://semver.org/).
 - [How serious is a finding](docs/usage.md#how-serious-is-a-finding): who chooses each value,
   and when that gives them something they did not already have.
 
+### Fixed
+
+- The [setup guide](docs/azure-pipelines.md#6-decide-who-can-change-the-check) left ways around
+  a required check. If you followed it, check these points:
+  - restrict who can edit the pipeline in Azure DevOps: by default Contributors can point it to
+    another file;
+  - on GitHub, keep the owners in `.github/CODEOWNERS`: a new file there replaces one in the
+    root or in `docs/`;
+  - on GitHub, accept the required check only from the Azure Pipelines app.
+- The guide and the pipeline template say that the central repository works only with Azure
+  Repos.
+
 ## [0.15.0] - 2026-12-23
 
 A false clean is fixed in discovery, so a repository that passed can get a finding (exit 1) or
